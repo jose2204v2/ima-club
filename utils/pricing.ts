@@ -2,12 +2,12 @@
 
 export type Rate = {
   id: string;
-  boat_id: string;
-  season_id: string;
-  duration_hours: number;
+  barco_id: string | null;
+  temporada_id: string | null;
+  duracion_horas: number;
   price: number;
-  discount_pct: number;
-  seasons?: { name: string, start_date: string | null, end_date: string | null } | null;
+  discount_pct: number | null;
+  temporadas?: { name: string; start_date: string | null; end_date: string | null } | null;
 };
 
 // 1. Traducir texto a horas (duración)
@@ -36,13 +36,13 @@ export const findApplicableRate = (
 
   return rates.find(r => {
     // Comprobar barco y duración (forzando a número)
-    if (r.boat_id !== boatId || Number(r.duration_hours) !== duration) return false;
+    if (r.barco_id !== boatId || Number(r.duracion_horas) !== duration) return false;
     
-    if (!r.seasons?.start_date || !r.seasons?.end_date) return false;
+    if (!r.temporadas?.start_date || !r.temporadas?.end_date) return false;
 
     // Cortar las fechas de temporada a YYYY-MM-DD también
-    const start = r.seasons.start_date.split('T')[0];
-    const end = r.seasons.end_date.split('T')[0];
+    const start = r.temporadas.start_date.split('T')[0];
+    const end = r.temporadas.end_date.split('T')[0];
 
     // Al ser strings tipo "2026-11-09", la comparación alfabética funciona perfecto para fechas
     return targetDate >= start && targetDate <= end;

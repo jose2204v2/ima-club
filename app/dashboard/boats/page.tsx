@@ -8,10 +8,10 @@ import { Plus, Pencil, Trash2, Ship, X } from "lucide-react";
 
 type Boat = {
   id: string;
-  name: string;
-  capacity: number;
-  base_price: number;
-  is_active: boolean;
+  nombre: string;
+  capacidad: number;
+  precio_base: number;
+  activo: boolean | null;
 };
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA
@@ -43,9 +43,9 @@ export default function BoatsPage() {
 
   const fetchBoats = useCallback(async () => {
     const { data, error } = await supabase
-      .from("boats")
+      .from("barcos")
       .select("*")
-      .order("name", { ascending: true });
+      .order("nombre", { ascending: true });
 
     if (error) setError(error.message);
     else setBoats(data || []);
@@ -69,10 +69,10 @@ export default function BoatsPage() {
 
   const openEditModal = (boat: Boat) => {
     setEditingId(boat.id);
-    setNewName(boat.name);
-    setNewCapacity(boat.capacity.toString());
-    setNewPrice(boat.base_price.toString());
-    setIsActive(boat.is_active);
+    setNewName(boat.nombre);
+    setNewCapacity(boat.capacidad.toString());
+    setNewPrice(boat.precio_base.toString());
+    setIsActive(boat.activo ?? true);
     setIsModalOpen(true);
   };
 
@@ -82,18 +82,18 @@ export default function BoatsPage() {
     setError(null);
 
     const boatData = {
-      name: newName,
-      capacity: Number(newCapacity),
-      base_price: Number(newPrice),
-      is_active: isActive,
+      nombre: newName,
+      capacidad: Number(newCapacity),
+      precio_base: Number(newPrice),
+      activo: isActive,
     };
 
     let error;
     if (editingId) {
-      const { error: updateError } = await supabase.from("boats").update(boatData).eq("id", editingId);
+      const { error: updateError } = await supabase.from("barcos").update(boatData).eq("id", editingId);
       error = updateError;
     } else {
-      const { error: insertError } = await supabase.from("boats").insert([boatData]);
+      const { error: insertError } = await supabase.from("barcos").insert([boatData]);
       error = insertError;
     }
 
@@ -110,7 +110,7 @@ export default function BoatsPage() {
   const handleDeleteBoat = async (id: string, name: string) => {
     if (!window.confirm(`¿Estás seguro de que quieres eliminar el barco "${name}"? Esta acción no se puede deshacer.`)) return;
     
-    const { error } = await supabase.from("boats").delete().eq("id", id);
+    const { error } = await supabase.from("barcos").delete().eq("id", id);
     if (error) {
       toast.error("Error al eliminar: " + error.message);
     } else {
@@ -165,22 +165,22 @@ export default function BoatsPage() {
                       className="hover:bg-white/5 transition-colors group"
                     >
                       <td className="px-6 py-4 font-medium text-white flex items-center gap-2">
-                        <Ship size={16} className="text-blue-400" /> {boat.name}
+                        <Ship size={16} className="text-blue-400" /> {boat.nombre}
                       </td>
-                      <td className="px-6 py-4 text-slate-300">{boat.capacity} personas</td>
-                      <td className="px-6 py-4 text-slate-300">{boat.base_price} €</td>
+                      <td className="px-6 py-4 text-slate-300">{boat.capacidad} personas</td>
+                      <td className="px-6 py-4 text-slate-300">{boat.precio_base} €</td>
                       <td className="px-6 py-4">
                         <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${
-                          boat.is_active ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-red-500/10 text-red-400 border-red-500/20"
+                          boat.activo ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-red-500/10 text-red-400 border-red-500/20"
                         }`}>
-                          {boat.is_active ? "Activo" : "Inactivo"}
+                          {boat.activo ? "Activo" : "Inactivo"}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
                         <button onClick={() => openEditModal(boat)} className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors" title="Editar">
                           <Pencil size={16} />
                         </button>
-                        <button onClick={() => handleDeleteBoat(boat.id, boat.name)} className="text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 p-2 rounded-md transition-colors" title="Eliminar">
+                        <button onClick={() => handleDeleteBoat(boat.id, boat.nombre)} className="text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 p-2 rounded-md transition-colors" title="Eliminar">
                           <Trash2 size={16} />
                         </button>
                       </td>

@@ -2,22 +2,18 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
+import type { Database } from "@/utils/database.types";
 import { toast } from "sonner";
 import { Plus, Trash2, Tag, Calendar, MapPin } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
-type Boat = { id: string; name: string; };
-type Season = { id: string; name: string; start_date: string | null; end_date: string | null; };
-type Rate = {
-  id: string;
-  boat_id: string;
-  season_id: string;
-  duration_hours: number;
-  route: string;
-  price: number;
-  discount_pct: number;
-  boats: { name: string } | null;
-  seasons: { name: string } | null;
+type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+
+type Boat = Pick<Row<"barcos">, "id" | "nombre">;
+type Season = Pick<Row<"temporadas">, "id" | "name" | "start_date" | "end_date">;
+type Rate = Row<"tarifas"> & {
+  barcos: { nombre: string } | null;
+  temporadas: { name: string } | null;
 };
 
 const ROUTES = ["Estándar", "Es Vedra", "Formentera", "Ruta Norte"];
@@ -49,9 +45,9 @@ export default function RatesPage() {
 
   const fetchData = useCallback(async () => {
     const [ratesRes, boatsRes, seasonsRes] = await Promise.all([
-      supabase.from("rates").select(`*, boats (name), seasons (name)`).order("created_at", { ascending: false }),
-      supabase.from("boats").select("id, name").eq("is_active", true),
-      supabase.from("seasons").select("id, name, start_date, end_date")
+      supabase.from("tarifas").select(`*, barcos (nombre), temporadas (name)`).order("created_at", { ascending: false }),
+      supabase.from("barcos").select("id, nombre").eq("activo", true),
+      supabase.from("temporadas").select("id, name, start_date, end_date")
     ]);
 
     if (ratesRes.data) setRates(ratesRes.data);
@@ -75,10 +71,10 @@ export default function RatesPage() {
     
     let error;
     if (editingSeasonId) {
-      const { error: err } = await supabase.from("seasons").update(payload).eq("id", editingSeasonId);
+      const { error: err } = await supabase.from("temporadas").update(payload).eq("id", editingSeasonId);
       error = err;
     } else {
-      const { error: err } = await supabase.from("seasons").insert([payload]);
+      const { error: err } = await supabase.from("temporadas").insert([payload]);
       error = err;
     }
 
@@ -102,10 +98,10 @@ export default function RatesPage() {
     e.preventDefault();
     setSaving(true);
 
-    const { error } = await supabase.from("rates").upsert([{
-      boat_id: selectedBoat, season_id: selectedSeason, duration_hours: Number(duration),
+    const { error } = await supabase.from("tarifas").upsert([{
+      barco_id: selectedBoat, temporada_id: selectedSeason, duracion_horas: Number(duration),
       route: route, price: Number(price), discount_pct: Number(discount)
-    }], { onConflict: 'boat_id, season_id, duration_hours, route' });
+    }], { onConflict: 'barco_id, temporada_id, duracion_horas, route' });
 
     if (error) toast.error("Error: " + error.message);
     else {
@@ -119,7 +115,7 @@ export default function RatesPage() {
 
   const handleDeleteRate = async (id: string) => {
     if (!window.confirm("¿Eliminar esta tarifa?")) return;
-    await supabase.from("rates").delete().eq("id", id);
+    await supabase.from("tarifas").delete().eq("id", id);
     await fetchData();
     toast.success("Tarifa eliminada");
   };
@@ -199,20 +195,20 @@ export default function RatesPage() {
                 ) : (
                   <AnimatePresence>
                     {rates.map((rate) => {
-                      const finalPrice = rate.price - (rate.price * (rate.discount_pct / 100));
+                      const finalPrice = rate.price - (rate.price * (Number(rate.discount_pct ?? 0) / 100));
                       return (
                         <motion.tr key={rate.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="hover:bg-white/5 transition-colors group">
-                          <td className="px-6 py-4 font-medium text-white">{rate.boats?.name}</td>
+                          <td className="px-6 py-4 font-medium text-white">{rate.barcos?.nombre}</td>
                           <td className="px-6 py-4">
                             <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold border ${
-                              rate.seasons?.name === 'Alta' ? "bg-red-500/10 text-red-400 border-red-500/20" :
-                              rate.seasons?.name === 'Media' ? "bg-yellow-500/10 text-yellow-400 border-yellow-500/20" :
+                              rate.temporadas?.name === 'Alta' ? "bg-red-500/10 text-red-400 border-red-500/20" :
+                              rate.temporadas?.name === 'Media' ? "bg-yellow-500/10 text-yellow-400 border-yellow-500/20" :
                               "bg-green-500/10 text-green-400 border-green-500/20"
                             }`}>
-                              <Tag size={12} /> {rate.seasons?.name}
+                              <Tag size={12} /> {rate.temporadas?.name}
                             </span>
                           </td>
-                          <td className="px-6 py-4 text-slate-300">{rate.duration_hours}h</td>
+                          <td className="px-6 py-4 text-slate-300">{rate.duracion_horas}h</td>
                           <td className="px-6 py-4">
                             <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                               <MapPin size={12} /> {rate.route || 'Estándar'}
@@ -282,7 +278,7 @@ export default function RatesPage() {
                 <label className="block text-sm font-medium text-slate-300 mb-1">Barco</label>
                 <select required value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
                   <option value="">Selecciona un barco...</option>
-                  {boats.map(b => <option key={b.id} value={b.id} className="bg-slate-800">{b.name}</option>)}
+                  {boats.map(b => <option key={b.id} value={b.id} className="bg-slate-800">{b.nombre}</option>)}
                 </select>
               </div>
               <div>

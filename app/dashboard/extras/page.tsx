@@ -9,9 +9,9 @@ import { Plus, Gift, Tag, CheckCircle2, XCircle, X } from "lucide-react";
 type Extra = {
   id: string;
   name: string;
-  description: string;
+  description: string | null;
   price: number;
-  is_active: boolean;
+  is_active: boolean | null;
 };
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA

@@ -8,10 +8,10 @@ import { UserPlus, Pencil, Users, X } from "lucide-react";
 
 type Client = {
   id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string;
+  nombre: string;
+  apellidos: string;
+  email: string | null;
+  phone: string | null;
 };
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA
@@ -44,9 +44,9 @@ export default function ClientsPage() {
 
   const fetchClients = useCallback(async () => {
     const { data, error } = await supabase
-      .from("clients")
+      .from("clientes")
       .select("*")
-      .order("first_name", { ascending: true });
+      .order("nombre", { ascending: true });
 
     if (error) setError(error.message);
     else setClients(data || []);
@@ -68,8 +68,8 @@ export default function ClientsPage() {
 
   const openEditModal = (client: Client) => {
     setEditingId(client.id);
-    setFirstName(client.first_name);
-    setLastName(client.last_name);
+    setFirstName(client.nombre);
+    setLastName(client.apellidos);
     setEmail(client.email || "");
     setPhone(client.phone || "");
     setIsModalOpen(true);
@@ -81,18 +81,18 @@ export default function ClientsPage() {
     setError(null);
 
     const clientData = { 
-      first_name: firstName, 
-      last_name: lastName, 
+      nombre: firstName, 
+      apellidos: lastName, 
       email, 
       phone 
     };
 
     let error;
     if (editingId) {
-      const { error: updateError } = await supabase.from("clients").update(clientData).eq("id", editingId);
+      const { error: updateError } = await supabase.from("clientes").update(clientData).eq("id", editingId);
       error = updateError;
     } else {
-      const { error: insertError } = await supabase.from("clients").insert([clientData]);
+      const { error: insertError } = await supabase.from("clientes").insert([clientData]);
       error = insertError;
     }
 
@@ -151,7 +151,7 @@ export default function ClientsPage() {
                       className="hover:bg-white/5 transition-colors group"
                     >
                       <td className="px-6 py-4 font-medium text-white flex items-center gap-2">
-                        <Users size={16} className="text-blue-400" /> {c.first_name} {c.last_name}
+                        <Users size={16} className="text-blue-400" /> {c.nombre} {c.apellidos}
                       </td>
                       <td className="px-6 py-4 text-slate-300">{c.email || "—"}</td>
                       <td className="px-6 py-4 text-slate-300">{c.phone || "—"}</td>

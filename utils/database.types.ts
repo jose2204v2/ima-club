@@ -1,0 +1,1972 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+/**
+ * Tipos generados desde el esquema de Supabase (proyecto yxlciorjqvbsfzbhtrkm).
+ * NO editar a mano: ejecutar `npm run db:types`.
+ */
+export type Database = {
+  // Permite instanciar createClient con el tipo correcto sin parámetros extra
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  public: {
+    Tables: {
+      acuerdos_agencia: {
+        Row: {
+          id: string
+          armador_id: string
+          agencia_id: string
+          barcos: string[] | null
+          flota_completa: boolean
+          pct_comision: number | null
+          base_comisionable: string | null
+          conceptos_excluidos: string[] | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          armador_id: string
+          agencia_id: string
+          barcos?: string[] | null
+          flota_completa?: boolean
+          pct_comision?: number | null
+          base_comisionable?: string | null
+          conceptos_excluidos?: string[] | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          armador_id?: string
+          agencia_id?: string
+          barcos?: string[] | null
+          flota_completa?: boolean
+          pct_comision?: number | null
+          base_comisionable?: string | null
+          conceptos_excluidos?: string[] | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acuerdos_agencia_agencia_id_fkey"
+            columns: ["agencia_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "acuerdos_agencia_armador_id_fkey"
+            columns: ["armador_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      asignaciones: {
+        Row: {
+          id: string
+          reserva_id: string
+          usuario_id: string
+          puesto: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          reserva_id: string
+          usuario_id: string
+          puesto?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          reserva_id?: string
+          usuario_id?: string
+          puesto?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asignaciones_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asignaciones_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      barcos: {
+        Row: {
+          id: string
+          empresa_id: string | null
+          nombre: string
+          capacidad: number
+          precio_base: number
+          descripcion: string | null
+          imagenes: Json | null
+          activo: boolean | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          empresa_id?: string | null
+          nombre: string
+          capacidad: number
+          precio_base: number
+          descripcion?: string | null
+          imagenes?: Json | null
+          activo?: boolean | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          empresa_id?: string | null
+          nombre?: string
+          capacidad?: number
+          precio_base?: number
+          descripcion?: string | null
+          imagenes?: Json | null
+          activo?: boolean | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boats_owner_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cambios_operativos: {
+        Row: {
+          id: string
+          reserva_id: string | null
+          descripcion: string
+          solicitado_por: string | null
+          aprobado_por: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          reserva_id?: string | null
+          descripcion: string
+          solicitado_por?: string | null
+          aprobado_por?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          reserva_id?: string | null
+          descripcion?: string
+          solicitado_por?: string | null
+          aprobado_por?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cambios_operativos_aprobado_por_fkey"
+            columns: ["aprobado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cambios_operativos_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cambios_operativos_solicitado_por_fkey"
+            columns: ["solicitado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clientes: {
+        Row: {
+          id: string
+          nombre: string
+          apellidos: string
+          email: string | null
+          phone: string | null
+          nationality: string | null
+          documento: string | null
+          consentimiento_rgpd: boolean | null
+          created_at: string | null
+          agencia_propietaria_id: string | null
+        }
+        Insert: {
+          id?: string
+          nombre: string
+          apellidos: string
+          email?: string | null
+          phone?: string | null
+          nationality?: string | null
+          documento?: string | null
+          consentimiento_rgpd?: boolean | null
+          created_at?: string | null
+          agencia_propietaria_id?: string | null
+        }
+        Update: {
+          id?: string
+          nombre?: string
+          apellidos?: string
+          email?: string | null
+          phone?: string | null
+          nationality?: string | null
+          documento?: string | null
+          consentimiento_rgpd?: boolean | null
+          created_at?: string | null
+          agencia_propietaria_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clientes_agencia_propietaria_id_fkey"
+            columns: ["agencia_propietaria_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      comisiones: {
+        Row: {
+          id: string
+          reserva_id: string | null
+          agency_id: string | null
+          owner_id: string | null
+          porcentaje: number | null
+          base_amount: number | null
+          commission_amount: number | null
+          created_at: string | null
+          estado: string
+          pagada_el: Json
+        }
+        Insert: {
+          id?: string
+          reserva_id?: string | null
+          agency_id?: string | null
+          owner_id?: string | null
+          porcentaje?: number | null
+          base_amount?: number | null
+          commission_amount?: number | null
+          created_at?: string | null
+          estado?: string
+          pagada_el?: Json
+        }
+        Update: {
+          id?: string
+          reserva_id?: string | null
+          agency_id?: string | null
+          owner_id?: string | null
+          porcentaje?: number | null
+          base_amount?: number | null
+          commission_amount?: number | null
+          created_at?: string | null
+          estado?: string
+          pagada_el?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commissions_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_reservation_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      config_armador: {
+        Row: {
+          id: string
+          empresa_id: string
+          pct_deposito: number
+          minutos_tbc: number
+          politica_cancelacion_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          pct_deposito?: number
+          minutos_tbc?: number
+          politica_cancelacion_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          pct_deposito?: number
+          minutos_tbc?: number
+          politica_cancelacion_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "config_armador_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      config_plataforma: {
+        Row: {
+          id: number
+          tasa_reserva: number
+          pct_comision_extras: number | null
+          quien_asume_stripe: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: number
+          tasa_reserva?: number
+          pct_comision_extras?: number | null
+          quien_asume_stripe?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          tasa_reserva?: number
+          pct_comision_extras?: number | null
+          quien_asume_stripe?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      contratos: {
+        Row: {
+          id: string
+          reservation_id: string | null
+          document_url: string | null
+          signed_at: string | null
+          version: string | null
+          created_at: string | null
+          status: string | null
+          signed_by: string | null
+        }
+        Insert: {
+          id?: string
+          reservation_id?: string | null
+          document_url?: string | null
+          signed_at?: string | null
+          version?: string | null
+          created_at?: string | null
+          status?: string | null
+          signed_by?: string | null
+        }
+        Update: {
+          id?: string
+          reservation_id?: string | null
+          document_url?: string | null
+          signed_at?: string | null
+          version?: string | null
+          created_at?: string | null
+          status?: string | null
+          signed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contracts_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conversaciones: {
+        Row: {
+          id: string
+          propuesta_id: string | null
+          client_id: string | null
+          channel: string | null
+          created_at: string | null
+          agent_last_read_at: string | null
+        }
+        Insert: {
+          id?: string
+          propuesta_id?: string | null
+          client_id?: string | null
+          channel?: string | null
+          created_at?: string | null
+          agent_last_read_at?: string | null
+        }
+        Update: {
+          id?: string
+          propuesta_id?: string | null
+          client_id?: string | null
+          channel?: string | null
+          created_at?: string | null
+          agent_last_read_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversations_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversations_proposal_id_fkey"
+            columns: ["propuesta_id"]
+            isOneToOne: false
+            referencedRelation: "propuestas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dias_libres: {
+        Row: {
+          id: string
+          usuario_id: string
+          empresa_id: string
+          fecha_desde: string
+          fecha_hasta: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          usuario_id: string
+          empresa_id: string
+          fecha_desde: string
+          fecha_hasta: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          usuario_id?: string
+          empresa_id?: string
+          fecha_desde?: string
+          fecha_hasta?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dias_libres_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dias_libres_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      disponibilidad: {
+        Row: {
+          id: string
+          barco_id: string | null
+          fecha: string
+          clave_franja: string
+          estado: Database["public"]["Enums"]["boat_status"] | null
+          expires_at: string | null
+          agencia_reservada_id: string | null
+          created_at: string | null
+          franja_id: string | null
+        }
+        Insert: {
+          id?: string
+          barco_id?: string | null
+          fecha: string
+          clave_franja: string
+          estado?: Database["public"]["Enums"]["boat_status"] | null
+          expires_at?: string | null
+          agencia_reservada_id?: string | null
+          created_at?: string | null
+          franja_id?: string | null
+        }
+        Update: {
+          id?: string
+          barco_id?: string | null
+          fecha?: string
+          clave_franja?: string
+          estado?: Database["public"]["Enums"]["boat_status"] | null
+          expires_at?: string | null
+          agencia_reservada_id?: string | null
+          created_at?: string | null
+          franja_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "availability_boat_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "availability_reserved_by_agency_fkey"
+            columns: ["agencia_reservada_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disponibilidad_franja_id_fkey"
+            columns: ["franja_id"]
+            isOneToOne: false
+            referencedRelation: "franjas_horarias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documentos_trabajador: {
+        Row: {
+          id: string
+          membresia_id: string | null
+          usuario_id: string | null
+          tipo: string
+          archivo: string | null
+          caduca_el: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          membresia_id?: string | null
+          usuario_id?: string | null
+          tipo: string
+          archivo?: string | null
+          caduca_el?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          membresia_id?: string | null
+          usuario_id?: string | null
+          tipo?: string
+          archivo?: string | null
+          caduca_el?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documentos_trabajador_membresia_id_fkey"
+            columns: ["membresia_id"]
+            isOneToOne: false
+            referencedRelation: "membresias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documentos_trabajador_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      empresas: {
+        Row: {
+          id: string
+          nombre: string
+          stripe_account_id: string | null
+          created_at: string | null
+          tipos: string[]
+          razon_social: string | null
+          cif: string | null
+          direccion_fiscal: string | null
+          brand_logo_url: string | null
+          brand_color: string | null
+          email_from: string | null
+          cliente_contacto_nombre: string | null
+          cliente_contacto_telefono: string | null
+          cliente_contacto_email: string | null
+          locale: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          nombre: string
+          stripe_account_id?: string | null
+          created_at?: string | null
+          tipos?: string[]
+          razon_social?: string | null
+          cif?: string | null
+          direccion_fiscal?: string | null
+          brand_logo_url?: string | null
+          brand_color?: string | null
+          email_from?: string | null
+          cliente_contacto_nombre?: string | null
+          cliente_contacto_telefono?: string | null
+          cliente_contacto_email?: string | null
+          locale?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          nombre?: string
+          stripe_account_id?: string | null
+          created_at?: string | null
+          tipos?: string[]
+          razon_social?: string | null
+          cif?: string | null
+          direccion_fiscal?: string | null
+          brand_logo_url?: string | null
+          brand_color?: string | null
+          email_from?: string | null
+          cliente_contacto_nombre?: string | null
+          cliente_contacto_telefono?: string | null
+          cliente_contacto_email?: string | null
+          locale?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      extras: {
+        Row: {
+          id: string
+          name: string
+          description: string | null
+          price: number
+          is_active: boolean | null
+          created_at: string | null
+          empresa_proveedora_id: string | null
+        }
+        Insert: {
+          id?: string
+          name: string
+          description?: string | null
+          price?: number
+          is_active?: boolean | null
+          created_at?: string | null
+          empresa_proveedora_id?: string | null
+        }
+        Update: {
+          id?: string
+          name?: string
+          description?: string | null
+          price?: number
+          is_active?: boolean | null
+          created_at?: string | null
+          empresa_proveedora_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extras_empresa_proveedora_id_fkey"
+            columns: ["empresa_proveedora_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      franjas_horarias: {
+        Row: {
+          id: string
+          empresa_id: string | null
+          puerto: string | null
+          nombre: string
+          clave: string
+          hora_inicio: string
+          hora_fin: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          empresa_id?: string | null
+          puerto?: string | null
+          nombre: string
+          clave: string
+          hora_inicio: string
+          hora_fin: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string | null
+          puerto?: string | null
+          nombre?: string
+          clave?: string
+          hora_inicio?: string
+          hora_fin?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "franjas_horarias_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      incidencias: {
+        Row: {
+          id: string
+          reservation_id: string | null
+          usuario_id: string | null
+          description: string | null
+          media_urls: Json | null
+          status: Database["public"]["Enums"]["incident_status"] | null
+          resolved_by: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          reservation_id?: string | null
+          usuario_id?: string | null
+          description?: string | null
+          media_urls?: Json | null
+          status?: Database["public"]["Enums"]["incident_status"] | null
+          resolved_by?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          reservation_id?: string | null
+          usuario_id?: string | null
+          description?: string | null
+          media_urls?: Json | null
+          status?: Database["public"]["Enums"]["incident_status"] | null
+          resolved_by?: string | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incidents_reported_by_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incidents_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incidents_resolved_by_fkey"
+            columns: ["resolved_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leads: {
+        Row: {
+          id: string
+          agencia_id: string | null
+          client_id: string | null
+          source: string | null
+          status: string | null
+          notes: string | null
+          next_action_date: string | null
+          created_at: string | null
+          first_name: string | null
+          last_name: string | null
+          email: string | null
+          phone: string | null
+          budget: number | null
+          personas: string | null
+          fecha: string | null
+          duracion: string | null
+        }
+        Insert: {
+          id?: string
+          agencia_id?: string | null
+          client_id?: string | null
+          source?: string | null
+          status?: string | null
+          notes?: string | null
+          next_action_date?: string | null
+          created_at?: string | null
+          first_name?: string | null
+          last_name?: string | null
+          email?: string | null
+          phone?: string | null
+          budget?: number | null
+          personas?: string | null
+          fecha?: string | null
+          duracion?: string | null
+        }
+        Update: {
+          id?: string
+          agencia_id?: string | null
+          client_id?: string | null
+          source?: string | null
+          status?: string | null
+          notes?: string | null
+          next_action_date?: string | null
+          created_at?: string | null
+          first_name?: string | null
+          last_name?: string | null
+          email?: string | null
+          phone?: string | null
+          budget?: number | null
+          personas?: string | null
+          fecha?: string | null
+          duracion?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_agency_id_fkey"
+            columns: ["agencia_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lineas_reserva: {
+        Row: {
+          id: string
+          reserva_id: string
+          tipo: string
+          referencia_id: string | null
+          empresa_cobradora_id: string | null
+          importe: number
+          pct_deposito: number | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          reserva_id: string
+          tipo: string
+          referencia_id?: string | null
+          empresa_cobradora_id?: string | null
+          importe?: number
+          pct_deposito?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          reserva_id?: string
+          tipo?: string
+          referencia_id?: string | null
+          empresa_cobradora_id?: string | null
+          importe?: number
+          pct_deposito?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lineas_reserva_empresa_cobradora_id_fkey"
+            columns: ["empresa_cobradora_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lineas_reserva_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      membresias: {
+        Row: {
+          id: string
+          usuario_id: string
+          empresa_id: string
+          puesto: string | null
+          permisos: Json
+          activo: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          usuario_id: string
+          empresa_id: string
+          puesto?: string | null
+          permisos?: Json
+          activo?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          usuario_id?: string
+          empresa_id?: string
+          puesto?: string | null
+          permisos?: Json
+          activo?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membresias_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membresias_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mensajes: {
+        Row: {
+          id: string
+          conversacion_id: string | null
+          content: string | null
+          attachments: Json | null
+          created_at: string | null
+          sender_type: string | null
+        }
+        Insert: {
+          id?: string
+          conversacion_id?: string | null
+          content?: string | null
+          attachments?: Json | null
+          created_at?: string | null
+          sender_type?: string | null
+        }
+        Update: {
+          id?: string
+          conversacion_id?: string | null
+          content?: string | null
+          attachments?: Json | null
+          created_at?: string | null
+          sender_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_conversation_id_fkey"
+            columns: ["conversacion_id"]
+            isOneToOne: false
+            referencedRelation: "conversaciones"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      metodos_cobro_trabajador: {
+        Row: {
+          id: string
+          usuario_id: string
+          tipo: string
+          url: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          usuario_id: string
+          tipo: string
+          url?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          usuario_id?: string
+          tipo?: string
+          url?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "metodos_cobro_trabajador_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notificaciones: {
+        Row: {
+          id: string
+          usuario_id: string | null
+          type: string | null
+          content: string | null
+          is_read: boolean | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          usuario_id?: string | null
+          type?: string | null
+          content?: string | null
+          is_read?: boolean | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          usuario_id?: string | null
+          type?: string | null
+          content?: string | null
+          is_read?: boolean | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pagos: {
+        Row: {
+          id: string
+          reserva_id: string | null
+          type: Database["public"]["Enums"]["payment_type"]
+          method: Database["public"]["Enums"]["payment_method"]
+          amount: number
+          status: Database["public"]["Enums"]["payment_status"] | null
+          stripe_payment_intent_id: string | null
+          created_at: string | null
+          linea_id: Json
+          empresa_cobradora_id: Json
+          application_fee: Json
+          comision_stripe: Json
+          stripe_ids: Json
+        }
+        Insert: {
+          id?: string
+          reserva_id?: string | null
+          type: Database["public"]["Enums"]["payment_type"]
+          method: Database["public"]["Enums"]["payment_method"]
+          amount: number
+          status?: Database["public"]["Enums"]["payment_status"] | null
+          stripe_payment_intent_id?: string | null
+          created_at?: string | null
+          linea_id?: Json
+          empresa_cobradora_id?: Json
+          application_fee?: Json
+          comision_stripe?: Json
+          stripe_ids?: Json
+        }
+        Update: {
+          id?: string
+          reserva_id?: string | null
+          type?: Database["public"]["Enums"]["payment_type"]
+          method?: Database["public"]["Enums"]["payment_method"]
+          amount?: number
+          status?: Database["public"]["Enums"]["payment_status"] | null
+          stripe_payment_intent_id?: string | null
+          created_at?: string | null
+          linea_id?: Json
+          empresa_cobradora_id?: Json
+          application_fee?: Json
+          comision_stripe?: Json
+          stripe_ids?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagos_empresa_cobradora_id_fkey"
+            columns: ["empresa_cobradora_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagos_linea_id_fkey"
+            columns: ["linea_id"]
+            isOneToOne: false
+            referencedRelation: "lineas_reserva"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_reservation_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pasajeros: {
+        Row: {
+          id: string
+          reserva_id: string | null
+          first_name: string
+          last_name: string
+          document_id: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          reserva_id?: string | null
+          first_name: string
+          last_name: string
+          document_id?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          reserva_id?: string | null
+          first_name?: string
+          last_name?: string
+          document_id?: string | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "passengers_reservation_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      politicas_cancelacion: {
+        Row: {
+          id: string
+          empresa_id: string
+          tramos: Json | null
+          causas_fuerza_mayor: string[] | null
+          texto_cliente: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          tramos?: Json | null
+          causas_fuerza_mayor?: string[] | null
+          texto_cliente?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          tramos?: Json | null
+          causas_fuerza_mayor?: string[] | null
+          texto_cliente?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "politicas_cancelacion_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      productos_agencia: {
+        Row: {
+          id: string
+          agencia_id: string
+          tipo: string
+          nombre: string
+          precio: number
+          componentes: string[] | null
+          visibilidad: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          agencia_id: string
+          tipo: string
+          nombre: string
+          precio?: number
+          componentes?: string[] | null
+          visibilidad?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          agencia_id?: string
+          tipo?: string
+          nombre?: string
+          precio?: number
+          componentes?: string[] | null
+          visibilidad?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "productos_agencia_agencia_id_fkey"
+            columns: ["agencia_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      propinas: {
+        Row: {
+          id: string
+          reserva_id: string | null
+          importe: number
+          notas: string | null
+          created_at: string | null
+          capitan_id: string | null
+          metodo: string | null
+        }
+        Insert: {
+          id?: string
+          reserva_id?: string | null
+          importe: number
+          notas?: string | null
+          created_at?: string | null
+          capitan_id?: string | null
+          metodo?: string | null
+        }
+        Update: {
+          id?: string
+          reserva_id?: string | null
+          importe?: number
+          notas?: string | null
+          created_at?: string | null
+          capitan_id?: string | null
+          metodo?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "propinas_capitan_id_fkey"
+            columns: ["capitan_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tips_reservation_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      propuestas: {
+        Row: {
+          id: string
+          agencia_id: string | null
+          cliente_id: string | null
+          barco_id: string | null
+          fecha: string
+          clave_franja: string
+          base_price: number
+          extras_price: number | null
+          discount: number | null
+          total_price: number
+          status: Database["public"]["Enums"]["proposal_status"] | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          agencia_id?: string | null
+          cliente_id?: string | null
+          barco_id?: string | null
+          fecha: string
+          clave_franja: string
+          base_price: number
+          extras_price?: number | null
+          discount?: number | null
+          total_price: number
+          status?: Database["public"]["Enums"]["proposal_status"] | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          agencia_id?: string | null
+          cliente_id?: string | null
+          barco_id?: string | null
+          fecha?: string
+          clave_franja?: string
+          base_price?: number
+          extras_price?: number | null
+          discount?: number | null
+          total_price?: number
+          status?: Database["public"]["Enums"]["proposal_status"] | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "proposals_agency_id_fkey"
+            columns: ["agencia_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "proposals_boat_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "proposals_client_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      publicaciones_marketing: {
+        Row: {
+          id: string
+          title: string
+          platform: string
+          content: string
+          boat_id: string | null
+          status: string | null
+          scheduled_date: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          title: string
+          platform: string
+          content: string
+          boat_id?: string | null
+          status?: string | null
+          scheduled_date?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          title?: string
+          platform?: string
+          content?: string
+          boat_id?: string | null
+          status?: string | null
+          scheduled_date?: string | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "marketing_posts_boat_id_fkey"
+            columns: ["boat_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reembolsos: {
+        Row: {
+          id: string
+          pago_id: string | null
+          importe: number
+          motivo: string | null
+          incluye_tasa: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          pago_id?: string | null
+          importe?: number
+          motivo?: string | null
+          incluye_tasa?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          pago_id?: string | null
+          importe?: number
+          motivo?: string | null
+          incluye_tasa?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reembolsos_pago_id_fkey"
+            columns: ["pago_id"]
+            isOneToOne: false
+            referencedRelation: "pagos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      registro_auditoria: {
+        Row: {
+          id: number
+          tabla_afectada: string
+          operacion: string
+          datos_anteriores: Json | null
+          datos_nuevos: Json | null
+          usuario_id: string | null
+          fecha: string | null
+        }
+        Insert: {
+          id: number
+          tabla_afectada: string
+          operacion: string
+          datos_anteriores?: Json | null
+          datos_nuevos?: Json | null
+          usuario_id?: string | null
+          fecha?: string | null
+        }
+        Update: {
+          id?: number
+          tabla_afectada?: string
+          operacion?: string
+          datos_anteriores?: Json | null
+          datos_nuevos?: Json | null
+          usuario_id?: string | null
+          fecha?: string | null
+        }
+        Relationships: []
+      }
+      reservas: {
+        Row: {
+          id: string
+          proposal_id: string | null
+          cliente_id: string | null
+          barco_id: string | null
+          fecha: string
+          clave_franja: string
+          status: Database["public"]["Enums"]["reservation_status"] | null
+          total_price: number
+          assigned_captain_id: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          proposal_id?: string | null
+          cliente_id?: string | null
+          barco_id?: string | null
+          fecha: string
+          clave_franja: string
+          status?: Database["public"]["Enums"]["reservation_status"] | null
+          total_price: number
+          assigned_captain_id?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          proposal_id?: string | null
+          cliente_id?: string | null
+          barco_id?: string | null
+          fecha?: string
+          clave_franja?: string
+          status?: Database["public"]["Enums"]["reservation_status"] | null
+          total_price?: number
+          assigned_captain_id?: string | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservations_assigned_captain_id_fkey"
+            columns: ["assigned_captain_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_boat_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_client_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservations_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "propuestas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tareas: {
+        Row: {
+          id: string
+          reservation_id: string | null
+          usuario_id: string | null
+          description: string | null
+          due_date: string | null
+          status: Database["public"]["Enums"]["task_status"] | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          reservation_id?: string | null
+          usuario_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          status?: Database["public"]["Enums"]["task_status"] | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          reservation_id?: string | null
+          usuario_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          status?: Database["public"]["Enums"]["task_status"] | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_assigned_to_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tarifas: {
+        Row: {
+          id: string
+          barco_id: string | null
+          temporada_id: string | null
+          duracion_horas: number
+          price: number
+          discount_pct: number | null
+          created_at: string | null
+          route: string
+        }
+        Insert: {
+          id?: string
+          barco_id?: string | null
+          temporada_id?: string | null
+          duracion_horas: number
+          price: number
+          discount_pct?: number | null
+          created_at?: string | null
+          route?: string
+        }
+        Update: {
+          id?: string
+          barco_id?: string | null
+          temporada_id?: string | null
+          duracion_horas?: number
+          price?: number
+          discount_pct?: number | null
+          created_at?: string | null
+          route?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rates_boat_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rates_season_id_fkey"
+            columns: ["temporada_id"]
+            isOneToOne: false
+            referencedRelation: "temporadas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      temporadas: {
+        Row: {
+          id: string
+          name: string
+          start_date: string | null
+          end_date: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          name: string
+          start_date?: string | null
+          end_date?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          name?: string
+          start_date?: string | null
+          end_date?: string | null
+          created_at?: string | null
+        }
+        Relationships: []
+      }
+      usuarios: {
+        Row: {
+          id: string
+          auth_id: string | null
+          role: Database["public"]["Enums"]["user_role"]
+          first_name: string | null
+          last_name: string | null
+          phone: string | null
+          created_at: string | null
+          email: string | null
+          locale: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          auth_id?: string | null
+          role: Database["public"]["Enums"]["user_role"]
+          first_name?: string | null
+          last_name?: string | null
+          phone?: string | null
+          created_at?: string | null
+          email?: string | null
+          locale?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          auth_id?: string | null
+          role?: Database["public"]["Enums"]["user_role"]
+          first_name?: string | null
+          last_name?: string | null
+          phone?: string | null
+          created_at?: string | null
+          email?: string | null
+          locale?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      aceptar_propuesta: {
+        Args: { p_propuesta_id: string }
+        Returns: {
+          reserva_id: string
+          total: number
+          pago_inicial: number
+          saldo_barco: number
+          deposito_barco: number
+          tasa_plataforma: number
+          estado: string
+        }[]
+      }
+      barcos_disponibles: {
+        Args: { p_fecha: string; p_clave_franja: string; p_agencia_id?: string | null }
+        Returns: {
+          barco_id: string
+          nombre: string
+          capacidad: number
+          precio_base: number
+          empresa_id: string
+          empresa_nombre: string
+        }[]
+      }
+      desglose_propuesta: {
+        Args: { p_propuesta_id: string }
+        Returns: {
+          tipo: string
+          referencia_id: string | null
+          empresa_cobradora_id: string | null
+          empresa_nombre: string
+          concepto: string
+          importe: number
+          pct_deposito: number | null
+        }[]
+      }
+      liberar_tbc: {
+        Args: { p_barco_id: string; p_fecha: string; p_clave_franja: string }
+        Returns: boolean
+      }
+      liberar_tbc_expirados: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      reservar_tbc: {
+        Args: { p_barco_id: string; p_fecha: string; p_clave_franja: string; p_agencia_id?: string | null }
+        Returns: {
+          disponibilidad_id: string
+          expira_el: string
+          minutos_tbc: number
+        }[]
+      }
+    }
+    Enums: {
+      boat_status: "disponible" | "reservado" | "tbc" | "bloqueado"
+      incident_status: "abierta" | "en_revision" | "resuelta"
+      payment_method: "stripe" | "transferencia" | "efectivo" | "tarjeta_manual"
+      payment_status: "pendiente" | "completado" | "fallido" | "reembolsado"
+      payment_type: "deposito" | "saldo" | "extra" | "tarifa_fija" | "propina"
+      proposal_status: "borrador" | "enviada" | "aceptada" | "rechazada" | "expirada"
+      reservation_status: "pendiente_pago" | "confirmada" | "completada" | "cancelada" | "pagada"
+      task_status: "pendiente" | "en_progreso" | "completada"
+      user_role: "admin" | "agencia" | "armador" | "coordinador" | "capitan" | "cliente"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      boat_status: [
+        "disponible",
+        "reservado",
+        "tbc",
+        "bloqueado",
+      ],
+      incident_status: [
+        "abierta",
+        "en_revision",
+        "resuelta",
+      ],
+      payment_method: [
+        "stripe",
+        "transferencia",
+        "efectivo",
+        "tarjeta_manual",
+      ],
+      payment_status: [
+        "pendiente",
+        "completado",
+        "fallido",
+        "reembolsado",
+      ],
+      payment_type: [
+        "deposito",
+        "saldo",
+        "extra",
+        "tarifa_fija",
+        "propina",
+      ],
+      proposal_status: [
+        "borrador",
+        "enviada",
+        "aceptada",
+        "rechazada",
+        "expirada",
+      ],
+      reservation_status: [
+        "pendiente_pago",
+        "confirmada",
+        "completada",
+        "cancelada",
+        "pagada",
+      ],
+      task_status: [
+        "pendiente",
+        "en_progreso",
+        "completada",
+      ],
+      user_role: [
+        "admin",
+        "agencia",
+        "armador",
+        "coordinador",
+        "capitan",
+        "cliente",
+      ],
+    },
+  },
+} as const

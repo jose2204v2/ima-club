@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/utils/client";
+import type { Database } from "@/utils/database.types";
 import { useRouter } from "next/navigation";
 import { User } from "@supabase/supabase-js";
 import { motion } from "framer-motion";
@@ -10,14 +11,9 @@ import {
   ArrowRight, Anchor 
 } from "lucide-react";
 
-type Reservation = {
-  id: string;
-  date: string;
-  time_slot: string;
-  total_price: number;
-  status: string;
-  clients: { first_name: string; last_name: string } | null;
-  boats: { name: string } | null;
+type Reservation = Database["public"]["Tables"]["reservas"]["Row"] & {
+  clientes: { nombre: string; apellidos: string } | null;
+  barcos: { nombre: string } | null;
 };
 
 export default function DashboardPage() {
@@ -47,10 +43,10 @@ export default function DashboardPage() {
         { data: boats },
         { data: tasks }
       ] = await Promise.all([
-        supabase.from("payments").select("amount").eq("status", "completado"),
-        supabase.from("reservations").select(`*, clients (first_name, last_name), boats (name)`).neq("status", "cancelada").order("date", { ascending: true }),
-        supabase.from("boats").select("id").eq("is_active", true),
-        supabase.from("tasks").select("id").eq("status", "pendiente")
+        supabase.from("pagos").select("amount").eq("status", "completado"),
+        supabase.from("reservas").select(`*, clientes (nombre, apellidos), barcos (nombre)`).neq("status", "cancelada").order("fecha", { ascending: true }),
+        supabase.from("barcos").select("id").eq("activo", true),
+        supabase.from("tareas").select("id").eq("status", "pendiente")
       ]);
 
       if (!active) return;
@@ -63,7 +59,7 @@ export default function DashboardPage() {
 
       if (reservations) {
         const today = new Date().toISOString().split("T")[0];
-        const upcoming = reservations.filter(r => r.date >= today).slice(0, 5);
+        const upcoming = reservations.filter(r => r.fecha >= today).slice(0, 5);
         setUpcomingTrips(upcoming);
       }
       setLoading(false);
@@ -184,12 +180,12 @@ export default function DashboardPage() {
               ) : (
                 upcomingTrips.map((r) => (
                   <tr key={r.id} className="hover:bg-white/5 transition-colors">
-                    <td className="px-5 md:px-6 py-4 font-bold text-white text-sm">{r.date}</td>
-                    <td className="px-5 md:px-6 py-4 text-slate-200 text-sm">{r.clients?.first_name} {r.clients?.last_name}</td>
+                    <td className="px-5 md:px-6 py-4 font-bold text-white text-sm">{r.fecha}</td>
+                    <td className="px-5 md:px-6 py-4 text-slate-200 text-sm">{r.clientes?.nombre} {r.clientes?.apellidos}</td>
                     <td className="px-5 md:px-6 py-4 text-slate-300 text-sm flex items-center gap-2">
-                      <Anchor size={14} className="text-blue-400" /> {r.boats?.name}
+                      <Anchor size={14} className="text-blue-400" /> {r.barcos?.nombre}
                     </td>
-                    <td className="px-5 md:px-6 py-4 text-slate-400 text-xs md:text-sm">{r.time_slot}</td>
+                    <td className="px-5 md:px-6 py-4 text-slate-400 text-xs md:text-sm">{r.clave_franja}</td>
                     <td className="px-5 md:px-6 py-4 text-right">
                       <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] md:text-xs font-bold border ${
                         r.status === 'pagada' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : 

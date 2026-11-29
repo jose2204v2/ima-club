@@ -2,13 +2,9 @@
 
 import { useEffect, useState, useRef, useMemo } from "react";
 import { createClient } from "@/utils/client";
+import type { Database } from "@/utils/database.types";
 
-type Message = {
-  id: string;
-  sender_type: string;
-  content: string;
-  created_at: string;
-};
+type Message = Database["public"]["Tables"]["mensajes"]["Row"];
 
 export default function ChatModal({ 
   isOpen, onClose, proposalId, clientName, onRead
@@ -36,17 +32,17 @@ export default function ChatModal({
       setLoading(true);
       // SOLUCIÓN: Cambiado 'let' por 'const' aquí
       const { data: convData } = await supabase
-        .from("conversations")
+        .from("conversaciones")
         .select("id")
-        .eq("proposal_id", proposalId)
+        .eq("propuesta_id", proposalId)
         .limit(1);
 
       let conv = convData && convData.length > 0 ? convData[0] : null;
 
       if (!conv) {
         const { data: newConv } = await supabase
-          .from("conversations")
-          .insert([{ proposal_id: proposalId }])
+          .from("conversaciones")
+          .insert([{ propuesta_id: proposalId }])
           .select("id")
           .single();
         conv = newConv;
@@ -55,14 +51,14 @@ export default function ChatModal({
       if (conv) {
         setConversationId(conv.id);
         const { data: msgs } = await supabase
-          .from("messages")
+          .from("mensajes")
           .select("*")
-          .eq("conversation_id", conv.id)
+          .eq("conversacion_id", conv.id)
           .order("created_at", { ascending: true });
         setMessages(msgs || []);
 
         // MARCAR COMO LEÍDO
-        await supabase.from("conversations")
+        await supabase.from("conversaciones")
           .update({ agent_last_read_at: new Date().toISOString() })
           .eq("id", conv.id);
         if (onRead) onRead();
@@ -80,7 +76,7 @@ export default function ChatModal({
     const channel = supabase
       .channel(`chat-${conversationId}`)
       .on('postgres_changes', 
-        { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${conversationId}` },
+        { event: 'INSERT', schema: 'public', table: 'mensajes', filter: `conversacion_id=eq.${conversationId}` },
         (payload) => {
           const newMsg = payload.new as Message;
           setMessages((prev) => {
@@ -106,8 +102,8 @@ export default function ChatModal({
     const msgContent = newMessage;
     setNewMessage("");
 
-    const { data, error } = await supabase.from("messages").insert([{
-      conversation_id: conversationId,
+    const { data, error } = await supabase.from("mensajes").insert([{
+      conversacion_id: conversationId,
       sender_type: "agent",
       content: msgContent
     }]).select().single();
@@ -150,7 +146,7 @@ export default function ChatModal({
                 }`}>
                   <p>{msg.content}</p>
                   <span className="text-[10px] opacity-70 block mt-1 text-right">
-                    {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {msg.created_at && new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
               </div>

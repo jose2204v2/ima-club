@@ -6,13 +6,6 @@ import { motion } from "framer-motion";
 import { TrendingUp, TrendingDown, PiggyBank, Anchor } from "lucide-react";
 
 type BoatStat = { name: string; revenue: number };
-type PaymentData = { amount: number | string };
-type ReservationData = {
-  id: string;
-  total_price: number | string;
-  boat_id: string;
-  boats: { name: string }[] | null; 
-};
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA
 const container = {
@@ -36,23 +29,23 @@ export default function ReportsPage() {
   useEffect(() => {
     let active = true;
     const loadReports = async () => {
-      const { data: payments } = await supabase
-        .from("payments").select("amount").eq("status", "completado").returns<PaymentData[]>();
+      const { data: pagos } = await supabase
+        .from("pagos").select("amount").eq("status", "completado");
 
-      const { data: reservations } = await supabase
-        .from("reservations").select(`id, total_price, boat_id, boats (name)`).returns<ReservationData[]>();
+      const { data: reservasData } = await supabase
+        .from("reservas").select(`id, total_price, barco_id, barcos (nombre)`);
 
       if (!active) return;
 
-      if (payments && reservations) {
-        const revenue = payments.reduce((acc, curr) => acc + Number(curr.amount), 0);
+      if (pagos && reservasData) {
+        const revenue = pagos.reduce((acc, curr) => acc + Number(curr.amount), 0);
         setTotalRevenue(revenue);
         setTotalCost(revenue * 0.60);
 
         const boatsMap: Record<string, BoatStat> = {};
-        reservations.forEach((r) => {
-          const boatName = r.boats?.[0]?.name;
-          const boatId = r.boat_id;
+        reservasData.forEach((r) => {
+          const boatName = r.barcos?.nombre;
+          const boatId = r.barco_id;
           if (boatName && boatId) {
             if (!boatsMap[boatId]) boatsMap[boatId] = { name: boatName, revenue: 0 };
             boatsMap[boatId].revenue += Number(r.total_price);

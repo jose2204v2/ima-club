@@ -2,25 +2,22 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
+import type { Database } from "@/utils/database.types";
 import ChatModal from "./components/ChatModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { toast } from "sonner"; 
-import { Plus, MessageSquare, Link2, CheckCircle2, Trash2, X, Info, Lock } from "lucide-react"; 
+import { Plus, MessageSquare, Link2, CheckCircle2, Trash2, X, Info, Lock, Clock, Unlock } from "lucide-react"; 
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
+import { crearTbc, liberarTbc, consultarBarcosDisponibles } from "@/app/actions/disponibilidad";
 
-type Client = { id: string; first_name: string; last_name: string; };
-type Boat = { id: string; name: string; };
-type Proposal = {
-  id: string;
-  client_id: string;
-  boat_id: string;
-  date: string;
-  time_slot: string;
-  total_price: number;
-  status: string;
-  clients: { first_name: string; last_name: string } | null;
-  boats: { name: string } | null;
+type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+
+type Client = Pick<Row<"clientes">, "id" | "nombre" | "apellidos">;
+type Boat = Pick<Row<"barcos">, "id" | "nombre">;
+type Proposal = Row<"propuestas"> & {
+  clientes: { nombre: string; apellidos: string } | null;
+  barcos: { nombre: string } | null;
 };
 
 const TIME_SLOTS = [
@@ -41,6 +38,13 @@ const isOverlapping = (slot1: string, slot2: string) => {
   if (!t1 || !t2) return false;
   return t1.start < t2.end && t2.start < t1.end;
 };
+
+// Clave usada para casar una propuesta con su TBC en `disponibilidad`.
+const tbcKey = (barcoId: string | null, fecha: string, claveFranja: string) =>
+  `${barcoId ?? ""}|${fecha}|${claveFranja}`;
+
+const formatHora = (iso: string) =>
+  new Date(iso).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA
 const container = {
@@ -77,6 +81,8 @@ export default function ProposalsPage() {
 
   const [blockedSlots, setBlockedSlots] = useState<string[]>([]);
   const [checkingAvailability, setCheckingAvailability] = useState(false);
+  const [tbcPorFranja, setTbcPorFranja] = useState<Record<string, { id: string; expiresAt: string | null }>>({});
+  const [availableBoatIds, setAvailableBoatIds] = useState<Set<string> | null>(null);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatProposal, setChatProposal] = useState<{id: string, name: string} | null>(null);
@@ -85,31 +91,36 @@ export default function ProposalsPage() {
 
   const fetchUnreadCounts = useCallback(async () => {
     const { data: convs } = await supabase
-      .from("conversations")
-      .select("id, proposal_id, agent_last_read_at");
+      .from("conversaciones")
+      .select("id, propuesta_id, agent_last_read_at");
     
     const { data: clientMsgs } = await supabase
-      .from("messages")
-      .select("id, conversation_id, created_at")
+      .from("mensajes")
+      .select("id, conversacion_id, created_at")
       .eq("sender_type", "client");
 
     const map: Record<string, number> = {};
     convs?.forEach(conv => {
       const count = clientMsgs?.filter(m => 
-        m.conversation_id === conv.id &&
-        (!conv.agent_last_read_at || new Date(m.created_at) > new Date(conv.agent_last_read_at))
+        m.conversacion_id === conv.id &&
+        (!conv.agent_last_read_at || (m.created_at !== null && new Date(m.created_at) > new Date(conv.agent_last_read_at)))
       ).length || 0;
-      if (count > 0) map[conv.proposal_id] = count;
+      if (count > 0 && conv.propuesta_id) map[conv.propuesta_id] = count;
     });
     setUnreadCounts(map);
   }, [supabase]);
 
   const fetchData = useCallback(async () => {
-    const [propRes, cliRes, boatRes, ratesRes] = await Promise.all([
-      supabase.from("proposals").select(`*, clients (first_name, last_name), boats (name)`).order("created_at", { ascending: false }),
-      supabase.from("clients").select("id, first_name, last_name"),
-      supabase.from("boats").select("id, name"),
-      supabase.from("rates").select(`*, seasons (name, start_date, end_date)`)
+    const [propRes, cliRes, boatRes, ratesRes, tbcRes] = await Promise.all([
+      supabase.from("propuestas").select(`*, clientes (nombre, apellidos), barcos (nombre)`).order("created_at", { ascending: false }),
+      supabase.from("clientes").select("id, nombre, apellidos"),
+      supabase.from("barcos").select("id, nombre"),
+      supabase.from("tarifas").select(`*, temporadas (name, start_date, end_date)`),
+      supabase
+        .from("disponibilidad")
+        .select("id, barco_id, fecha, clave_franja, expires_at")
+        .eq("estado", "tbc")
+        .gte("fecha", new Date().toISOString().split("T")[0])
     ]);
 
     if (propRes.error) setError(propRes.error.message);
@@ -118,7 +129,13 @@ export default function ProposalsPage() {
     if (cliRes.data) setClients(cliRes.data);
     if (boatRes.data) setBoats(boatRes.data);
     if (ratesRes.data) setRates(ratesRes.data as Rate[]);
-    
+
+    const tbcMap: Record<string, { id: string; expiresAt: string | null }> = {};
+    (tbcRes.data || []).forEach((t) => {
+      tbcMap[tbcKey(t.barco_id, t.fecha, t.clave_franja)] = { id: t.id, expiresAt: t.expires_at };
+    });
+    setTbcPorFranja(tbcMap);
+
     await fetchUnreadCounts();
     setLoading(false);
   }, [supabase, fetchUnreadCounts]);
@@ -129,7 +146,7 @@ export default function ProposalsPage() {
     const timer = setTimeout(load, 0);
     const channel = supabase
       .channel('proposals-unread')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensajes' }, () => {
         if (isMounted) fetchUnreadCounts();
       })
       .subscribe();
@@ -149,11 +166,11 @@ export default function ProposalsPage() {
     const checkAvailability = async () => {
       setTimeout(() => { if (isMounted) setCheckingAvailability(true); }, 0);
       const [availRes, propRes] = await Promise.all([
-        supabase.from("availability").select("time_slot").eq("boat_id", selectedBoat).eq("date", date),
-        supabase.from("proposals").select("time_slot").eq("boat_id", selectedBoat).eq("date", date).neq("status", "rechazada")
+        supabase.from("disponibilidad").select("clave_franja").eq("barco_id", selectedBoat).eq("fecha", date),
+        supabase.from("propuestas").select("clave_franja").eq("barco_id", selectedBoat).eq("fecha", date).neq("status", "rechazada")
       ]);
       if (!isMounted) return;
-      const occupiedData = [...(availRes.data || []).map(a => a.time_slot), ...(propRes.data || []).map(p => p.time_slot)];
+      const occupiedData = [...(availRes.data || []).map(a => a.clave_franja), ...(propRes.data || []).map(p => p.clave_franja)];
       const blocked = TIME_SLOTS.filter(stdSlot => occupiedData.some(dbSlot => isOverlapping(stdSlot, dbSlot)));
       setBlockedSlots(blocked);
       setCheckingAvailability(false);
@@ -162,6 +179,28 @@ export default function ProposalsPage() {
     checkAvailability();
     return () => { isMounted = false; };
   }, [isModalOpen, selectedBoat, date, supabase]);
+
+  // Flota autorizada por los acuerdos de la agencia y libre para la franja.
+  useEffect(() => {
+    let isMounted = true;
+    if (!isModalOpen || !date || !timeSlot) {
+      const timer = setTimeout(() => { if (isMounted) setAvailableBoatIds(null); }, 0);
+      return () => { isMounted = false; clearTimeout(timer); };
+    }
+    const loadAvailableBoats = async () => {
+      const result = await consultarBarcosDisponibles({ fecha: date, claveFranja: timeSlot });
+      if (!isMounted) return;
+      if (!result.ok) {
+        setAvailableBoatIds(null);
+        return;
+      }
+      const ids = new Set(result.data.map((b) => b.barco_id));
+      setAvailableBoatIds(ids);
+      setSelectedBoat((prev) => (prev && !ids.has(prev) ? "" : prev));
+    };
+    loadAvailableBoats();
+    return () => { isMounted = false; };
+  }, [isModalOpen, date, timeSlot]);
 
   useEffect(() => {
     const calculatePrice = () => {
@@ -172,9 +211,9 @@ export default function ProposalsPage() {
       }
       const rate = findApplicableRate(rates, selectedBoat, date, timeSlot);
       if (rate) {
-        const finalPrice = calculateFinalPrice(rate.price, rate.discount_pct);
+        const finalPrice = calculateFinalPrice(rate.price, Number(rate.discount_pct ?? 0));
         setPrice(finalPrice.toString());
-        setAppliedRateInfo(`Tarifa ${rate.seasons?.name} aplicada (Base: ${rate.price}€ - ${rate.discount_pct}% desc.)`);
+        setAppliedRateInfo(`Tarifa ${rate.temporadas?.name} aplicada (Base: ${rate.price}€ - ${rate.discount_pct}% desc.)`);
       } else {
         setPrice("");
         setAppliedRateInfo("No hay tarifa configurada para este barco/fecha/horario.");
@@ -199,10 +238,10 @@ export default function ProposalsPage() {
     setError(null);
     
     const [availRes, propRes] = await Promise.all([
-      supabase.from("availability").select("time_slot").eq("boat_id", selectedBoat).eq("date", date),
-      supabase.from("proposals").select("time_slot").eq("boat_id", selectedBoat).eq("date", date).neq("status", "rechazada")
+      supabase.from("disponibilidad").select("clave_franja").eq("barco_id", selectedBoat).eq("fecha", date),
+      supabase.from("propuestas").select("clave_franja").eq("barco_id", selectedBoat).eq("fecha", date).neq("status", "rechazada")
     ]);
-    const existingSlots = [...(availRes.data || []).map(a => a.time_slot), ...(propRes.data || []).map(p => p.time_slot)];
+    const existingSlots = [...(availRes.data || []).map(a => a.clave_franja), ...(propRes.data || []).map(p => p.clave_franja)];
     const conflict = existingSlots.find(slot => isOverlapping(slot, timeSlot));
     
     if (conflict) {
@@ -211,18 +250,35 @@ export default function ProposalsPage() {
       return;
     }
 
-    const { error } = await supabase.from("proposals").insert([{
-      client_id: selectedClient, boat_id: selectedBoat, date, time_slot: timeSlot,
+    const { data: created, error } = await supabase.from("propuestas").insert([{
+      cliente_id: selectedClient, barco_id: selectedBoat, fecha: date, clave_franja: timeSlot,
       base_price: Number(price), total_price: Number(price), status: "borrador"
-    }]);
-    
-    if (error) {
-      toast.error("Error al crear propuesta: " + error.message);
-    } else { 
-      setIsModalOpen(false); 
-      await fetchData();
-      toast.success("Propuesta creada con éxito");
+    }]).select("id").single();
+
+    if (error || !created) {
+      toast.error("Error al crear propuesta: " + (error?.message ?? "sin respuesta del servidor"));
+      setSaving(false);
+      return;
     }
+
+    // El TBC se crea en BD (transaccional) y es la barrera real contra dobles reservas.
+    const tbc = await crearTbc({ barcoId: selectedBoat, fecha: date, claveFranja: timeSlot });
+
+    if (!tbc.ok) {
+      const { error: deleteError } = await supabase.from("propuestas").delete().eq("id", created.id);
+      if (deleteError) {
+        toast.error(`La franja no se pudo bloquear (${tbc.error}) y la propuesta quedó creada: ${deleteError.message}`);
+      } else {
+        toast.error(`No se pudo bloquear la franja: ${tbc.error}. La propuesta no se ha creado.`);
+      }
+    } else {
+      setIsModalOpen(false);
+      toast.success("Propuesta creada", {
+        description: `Franja en TBC hasta las ${formatHora(tbc.data.expiraEl)} (${tbc.data.minutosTbc} min).`
+      });
+    }
+
+    await fetchData();
     setSaving(false);
   };
 
@@ -231,7 +287,7 @@ export default function ProposalsPage() {
       title: "Eliminar Propuesta",
       message: `¿Estás seguro de que quieres eliminar la propuesta de ${clientName}? Esta acción no se puede deshacer.`,
       action: async () => {
-        const { error } = await supabase.from("proposals").delete().eq("id", id);
+        const { error } = await supabase.from("propuestas").delete().eq("id", id);
         if (error) toast.error("Error al borrar: " + error.message);
         else { await fetchData(); toast.success("Propuesta eliminada"); }
       }
@@ -242,20 +298,39 @@ export default function ProposalsPage() {
   const requestConvertToReservation = (p: Proposal) => {
     setConfirmConfig({
       title: "Convertir a Reserva",
-      message: `¿Convertir la propuesta de ${p.clients?.first_name} en una reserva oficial? Se bloqueará el calendario para el barco ${p.boats?.name}.`,
+      message: `¿Convertir la propuesta de ${p.clientes?.nombre} en una reserva oficial? Se bloqueará el calendario para el barco ${p.barcos?.nombre}.`,
       action: async () => {
-        const { error: resError } = await supabase.from("reservations").insert([{
-          proposal_id: p.id, client_id: p.client_id, boat_id: p.boat_id,
-          date: p.date, time_slot: p.time_slot, total_price: p.total_price, status: 'pendiente_pago'
+        const { error: resError } = await supabase.from("reservas").insert([{
+          proposal_id: p.id, cliente_id: p.cliente_id, barco_id: p.barco_id,
+          fecha: p.fecha, clave_franja: p.clave_franja, total_price: p.total_price, status: 'pendiente_pago'
         }]);
         if (resError) { toast.error("Error al crear reserva: " + resError.message); return; }
-        await supabase.from("proposals").update({ status: 'aceptada' }).eq("id", p.id);
-        await supabase.from("availability").insert([{ boat_id: p.boat_id, date: p.date, time_slot: p.time_slot, status: 'reservado' }]);
+        await supabase.from("propuestas").update({ status: 'aceptada' }).eq("id", p.id);
+        await supabase.from("disponibilidad").insert([{ barco_id: p.barco_id, fecha: p.fecha, clave_franja: p.clave_franja, estado: 'reservado' }]);
         toast.success("¡Reserva creada con éxito!");
         await fetchData();
       }
     });
     setConfirmOpen(true);
+  };
+
+  const handleReleaseTbc = async (p: Proposal) => {
+    if (!p.barco_id) {
+      toast.error("La propuesta no tiene barco asignado.");
+      return;
+    }
+    const result = await liberarTbc({
+      barcoId: p.barco_id,
+      fecha: p.fecha,
+      claveFranja: p.clave_franja,
+    });
+    if (!result.ok) {
+      toast.error("No se pudo liberar el TBC: " + result.error);
+      return;
+    }
+    if (result.data.liberado) toast.success("TBC liberado. La franja vuelve a estar disponible.");
+    else toast.warning("Esa franja ya no estaba en TBC.");
+    await fetchData();
   };
 
   const copyClientLink = (proposalId: string) => {
@@ -306,6 +381,7 @@ export default function ProposalsPage() {
                 <AnimatePresence>
                   {proposals.map((p) => {
                     const unread = unreadCounts[p.id] || 0;
+                    const tbc = tbcPorFranja[tbcKey(p.barco_id, p.fecha, p.clave_franja)];
                     return (
                       <motion.tr 
                         key={p.id} 
@@ -320,11 +396,18 @@ export default function ProposalsPage() {
                                 <span className="relative inline-flex rounded-full h-3 w-3 bg-orange-500"></span>
                               </span>
                             )}
-                            {p.clients?.first_name} {p.clients?.last_name}
+                            {p.clientes?.nombre} {p.clientes?.apellidos}
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-slate-300">{p.boats?.name}</td>
-                        <td className="px-6 py-4 text-slate-300">{p.date} <br/><span className="text-xs text-slate-500">{p.time_slot}</span></td>
+                        <td className="px-6 py-4 text-slate-300">{p.barcos?.nombre}</td>
+                        <td className="px-6 py-4 text-slate-300">
+                          {p.fecha} <br/><span className="text-xs text-slate-500">{p.clave_franja}</span>
+                          {tbc && (
+                            <span className="mt-1 flex items-center gap-1 text-[10px] font-bold text-orange-400">
+                              <Clock size={10} /> TBC {tbc.expiresAt ? `hasta ${formatHora(tbc.expiresAt)}` : "activo"}
+                            </span>
+                          )}
+                        </td>
                         <td className="px-6 py-4 text-slate-300 font-bold">{p.total_price} €</td>
                         <td className="px-6 py-4">
                           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold tracking-wide border ${
@@ -337,16 +420,21 @@ export default function ProposalsPage() {
                           <button onClick={() => copyClientLink(p.id)} className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title="Copiar enlace">
                             <Link2 size={16} />
                           </button>
-                          <button onClick={() => { setChatProposal({ id: p.id, name: p.clients?.first_name || '' }); setIsChatOpen(true); }} className={`relative text-white p-2 rounded-md transition-colors ${unread > 0 ? 'bg-orange-600 hover:bg-orange-500' : 'bg-white/5 hover:bg-white/10'}`} title="Abrir chat">
+                          <button onClick={() => { setChatProposal({ id: p.id, name: p.clientes?.nombre || '' }); setIsChatOpen(true); }} className={`relative text-white p-2 rounded-md transition-colors ${unread > 0 ? 'bg-orange-600 hover:bg-orange-500' : 'bg-white/5 hover:bg-white/10'}`} title="Abrir chat">
                             <MessageSquare size={16} />
                             {unread > 0 && <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center border-2 border-[#0f172a]">{unread}</span>}
                           </button>
+                          {tbc && (
+                            <button onClick={() => handleReleaseTbc(p)} className="text-orange-400 hover:text-orange-300 bg-orange-500/10 hover:bg-orange-500/20 p-2 rounded-md transition-colors" title="Liberar TBC">
+                              <Unlock size={16} />
+                            </button>
+                          )}
                           {p.status === 'borrador' && (
                             <button onClick={() => requestConvertToReservation(p)} className="text-white bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white text-sm font-medium px-3 py-2 rounded-md transition-all flex items-center gap-1">
                               <CheckCircle2 size={16} /> Convertir
                             </button>
                           )}
-                          <button onClick={() => requestDeleteProposal(p.id, p.clients?.first_name || "")} className="text-slate-500 hover:text-red-400 hover:bg-red-500/10 p-2 rounded-md transition-colors" title="Eliminar">
+                          <button onClick={() => requestDeleteProposal(p.id, p.clientes?.nombre || "")} className="text-slate-500 hover:text-red-400 hover:bg-red-500/10 p-2 rounded-md transition-colors" title="Eliminar">
                             <Trash2 size={16} />
                           </button>
                         </td>
@@ -373,7 +461,7 @@ export default function ProposalsPage() {
                 <label className="block text-sm font-medium text-slate-300 mb-1">Cliente</label>
                 <select required value={selectedClient} onChange={(e) => setSelectedClient(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
                   <option value="">Selecciona un cliente...</option>
-                  {clients.map(c => <option key={c.id} value={c.id} className="bg-slate-800">{c.first_name} {c.last_name}</option>)}
+                  {clients.map(c => <option key={c.id} value={c.id} className="bg-slate-800">{c.nombre} {c.apellidos}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -381,8 +469,20 @@ export default function ProposalsPage() {
                   <label className="block text-sm font-medium text-slate-300 mb-1">Barco</label>
                   <select required value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
                     <option value="">Selecciona...</option>
-                    {boats.map(b => <option key={b.id} value={b.id} className="bg-slate-800">{b.name}</option>)}
+                    {boats.map(b => {
+                      const ocupado = availableBoatIds !== null && !availableBoatIds.has(b.id);
+                      return (
+                        <option key={b.id} value={b.id} className="bg-slate-800" disabled={ocupado}>
+                          {b.nombre}{ocupado ? " (ocupado)" : ""}
+                        </option>
+                      );
+                    })}
                   </select>
+                  {availableBoatIds !== null && (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {availableBoatIds.size} barco(s) de tus acuerdos libres para {timeSlot}.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-1">Fecha</label>

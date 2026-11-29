@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
+import { toast } from "sonner";
+import { liberarTbc, liberarTbcExpirados } from "@/app/actions/disponibilidad";
 
 const TIME_SLOTS = [
   "10:00-13:30 (Morning)",
@@ -11,8 +13,8 @@ const TIME_SLOTS = [
   "10:00-17:00 (Full Day Mañana)",
 ];
 
-type Boat = { id: string; name: string; };
-type SlotStatus = { id: string; time_slot: string; status: string; };
+type Boat = { id: string; nombre: string; };
+type SlotStatus = { id: string; clave_franja: string; estado: string | null; expires_at: string | null; };
 
 export default function CalendarPage() {
   const [boats, setBoats] = useState<Boat[]>([]);
@@ -20,11 +22,12 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split("T")[0]);
   const [dbSlots, setDbSlots] = useState<SlotStatus[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [liberando, setLiberando] = useState(false);
 
   const supabase = useMemo(() => createClient(), []);
 
   const fetchBoats = useCallback(async () => {
-    const { data } = await supabase.from("boats").select("id, name").order("name");
+    const { data } = await supabase.from("barcos").select("id, nombre").order("nombre");
     if (data && data.length > 0) {
       setBoats(data);
       setSelectedBoat((prev) => prev || data[0].id);
@@ -35,10 +38,10 @@ export default function CalendarPage() {
     if (!selectedBoat || !selectedDate) return;
     
     const { data, error } = await supabase
-      .from("availability")
+      .from("disponibilidad")
       .select("*")
-      .eq("boat_id", selectedBoat)
-      .eq("date", selectedDate);
+      .eq("barco_id", selectedBoat)
+      .eq("fecha", selectedDate);
 
     if (error) setError(error.message);
     else setDbSlots(data || []);
@@ -55,26 +58,71 @@ export default function CalendarPage() {
   }, [fetchAvailability]);
 
   const toggleSlot = async (slotName: string) => {
-    const existingSlot = dbSlots.find((s) => s.time_slot === slotName);
+    const existingSlot = dbSlots.find((s) => s.clave_franja === slotName);
 
     if (existingSlot) {
-      const { error } = await supabase.from("availability").delete().eq("id", existingSlot.id);
+      // Un TBC se libera con la RPC (respeta permisos y avisa si procede).
+      if (existingSlot.estado === "tbc") {
+        const result = await liberarTbc({
+          barcoId: selectedBoat,
+          fecha: selectedDate,
+          claveFranja: slotName,
+        });
+        if (!result.ok) {
+          setError("No se pudo liberar el TBC: " + result.error);
+          return;
+        }
+        setError(null);
+        setDbSlots(dbSlots.filter((s) => s.id !== existingSlot.id));
+        toast.success("TBC liberado");
+        return;
+      }
+
+      const { error } = await supabase.from("disponibilidad").delete().eq("id", existingSlot.id);
       if (!error) setDbSlots(dbSlots.filter((s) => s.id !== existingSlot.id));
+      else setError(error.message);
     } else {
       const { data, error } = await supabase
-        .from("availability")
-        .insert([{ boat_id: selectedBoat, date: selectedDate, time_slot: slotName, status: "tbc" }])
+        .from("disponibilidad")
+        .insert([{ barco_id: selectedBoat, fecha: selectedDate, clave_franja: slotName, estado: "bloqueado" }])
         .select().single();
 
       if (!error && data) setDbSlots([...dbSlots, data]);
+      else if (error) setError(error.message);
     }
+  };
+
+  const handleLiberarExpirados = async () => {
+    setLiberando(true);
+    const result = await liberarTbcExpirados();
+    if (!result.ok) {
+      setError("No se pudieron liberar los TBC caducados: " + result.error);
+    } else {
+      setError(null);
+      if (result.data.liberados > 0) {
+        await fetchAvailability();
+        toast.success(`${result.data.liberados} TBC caducado(s) liberado(s)`);
+      } else {
+        toast.info("No hay TBC caducados");
+      }
+    }
+    setLiberando(false);
   };
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-white">Calendario de Disponibilidad</h1>
-        <p className="text-slate-400 mt-1">Gestiona los horarios y evita dobles reservas.</p>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-white">Calendario de Disponibilidad</h1>
+          <p className="text-slate-400 mt-1">Gestiona los horarios y evita dobles reservas.</p>
+        </div>
+        <button
+          onClick={handleLiberarExpirados}
+          disabled={liberando}
+          className="bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/30 px-4 py-2 rounded-lg font-medium transition-all disabled:opacity-50"
+        >
+          {liberando ? "Liberando..." : "Liberar TBC caducados"}
+        </button>
       </div>
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
@@ -84,7 +132,7 @@ export default function CalendarPage() {
           <label className="block text-sm text-slate-300 mb-2">Seleccionar Barco</label>
           <select value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-slate-900 text-white px-4 py-3 rounded-lg border border-slate-700 focus:outline-none focus:border-blue-500">
             {boats.length === 0 && <option value="">No hay barcos...</option>}
-            {boats.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {boats.map((b) => <option key={b.id} value={b.id}>{b.nombre}</option>)}
           </select>
         </div>
         <div className="flex-1">
@@ -100,14 +148,21 @@ export default function CalendarPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {TIME_SLOTS.map((slot) => {
-              const isBlocked = dbSlots.find((s) => s.time_slot === slot);
+              const isBlocked = dbSlots.find((s) => s.clave_franja === slot);
               return (
                 <div key={slot} onClick={() => toggleSlot(slot)} className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${isBlocked ? "bg-red-500/10 border-red-500/50 text-red-400" : "bg-green-500/10 border-green-500/50 text-green-400 hover:bg-green-500/20"}`}>
                   <div className="flex justify-between items-center">
                     <span className="font-bold">{slot}</span>
-                    <span className="text-sm font-medium">{isBlocked ? "Ocupado / TBC" : "Disponible"}</span>
+                    <span className="text-sm font-medium">
+                      {isBlocked ? (isBlocked.estado === "tbc" ? "TBC" : "Bloqueado") : "Disponible"}
+                    </span>
                   </div>
-                  <p className="text-xs mt-2 opacity-70">{isBlocked ? "Haz clic para liberar" : "Haz clic para bloquear (TBC)"}</p>
+                  {isBlocked?.estado === "tbc" && isBlocked.expires_at && (
+                    <p className="text-xs mt-1 font-bold">
+                      TBC hasta {new Date(isBlocked.expires_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
+                    </p>
+                  )}
+                  <p className="text-xs mt-2 opacity-70">{isBlocked ? "Haz clic para liberar" : "Haz clic para bloquear"}</p>
                 </div>
               );
             })}

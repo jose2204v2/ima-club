@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/utils/client";
+import type { Database } from "@/utils/database.types";
 import { useRouter } from "next/navigation"; 
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -10,19 +11,7 @@ import {
   Target, Phone, Mail, Copy 
 } from "lucide-react"; // <-- He eliminado UserPlus
 
-type Lead = {
-  id: string;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string;
-  source: string;
-  status: string;
-  budget?: number;
-  personas?: string;
-  fecha?: string;
-  duracion?: string;
-};
+type Lead = Database["public"]["Tables"]["leads"]["Row"];
 
 type AiData = {
   score: number;

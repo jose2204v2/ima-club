@@ -2,20 +2,15 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
+import type { Database } from "@/utils/database.types";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { CreditCard, Banknote, TrendingUp, Calendar, User, Hash, CheckCircle2 } from "lucide-react";
 
-type Payment = {
-  id: string;
-  amount: number;
-  method: string;
-  type: string;
-  status: string;
-  created_at: string;
-  reservations: {
+type Payment = Database["public"]["Tables"]["pagos"]["Row"] & {
+  reservas: {
     total_price: number;
-    clients: { first_name: string; last_name: string } | null;
+    clientes: { nombre: string; apellidos: string } | null;
   } | null;
 };
 
@@ -39,12 +34,12 @@ export default function PaymentsPage() {
 
   const fetchPayments = useCallback(async () => {
     const { data, error } = await supabase
-      .from("payments")
+      .from("pagos")
       .select(`
         *,
-        reservations (
+        reservas (
           total_price,
-          clients (first_name, last_name)
+          clientes (nombre, apellidos)
         )
       `)
       .order("created_at", { ascending: false });
@@ -145,11 +140,11 @@ export default function PaymentsPage() {
                     >
                       <td className="px-6 py-4 text-slate-300 flex items-center gap-2 text-sm">
                         <Calendar size={14} className="text-slate-500" />
-                        {new Date(p.created_at).toLocaleDateString()}
+                        {p.created_at && new Date(p.created_at).toLocaleDateString()}
                       </td>
                       <td className="px-6 py-4 font-medium text-white flex items-center gap-2 text-sm">
                         <User size={14} className="text-blue-400" />
-                        {p.reservations?.clients?.first_name} {p.reservations?.clients?.last_name}
+                        {p.reservas?.clientes?.nombre} {p.reservas?.clientes?.apellidos}
                       </td>
                       <td className="px-6 py-4">
                         <span className="capitalize text-slate-300 text-sm flex items-center gap-2">

@@ -1,7 +1,8 @@
 import { createBrowserClient } from '@supabase/ssr';
+import type { Database } from './database.types';
 
 // Variable en scope de módulo para almacenar la instancia única
-let supabaseInstance: ReturnType<typeof createBrowserClient> | null = null;
+let supabaseInstance: ReturnType<typeof createBrowserClient<Database>> | null = null;
 
 /**
  * Genera y retorna una instancia única (Singleton) del cliente de Supabase para el navegador.
@@ -23,7 +24,7 @@ export function createClient() {
   }
 
   // Inicialización de la instancia única
-  supabaseInstance = createBrowserClient(
+  supabaseInstance = createBrowserClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );

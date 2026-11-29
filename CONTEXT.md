@@ -1,0 +1,413 @@
+## 1. Qué es este proyecto
+
+**Boating Ibiza** es una plataforma SaaS náutica multiempresa (multi-tenant)
+para la gestión de reservas de barcos, agencias, armadores, proveedores de
+servicios y personal de operación. IMA Club es la agencia principal y primer
+usuario real, pero es solo una agencia más dentro de la plataforma.
+
+### Documentos del proyecto y jerarquía
+
+| Documento | Estado | Uso |
+|---|---|---|
+| `docs/Boating-Ibiza-Especificacion-Funcional-v3.md` | ✅ **CANÓNICO** | **Fuente de verdad única.** Implementar siempre desde aquí. |
+| `docs/archive/Boating-Ibiza-Resumen-Maestro-v2.md` | 🔴 OBSOLETO | Solo referencia histórica y de detalle. **NO implementar desde él.** Ver `CHANGELOG-v2-a-v3.md` para contradicciones. |
+| `docs/archive/CHANGELOG-v2-a-v3.md` | Referencia | Lista de las diferencias clave entre v2 y v3. Consúltalo si dudas de qué versión manda en algún punto. |
+
+**Regla para la IA:** si hay contradicción entre v2 y v3, **siempre gana v3**.
+Si detectas que una petición mía se apoya en algo de v2 que v3 corrigió,
+avísame antes de implementar.
+La **página de pago única** muestra todas las líneas (barco, tarifa de agencia,
+extras, tasa de 20 €) con el destinatario de cada una, aunque técnicamente
+sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificación.
+
+---
+
+## 6. Estado actual del desarrollo
+
+> **⚠️ ACTUALIZA ESTA SECCIÓN TÚ MISMO** cada vez que cierres un bloque de
+> trabajo. La IA la usará para saber qué ya está hecho y qué no.
+
+### 6.1 Fase actual
+- [x] **Fase 0 — Preparación (cuentas, modelo de datos, RLS, wireframes)** —
+      **completada** (2026-11-28): modelo de datos v3 §4 cerrado con la
+      migración `0004`, RLS estricto verificado, `app/` sincronizada y pantallas
+      del dashboard + portal de cliente maquetadas. La vista capitán móvil y la
+      página de pago única pasan a Fase 1/2 como implementación real.
+- [x] **Fase 1 — Núcleo (empresas, permisos, barcos, disponibilidad, TBC,
+      propuestas, reservas, pago único con Stripe Connect)** — **implementación
+      completada** (2026-11-28): acuerdo, motor TBC, portal server-side, pago
+      único y comisiones. La verificación E2E del criterio de §13 requiere
+      cargar las claves de Stripe de test en el entorno (ver §6.4).
+- [ ] Fase 2 — Operación (emails, QR, saldo, extras, trabajadores,
+      comisiones, cancelaciones, productos de agencia)
+- [ ] Fase 3 — Piloto (IMA Club + Marc)
+- [ ] Fase 4 — Escala
+
+### 6.2 Módulos ya implementados
+
+**Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
+
+- **37 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+  `mensajes` cuentan como dos) más `temporadas` y `publicaciones_marketing`,
+  conservadas a propósito (ver §6.6).
+- `membresias` (N:M usuario–empresa, v3 §4 #3) poblada: los 3 usuarios semilla
+  están vinculados a **IMA Club** con `puesto` heredado de `usuarios.role` y
+  `activo = true`. `empresas` tiene **IMA Club** (agencia) y **Marc** (armador).
+- Datos piloto con dueño asignado: 8 `barcos` → Marc; 9 `clientes` y 5 `leads`
+  → IMA Club (antes tenían `empresa_id`/`agencia_propietaria_id` nulos).
+- **RLS estricto por tenant** en las 37 tablas (migración
+  `0003_consolidar_membresias_y_rls_v3.sql`): ninguna política para `anon`,
+  aislamiento por `membresias`, `clientes` por `agencia_propietaria_id`,
+  `propinas` visible solo para su `capitan_id`, y barcos/tarifas/disponibilidad
+  de una agencia solo si hay `acuerdos_agencia` que la autorice.
+- Funciones de aislamiento en el esquema **`private`** (no expuesto por
+  PostgREST): `SECURITY DEFINER`, `search_path = ''` y `EXECUTE` solo para
+  `authenticated`.
+- `handle_new_user()` corregido (insertaba en `public.users`, tabla ya
+  renombrada) y cerrado a `anon`/`authenticated`, igual que `rls_auto_enable()`
+  y `fn_registrar_auditoria()`.
+- `config_plataforma`: `tasa_reserva = 20.00`, `pct_comision_extras = 10.00`,
+  `quien_asume_stripe = 'empresa'`. 6 `franjas_horarias` iniciales (San Antonio
+  + ruta Ibiza city→Formentera).
+- Auditoría: `registro_auditoria` + `fn_registrar_auditoria` + triggers en
+  tablas sensibles.
+- Tipos TypeScript en `utils/database.types.ts` (37 tablas, 9 enums,
+  56 relaciones) regenerables con `npm run db:types`.
+- Limpieza legada: `propinas_cerradas`, `extras_servicios`, `reservas_extras` y
+  `acceso_barcos` eliminadas (vacías y sin equivalente en v3 §4).
+
+**Migración `0004_unificar_columnas_v3_y_defaults.sql` (cierre de la deuda §6.6)**
+
+- Columnas unificadas a español snake_case **conservando datos** (`RENAME
+  COLUMN`): `empresas.nombre`, `clientes.nombre/apellidos/documento/
+  consentimiento_rgpd`, `barcos.descripcion/imagenes`, `tarifas.barco_id/
+  temporada_id/duracion_horas`, `reservas.barco_id/fecha/clave_franja`,
+  `propuestas.barco_id/fecha/clave_franja/agencia_id`, `leads.agencia_id`,
+  `pagos.reserva_id`, `pasajeros.reserva_id`, `propinas.reserva_id/importe/
+  notas`, `conversaciones.propuesta_id`, `mensajes.conversacion_id`,
+  `notificaciones.usuario_id`, `comisiones.reserva_id/porcentaje`.
+- `empresas`: `type` volcado a `tipos[]` (con `proveedor` →
+  `proveedor_servicios`) y eliminado; `name` renombrado a `nombre`.
+  `clientes.agency_id` unificada en `agencia_propietaria_id` y eliminada.
+- **Defaults de tenant**: `private.mi_empresa_principal()` (empresa activa del
+  usuario según `membresias`, prioriza agencia) rellena
+  `clientes.agencia_propietaria_id`, `propuestas.agencia_id`, `leads.agencia_id`
+  y `barcos.empresa_id`; `propinas.capitan_id` usa `private.mi_usuario_id()`.
+  Los INSERT del dashboard ya pasan RLS sin ser admin de plataforma.
+- `tarifas`: `route` pasa a `NOT NULL DEFAULT 'Estándar'` y `rates_unique_key`
+  cubre `(barco_id, temporada_id, duracion_horas, route)` → el `upsert` de la
+  pantalla Tarifas actualiza en vez de duplicar.
+- `extras.empresa_proveedora_id uuid REFERENCES empresas(id)` (v3 §4 #23) con
+  índice; NULL = extra global.
+- Funciones `private.reserva_visible_empresa()` y `private.propuesta_visible()`
+  recreadas con las columnas nuevas (su cuerpo SQL no se actualiza solo con
+  `RENAME`).
+- Tipos regenerados con `npm run db:types`; `tsc --noEmit` y `npm run build`
+  pasan con `EXIT=0`.
+
+**Fase 1 — Acuerdo piloto y motor TBC (migraciones `0005` y `0006`)**
+
+- `config_armador` de **Marc**: `pct_deposito = 30`, `minutos_tbc = 60`; y
+  `acuerdos_agencia` **Marc → IMA Club**: `flota_completa = true`,
+  `pct_comision = 20`, `base_comisionable = 'solo_barco'`,
+  `conceptos_excluidos = {combustible, extras}`. Son valores de arranque
+  **editables por SQL**: ninguna función los lleva fijos (regla §8).
+- `public.reservar_tbc(barco, fecha, franja, agencia?)`: `SECURITY DEFINER`,
+  `search_path = ''`, `pg_advisory_xact_lock` por barco+fecha, rechaza fechas
+  pasadas, libera TBC caducados antes de evaluar, bloquea solapes horarios
+  reales (`franjas_horarias`, Full Day ⇄ Morning/Afternoon) y usa
+  `UNIQUE (barco_id, fecha, clave_franja)` como última barrera. La expiración
+  sale de `config_armador.minutos_tbc` del armador (falla si no existe).
+- `public.liberar_tbc_expirados()`: libera los TBC caducados y crea una
+  notificación `tbc_expirado` por cada usuario activo de la agencia.
+- `public.liberar_tbc(barco, fecha, franja)` (liberación manual) y
+  `public.barcos_disponibles(fecha, franja, agencia?)` (flota autorizada por
+  `acuerdos_agencia` y libre para esa franja).
+- `0006_corregir_escapes_franjas.sql`: normaliza `\u00f1`/`\u2013` literales de
+  la semilla de `franjas_horarias` para que las claves casen con los slots de la
+  UI y con el motor de TBC.
+- Generador de tipos ampliado: `scripts/schema-snapshot.txt` admite
+  `[FUNCTIONS]` y `npm run db:types` tipa `supabase.rpc(...)`. Zod `^4.6.7`
+  añadido como dependencia.
+- **Server Actions** en `app/actions/disponibilidad.ts` (todas con Zod y
+  `ActionResult<T>`): `crearTbc`, `liberarTbc`, `liberarTbcExpirados` y
+  `consultarBarcosDisponibles`.
+- **UI Propuestas**: al crear la propuesta se llama a `crearTbc` y, si el
+  bloqueo falla, la propuesta se deshace; se muestra “TBC hasta HH:MM” y un
+  botón para liberarlo; el selector de barco se cruza con
+  `consultarBarcosDisponibles`.
+- **UI Calendario**: botón “Liberar TBC caducados”, liberación de TBC propios
+  vía RPC y bloques manuales guardados como `bloqueado` (ya no expiran).
+
+**Fase 1 — Portal público server-side y pago único (migración `0007`)**
+
+- `utils/supabase-admin.ts`: cliente **service role** con `import 'server-only'`
+  (el build falla si se importa desde `"use client"`) y guard de runtime. Lee
+  `SUPABASE_SERVICE_ROLE_KEY`; nunca se expone al navegador.
+- **Portal `/client/[id]` reescrito como Server Component**: lee con service role
+  y muestra solo lo permitido: propuesta, barco (sin capitán), desglose de
+  líneas, estado del TBC y chat. Sin políticas `anon` (v3 §3.3).
+- **Server Actions** `app/client/[id]/actions.ts` (Zod): `enviarMensajeCliente`
+  (mensaje `sender_type='client'` + notificación interna a los usuarios de la
+  agencia) y `aceptarPropuesta`.
+- **`public.desglose_propuesta(id)`** y **`public.aceptar_propuesta(id)`** +
+  helper `private.lineas_propuesta(id)`:
+  - depósito = `precio_base_barco × config_armador.pct_deposito`;
+  - tarifa de agencia = margen de la propuesta (si existe);
+  - extras prepago (agregados al armador en el piloto);
+  - tasa = `config_plataforma.tasa_reserva` (20 €, cobrador `NULL` = plataforma);
+  - saldo = `precio_base_barco − depósito`;
+  - `reservas.total_price = pago_inicial + saldo`.
+  Ejemplo v3 §6.3 verificado en BD: 1.000 € + 50 € tarifa → hoy 370 €
+  (300 Marc + 50 IMA + 20 plataforma), saldo 700 €, total 1.070 €.
+- **Aceptación atómica** (idempotente por `proposal_id` con `FOR UPDATE`):
+  valida TBC vigente, crea reserva `pendiente_pago` + `lineas_reserva`, pasa la
+  franja a `reservado`, marca la propuesta `aceptada` y notifica a la agencia.
+- `app/api/generate-proposal` y `app/api/generate-message`: usan
+  `utils/server.ts` (sesión con cookies) y Zod; el primero exige TBC. Ya no queda
+  ningún API route con cliente anónimo global/anon key.
+- Tipos: `npm run db:types` tipa las 6 RPC y admite columnas nullable en
+  `RETURNS TABLE`. `tsc --noEmit` y `npm run build` con `EXIT=0`.
+
+**Fase 1 — Cobro real con Stripe Connect (migración `0008`)**
+
+- Dependencias: `stripe@23`, `@stripe/stripe-js`, `@stripe/react-stripe-js`.
+- `utils/stripe.ts` (`server-only`): lee `STRIPE_SECRET_KEY` en runtime (el build
+  no falla si aún no está). `utils/stripe-pagos.ts`: confirma la reserva y genera
+  la comisión pendiente de forma idempotente.
+- `0008_fase1_stripe_connect_pagos.sql`: añade a `pagos`
+  `linea_id/empresa_cobradora_id/application_fee/comision_stripe/stripe_ids` y a
+  `comisiones` `estado/pagada_el` + índice único por reserva.
+- **Onboarding**: `app/actions/stripe-connect.ts` crea una cuenta **Express**
+  (ES, `card_payments` + `transfers`), guarda `empresas.stripe_account_id`,
+  genera `accountLinks` y verifica `charges_enabled`. UI en `/dashboard/config`.
+- **Página de pago única**: el portal monta Stripe Elements con un **SetupIntent**
+  (la tarjeta se introduce una sola vez). `/api/stripe/cobrar` clona el
+  PaymentMethod a cada cuenta conectada y hace **direct charges** por grupo de
+  `lineas_reserva`; la tasa se retiene como `application_fee_amount` en el cargo
+  del barco (o de la agencia si no hay barco). Registra en `pagos` intentos,
+  completados, fallidos y reembolsados con `stripe_ids`, `application_fee` y
+  `comision_stripe`. Si un cargo falla, reembolsa los anteriores y la reserva no
+  se confirma.
+- **Webhook** `/api/webhooks/stripe`: verifica `STRIPE_WEBHOOK_SECRET`; con
+  `payment_intent.succeeded` confirma los `pagos`, pasa la reserva a `confirmada`
+  y crea la comisión desde `acuerdos_agencia` (`pct_comision`; base `solo_barco`).
+- `tsc --noEmit` y `npm run build` con `EXIT=0`.
+
+**App (Next.js)** — ✅ sincronizada con el esquema v3
+
+- `utils/client.ts` y `utils/server.ts` tipados con `Database`
+  (`createBrowserClient<Database>` / `createServerClient<Database>`); las rutas de
+  `app/api/*` también (`createClient<Database>`).
+- Todas las consultas de `app/` usan ya los nombres en español: `barcos`,
+  `clientes`, `tarifas`, `temporadas`, `disponibilidad`, `propuestas`, `reservas`,
+  `conversaciones`, `mensajes`, `pasajeros`, `contratos`, `pagos`, `tareas`,
+  `incidencias`, `propinas`, `publicaciones_marketing`, `notificaciones`,
+  incluidas las suscripciones realtime (`mensajes`, `notificaciones`).
+- `reservation_extras` (tabla eliminada en 0003) → `lineas_reserva` con
+  `tipo = 'extra'`, `referencia_id` y `importe`.
+- Columnas alineadas con el esquema real: `barcos.nombre/capacidad/precio_base/activo`,
+  `disponibilidad.barco_id/fecha/clave_franja/estado`, `propuestas.cliente_id`,
+  `reservas.cliente_id`, `tarifas.barco_id/temporada_id/duracion_horas`, etc.
+  Tras la migración `0004` no queda ninguna referencia a columnas en inglés de
+  las listadas en §6.6.
+- Los estados que se escriben ya son valores válidos de los enums de PostgreSQL
+  (`aceptada`, `pendiente_pago`, `borrador`, `abierta`, `resuelta`, `tbc`, `reservado`).
+- `tsc --noEmit` pasa **sin errores** (antes fallaba por `implicit any` en
+  `app/dashboard/*`).
+
+### 6.3 Módulos en progreso (WIP)
+
+- Portal público del cliente (`/client/[id]`): ✅ server-side con service role
+  (`0007`) y **pago con tarjeta** (`0008`). Requiere
+  `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY` y
+  `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`; sin ellas muestra avisos de
+  configuración. Pendiente la prueba E2E con tarjetas de test y webhook.
+- Acuerdo IMA Club ↔ Marc: **creado en `0005`** (flota completa, 20 % solo
+  barco). Cambiar `pct_comision`/`base_comisionable` es un `UPDATE` sobre
+  `acuerdos_agencia`.
+- Permisos finos de §3.3 (plantilla por puesto + `permisos` jsonb): las
+  políticas actuales separan por empresa y por rol de plataforma, no por acción.
+- Vista capitán móvil: pendiente de implementación (Fase 2).
+- **Cron de TBC**: `liberar_tbc_expirados()` se ejecuta desde las Server Actions
+  y desde `reservar_tbc`, pero aún no hay un job periódico de Supabase
+  (`pg_cron`) que la dispare cada minuto.
+
+
+### 6.4 Pendientes inmediatos (Fase 1)
+
+1. ✅ **Acuerdo IMA Club ↔ Marc** (`0005`): `acuerdos_agencia` con
+   `flota_completa = true`, `pct_comision = 20`, `base_comisionable =
+   'solo_barco'` y `config_armador` de Marc (`pct_deposito = 30`,
+   `minutos_tbc = 60`). Valores editables por SQL; ninguna función los lleva
+   fijos.
+2. ✅ **Motor TBC y Server Actions** (`0005`/`0006`): `reservar_tbc`,
+   `liberar_tbc`, `liberar_tbc_expirados` y `barcos_disponibles`, más
+   `app/actions/disponibilidad.ts` (Zod) y su uso en Propuestas y Calendario.
+3. ⏳ **Programar `liberar_tbc_expirados()`** con un job periódico de Supabase
+   (`pg_cron` o Scheduled Function) cada minuto. Hoy solo se dispara al
+   consultar/crear disponibilidad desde la app.
+4. ✅ **Portal público server-side** (`0007`) y **generación de
+   `lineas_reserva`** al aceptar la propuesta (fórmulas §6.3).
+5. ✅ **Cobro con Stripe Connect** (`0008`): onboarding Express, tarjeta única
+   con SetupIntent, *direct charges* por `empresa_cobradora_id`,
+   `application_fee_amount` con la tasa, `pagos` con `stripe_ids`/
+   `comision_stripe` y webhook firmado que confirma la reserva y genera la
+   comisión pendiente.
+6. ⏳ **Variables de entorno** en `.env.local`/Vercel (solo servidor salvo la
+   publishable):
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `STRIPE_SECRET_KEY` (`sk_test_…`)
+   - `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`pk_test_…`)
+   - `STRIPE_WEBHOOK_SECRET` (`whsec_…`): en local con
+     `stripe listen --forward-to localhost:3000/api/webhooks/stripe`; en Stripe,
+     endpoint `https://<dominio>/api/webhooks/stripe` con eventos de cuentas
+     conectadas.
+7. ⏳ **Prueba E2E del criterio §13**: propuesta de IMA sobre un barco de Marc →
+   TBC → aceptar → pagar con `4242 4242 4242 4242` → reserva CONFIRMADA,
+   franja reservada sin duplicarse y comisión pendiente (20 % del barco).
+8. ⏳ **Permisos finos §3.3** (plantilla por puesto + `permisos` jsonb) en las
+   políticas de `private`.
+
+### 6.5 Decisiones técnicas tomadas
+_(registro corto de decisiones que no están en la especificación y que
+conviene no contradecir sin motivo)_
+
+- Uso de Server Actions de Next.js para mutaciones; API routes solo para
+  webhooks (Stripe, Resend), endpoints internos autenticados (IA de leads) y
+  endpoints públicos (página de pago).
+- Cliente Supabase: `@supabase/ssr` con cookies, no `supabase-js` puro.
+- Esquema completo en español snake_case según v3 §4, sin columnas `empresa_id`
+  en `usuarios`: el vínculo usuario–empresa vive **solo** en `membresias` (N:M).
+- Aislamiento multi-tenant con funciones `SECURITY DEFINER` en el esquema
+  `private` (no expuesto por PostgREST, `search_path = ''`, `EXECUTE` solo para
+  `authenticated`). Evita la recursión de RLS en `membresias` sin abrir RPC.
+- Ninguna política para `anon`: el portal público usa Server Components y Server
+  Actions con service role validando el UUID de la propuesta.
+- `config_plataforma` se lee de tabla, nunca del código.
+- Índice único en `disponibilidad` (`barco_id`, `fecha`, `clave_franja`) para
+  impedir dobles reservas; el solape real (Full Day ⇄ Morning/Afternoon) lo
+  resuelve `reservar_tbc` con las horas de `franjas_horarias`.
+- El TBC se serializa con `pg_advisory_xact_lock` por barco+fecha y se guarda en
+  `disponibilidad` (`estado = 'tbc'`, `expires_at`, `agencia_reservada_id`).
+  Los bloqueos manuales del armador usan `estado = 'bloqueado'` (sin expiración).
+- En el piloto el TBC se crea **al crear la propuesta** (borrador) para no
+  ofrecer una franja sin retenerla; v3 §5.2 lo sitúa al enviar/aceptar. Pendiente
+  validar con negocio si se mueve al botón “Enviar” en Fase 1.
+- Las RPC de disponibilidad viven en `public` (PostgREST las expone como
+  `supabase.rpc`), pero son `SECURITY DEFINER`, `search_path = ''` y solo
+  `authenticated`; la lógica interna sigue usando `private.*`.
+- Tipos generados con `npm run db:types` a partir de
+  `scripts/schema-snapshot.txt`, porque el CLI de Supabase no está instalado y
+  el endpoint OpenAPI de PostgREST exige clave secreta.
+- La empresa activa del usuario se resuelve en BD
+  (`private.mi_empresa_principal()`), no en el frontend: los defaults de
+  `clientes.agencia_propietaria_id`, `propuestas.agencia_id`, `leads.agencia_id`
+  y `barcos.empresa_id` la aplican antes de evaluar el RLS.
+- `reservas` y `propuestas` guardan la franja como `clave_franja text`
+  (coincidiendo con `disponibilidad.clave_franja`), no como `franja_id uuid`:
+  los slots se comparan por solape de horas en la UI.
+- `propinas.capitan_id` se autocompleta con el usuario autenticado hasta que la
+  vista capitán (Fase 2) permita elegir el capitán real de la salida.
+- El cobrador “plataforma” se representa con `lineas_reserva.empresa_cobradora_id
+  = NULL` (no hay fila de empresa plataforma); el importe sale de
+  `config_plataforma.tasa_reserva`.
+- `reservas.total_price` = pago inicial (suma de `lineas_reserva`) + saldo del
+  barco. Las líneas guardadas son lo que el cliente paga hoy (v3 §6.2–6.3).
+- La aceptación es idempotente por `proposal_id` mediante `FOR UPDATE` sobre la
+  propuesta (no hay `UNIQUE` en `reservas.proposal_id`).
+- El portal público no usa `anon` ni websockets: lectura en Server Component y
+  mutaciones en Server Actions con service role validando el UUID.
+- Stripe: **direct charges** en la cuenta conectada de cada cobrador; la tasa se
+  retiene como `application_fee_amount` en el cargo primario (barco o agencia) y
+  la línea de plataforma (cobrador `NULL`) no genera un cargo propio.
+- La tarjeta se captura con un **SetupIntent** en la plataforma y se clona en
+  cada cuenta (`paymentMethods.create` con `stripeAccount`; Stripe Node v23 usa
+  camelCase en las `RequestOptions`).
+- `/api/stripe/cobrar` exige un SetupIntent `succeeded` con metadata de la misma
+  propuesta y usa `idempotencyKey` por intento/grupo; los reembolsos también.
+- `pagos` registra cada intento por línea. La reserva se confirma cuando la suma
+  de pagos `completado` cubre todas las `lineas_reserva` (pago inicial); así el
+  webhook y el endpoint de cobro son idempotentes.
+- Comisión única por reserva (índice único) calculada con `acuerdos_agencia`;
+  queda `pendiente` hasta la liquidación manual (v3 §7).
+
+
+### 6.6 Deuda técnica conocida
+
+- **Columnas en inglés que v3 §4 no nombra explícitamente.** La deuda listada
+  antes (nombres de tenant, fechas, franjas y FKs) quedó cerrada en la migración
+  `0004`. Quedan en inglés, fuera del alcance de esa migración:
+  `clientes.phone/nationality`, `pagos.type/method/amount/status`,
+  `tarifas.price/discount_pct/route`, `propuestas.base_price/extras_price/
+  discount/total_price/status`, `reservas.proposal_id/total_price/status/
+  assigned_captain_id`, `pasajeros.first_name/last_name/document_id`,
+  `tareas/incidencias/contratos.reservation_id`, `extras.name/description/
+  price/is_active`, `comisiones.agency_id/owner_id/base_amount/
+  commission_amount`, `conversaciones.client_id/channel` y los campos de
+  contacto de `leads`. Se unificarán por bloques en Fase 2 (importes/estados)
+  para no romper la página de pago única de Fase 1.
+- `temporadas` (4 filas, referenciada por `tarifas.temporada_id`) y
+  `publicaciones_marketing` no figuran en v3 §4; se conservan por datos y por el
+  módulo de marketing del dashboard. Hay que decidir si se documentan en v3 o se
+  eliminan en Fase 2.
+- El RLS de `extras` sigue siendo de catálogo global (`private.autenticado()`)
+  aunque ya existe `empresa_proveedora_id`: falta la política por proveedor en
+  Fase 2.
+- `app/api/generate-proposal` ya no usa la anon key: exige sesión, valida con Zod
+  y crea el TBC; queda cubierto en §6.2.
+- La UI de Propuestas/Calendario mantiene los slots en la constante `TIME_SLOTS`
+  mientras las RPC leen `franjas_horarias`: si se añade o renombra una franja en
+  BD hay que tocar la constante. Pendiente cargar las franjas desde BD
+  (configuración de franjas por armador).
+- El portal público valida UUID + estado de la propuesta, pero no tiene rate
+  limiting ni token adicional. Añadir límite por IP/propuesta antes del piloto.
+- En el piloto los extras de la propuesta se agregan en una sola línea al armador
+  (no hay detalle por extra en `propuestas`); el desglose por proveedor llegará
+  cuando la UI permita elegir extras al crear la propuesta.
+- `SUPABASE_SERVICE_ROLE_KEY` no está en `.env.local`: hay que añadirla (solo
+  servidor) para que el portal y las Server Actions funcionen.
+- `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`,
+  `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` y `STRIPE_WEBHOOK_SECRET` no están en
+  `.env.local`: el portal/pago muestran avisos hasta configurarlas.
+- Los cargos usan `allow_redirects: 'never'`: tarjetas que exigen 3DS/redirect
+  fallarán. Validar el flujo con Stripe antes del piloto (o habilitar redirect).
+- `config_plataforma.quien_asume_stripe` aún no se aplica: solo se registra
+  `pagos.comision_stripe`; falta decidir si la asume empresa o plataforma.
+- No hay reembolsos automáticos por cancelación (v3 §8) ni reintento asíncrono de
+  cargos fallidos: quedan para Fase 2.
+- Permisos finos de la matriz §3.3 (puesto + `permisos` jsonb) todavía no se
+  aplican en las políticas: hoy se separa por empresa y por rol de plataforma.
+
+
+---
+
+## 7. Convenciones de código
+
+- **Estructura de carpetas Next.js App Router:** `app/(auth)`, `app/(dashboard)`,
+  `app/(public)` para separar contextos.
+- **Componentes de servidor por defecto**, cliente solo cuando haga falta
+  (`"use client"` justificado).
+- **Validación con Zod** en todos los inputs que llegan del cliente.
+- **Server Actions** para mutaciones; API routes solo para webhooks (Stripe,
+  Resend) y endpoints públicos (página de pago).
+- **Tipos generados** desde Supabase en `utils/database.types.ts` con
+  `npm run db:types` (snapshot del esquema en `scripts/schema-snapshot.txt`).
+- **Nombres de tablas y columnas en español, snake_case** (coherente con la
+  especificación funcional).
+- **Componentes UI:** _(rellena: shadcn/ui, Tailwind, otro...)_
+
+---
+
+## 8. Cómo trabajar conmigo (instrucciones para la IA)
+
+- Si una petición contradice la especificación funcional v3.0, **avísame
+  antes de implementar** y explícame la contradicción.
+- Si un importe o porcentaje va a quedar fijo en el código, **para y propón
+  leerlo de la tabla de configuración correspondiente**.
+- Antes de crear una tabla nueva, **consulta el esquema de Supabase vía MCP**
+  para no duplicar ni contradecir lo existente.
+- Antes de proponer cambios en `disponibilidad` o `pagos`, revisa §5.3, §6 y
+  §8 de la especificación (son las zonas más delicadas del negocio).
+- Cuando termines un bloque de trabajo, **recuérdame actualizar la §6 de este
+  archivo** (estado actual).

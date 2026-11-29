@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
+import type { Database } from "@/utils/database.types";
 import Image from "next/image";
 import { toast } from "sonner"; 
 import { motion, AnimatePresence } from "framer-motion";
@@ -12,23 +13,20 @@ import {
   LucideIcon // <-- IMPORTAMOS EL TIPO OFICIAL
 } from "lucide-react";
 
-type Reservation = { 
-  id: string; 
-  date: string; 
-  time_slot: string; 
-  total_price: number | string; 
-  status: string; 
-  clients: { first_name: string; last_name: string; email: string } | null; 
-  boats: { name: string } | null;
+type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+
+type Reservation = Row<"reservas"> & {
+  clientes: { nombre: string; apellidos: string; email: string | null } | null;
+  barcos: { nombre: string } | null;
 };
-type Payment = { id: string; reservation_id: string; amount: number | string; status: string; };
-type Passenger = { id: string; first_name: string; last_name: string; document_id: string; };
-type Task = { id: string; description: string; status: string; };
-type Extra = { id: string; name: string; price: number; };
-type SelectedExtra = { id: string; extra_id: string; quantity: number; total_price: number; extras: { name: string; price: number } | null; };
-type Contract = { id: string; status: string; signed_at: string | null; signed_by: string | null; };
-type Incident = { id: string; description: string; status: string; };
-type Tip = { id: string; amount: number; notes: string; };
+type Payment = Row<"pagos">;
+type Passenger = Row<"pasajeros">;
+type Task = Row<"tareas">;
+type Extra = Row<"extras">;
+type SelectedExtra = Row<"lineas_reserva">;
+type Contract = Row<"contratos">;
+type Incident = Row<"incidencias">;
+type Tip = Row<"propinas">;
 
 type TabId = "pasajeros" | "tareas" | "extras" | "contrato" | "incidencias" | "propinas";
 
@@ -85,8 +83,8 @@ export default function ReservationsPage() {
   const fetchData = useCallback(async () => {
     try {
       const [resRes, payRes] = await Promise.all([
-        supabase.from("reservations").select(`*, clients (first_name, last_name, email), boats (name)`).order("date", { ascending: true }),
-        supabase.from("payments").select("*")
+        supabase.from("reservas").select(`*, clientes (nombre, apellidos, email), barcos (nombre)`).order("fecha", { ascending: true }),
+        supabase.from("pagos").select("*")
       ]);
       if (resRes.error) throw resRes.error;
       if (payRes.error) throw payRes.error;
@@ -116,12 +114,12 @@ export default function ReservationsPage() {
     
     setProcessingId(res.id);
     try {
-      const { error: payError } = await supabase.from("payments").insert([{ 
-        reservation_id: res.id, type: "deposito", method: "stripe", amount: depositAmount, status: "completado" 
+      const { error: payError } = await supabase.from("pagos").insert([{ 
+        reserva_id: res.id, type: "deposito", method: "stripe", amount: depositAmount, status: "completado" 
       }]);
       if (payError) throw new Error(payError.message);
       
-      await supabase.from("reservations").update({ status: 'confirmada' }).eq("id", res.id);
+      await supabase.from("reservas").update({ status: 'confirmada' }).eq("id", res.id);
       await fetchData();
       toast.success(`Depósito de ${depositAmount.toFixed(2)}€ cobrado`);
     } catch (err) { 
@@ -135,12 +133,12 @@ export default function ReservationsPage() {
     
     setProcessingId(res.id);
     try {
-      const { error: payError } = await supabase.from("payments").insert([{ 
-        reservation_id: res.id, type: "saldo", method: "efectivo", amount: exactAmount, status: "completado" 
+      const { error: payError } = await supabase.from("pagos").insert([{ 
+        reserva_id: res.id, type: "saldo", method: "efectivo", amount: exactAmount, status: "completado" 
       }]);
       if (payError) throw new Error(payError.message);
       
-      await supabase.from("reservations").update({ status: 'pagada' }).eq("id", res.id);
+      await supabase.from("reservas").update({ status: 'pagada' }).eq("id", res.id);
       await fetchData();
       toast.success(`Saldo de ${exactAmount.toFixed(2)}€ cobrado`);
     } catch (err) { 
@@ -155,13 +153,13 @@ export default function ReservationsPage() {
     setPFirstName(""); setPLastName(""); setPDocument(""); setTaskDesc(""); setSignatureName(""); setIncidentDesc(""); setTipAmount(""); setTipNotes("");
 
     const [passRes, taskRes, extrasRes, catRes, contractRes, incRes, tipRes] = await Promise.all([
-      supabase.from("passengers").select("*").eq("reservation_id", res.id),
-      supabase.from("tasks").select("*").eq("reservation_id", res.id),
-      supabase.from("reservation_extras").select(`*, extras(name, price)`).eq("reservation_id", res.id),
+      supabase.from("pasajeros").select("*").eq("reserva_id", res.id),
+      supabase.from("tareas").select("*").eq("reservation_id", res.id),
+      supabase.from("lineas_reserva").select("*").eq("reserva_id", res.id).eq("tipo", "extra"),
       supabase.from("extras").select("*").eq("is_active", true),
-      supabase.from("contracts").select("*").eq("reservation_id", res.id).maybeSingle(),
-      supabase.from("incidents").select("*").eq("reservation_id", res.id).order("created_at", { ascending: false }),
-      supabase.from("tips").select("*").eq("reservation_id", res.id).order("created_at", { ascending: false })
+      supabase.from("contratos").select("*").eq("reservation_id", res.id).maybeSingle(),
+      supabase.from("incidencias").select("*").eq("reservation_id", res.id).order("created_at", { ascending: false }),
+      supabase.from("propinas").select("*").eq("reserva_id", res.id).order("created_at", { ascending: false })
     ]);
     
     setPassengers(passRes.data || []);
@@ -176,16 +174,16 @@ export default function ReservationsPage() {
   const handleAddExtraToRes = async (extra: Extra) => {
     if (!selectedRes) return;
     setSavingExtra(true);
-    const { data, error } = await supabase.from("reservation_extras").insert([{
-      reservation_id: selectedRes.id, extra_id: extra.id, quantity: 1, total_price: extra.price
-    }]).select(`*, extras(name, price)`).single();
+    const { data, error } = await supabase.from("lineas_reserva").insert([{
+      reserva_id: selectedRes.id, tipo: "extra", referencia_id: extra.id, importe: extra.price
+    }]).select().single();
 
     if (error) {
       toast.error("Error al añadir el extra: " + error.message);
     } else if (data) {
       setSelectedExtras([...selectedExtras, data]);
       const newTotal = (Number(selectedRes.total_price) || 0) + (Number(extra.price) || 0);
-      const { error: updateError } = await supabase.from("reservations").update({ total_price: newTotal }).eq("id", selectedRes.id);
+      const { error: updateError } = await supabase.from("reservas").update({ total_price: newTotal }).eq("id", selectedRes.id);
       
       if (updateError) {
         toast.error("Error al actualizar total: " + updateError.message);
@@ -198,13 +196,13 @@ export default function ReservationsPage() {
     setSavingExtra(false);
   };
 
-  const handleRemoveExtraFromRes = async (id: string, price: number) => {
+  const handleRemoveExtraFromRes = async (id: string, importe: number) => {
     if (!selectedRes) return;
-    const { error } = await supabase.from("reservation_extras").delete().eq("id", id);
+    const { error } = await supabase.from("lineas_reserva").delete().eq("id", id);
     if (!error) {
       setSelectedExtras(selectedExtras.filter(e => e.id !== id));
-      const newTotal = (Number(selectedRes.total_price) || 0) - (Number(price) || 0);
-      await supabase.from("reservations").update({ total_price: newTotal }).eq("id", selectedRes.id);
+      const newTotal = (Number(selectedRes.total_price) || 0) - (Number(importe) || 0);
+      await supabase.from("reservas").update({ total_price: newTotal }).eq("id", selectedRes.id);
       setSelectedRes({ ...selectedRes, total_price: newTotal });
       await fetchData();
       toast.success("Extra eliminado");
@@ -213,21 +211,21 @@ export default function ReservationsPage() {
 
   const handleAddPassenger = async (e: React.FormEvent) => {
     e.preventDefault(); if (!selectedRes) return; setSavingPassenger(true);
-    const { data, error } = await supabase.from("passengers").insert([{ reservation_id: selectedRes.id, first_name: pFirstName, last_name: pLastName, document_id: pDocument }]).select().single();
+    const { data, error } = await supabase.from("pasajeros").insert([{ reserva_id: selectedRes.id, first_name: pFirstName, last_name: pLastName, document_id: pDocument }]).select().single();
     if (!error && data) { setPassengers([...passengers, data]); setPFirstName(""); setPLastName(""); setPDocument(""); toast.success("Pasajero añadido"); }
     setSavingPassenger(false);
   };
 
   const handleAddTask = async (e: React.FormEvent) => {
     e.preventDefault(); if (!selectedRes) return; setSavingTask(true);
-    const { data, error } = await supabase.from("tasks").insert([{ reservation_id: selectedRes.id, description: taskDesc, status: 'pendiente' }]).select().single();
+    const { data, error } = await supabase.from("tareas").insert([{ reservation_id: selectedRes.id, description: taskDesc, status: 'pendiente' }]).select().single();
     if (!error && data) { setTasks([...tasks, data]); setTaskDesc(""); toast.success("Tarea añadida"); }
     setSavingTask(false);
   };
 
-  const handleToggleTask = async (id: string, currentStatus: string) => {
+  const handleToggleTask = async (id: string, currentStatus: string | null) => {
     const newStatus = currentStatus === 'pendiente' ? 'completada' : 'pendiente';
-    await supabase.from("tasks").update({ status: newStatus }).eq("id", id);
+    await supabase.from("tareas").update({ status: newStatus }).eq("id", id);
     setTasks(tasks.map(t => t.id === id ? { ...t, status: newStatus } : t));
   };
 
@@ -237,9 +235,9 @@ export default function ReservationsPage() {
     setSigningContract(true);
     try {
       if (contract) {
-        await supabase.from("contracts").update({ status: 'firmado', signed_at: new Date().toISOString(), signed_by: signatureName }).eq("id", contract.id);
+        await supabase.from("contratos").update({ status: 'firmado', signed_at: new Date().toISOString(), signed_by: signatureName }).eq("id", contract.id);
       } else {
-        const { data } = await supabase.from("contracts").insert([{ reservation_id: selectedRes.id, status: 'firmado', signed_at: new Date().toISOString(), signed_by: signatureName, version: 'v1.0' }]).select().single();
+        const { data } = await supabase.from("contratos").insert([{ reservation_id: selectedRes.id, status: 'firmado', signed_at: new Date().toISOString(), signed_by: signatureName, version: 'v1.0' }]).select().single();
         if (data) setContract(data);
       }
       toast.success("¡Contrato firmado con éxito!");
@@ -251,20 +249,20 @@ export default function ReservationsPage() {
 
   const handleAddIncident = async (e: React.FormEvent) => {
     e.preventDefault(); if (!selectedRes) return; setSavingIncident(true);
-    const { data, error } = await supabase.from("incidents").insert([{ reservation_id: selectedRes.id, description: incidentDesc, status: 'abierta' }]).select().single();
+    const { data, error } = await supabase.from("incidencias").insert([{ reservation_id: selectedRes.id, description: incidentDesc, status: 'abierta' }]).select().single();
     if (!error && data) { setIncidents([data, ...incidents]); setIncidentDesc(""); toast.warning("Incidencia reportada"); }
     setSavingIncident(false);
   };
 
   const handleResolveIncident = async (id: string) => {
-    await supabase.from("incidents").update({ status: 'resuelta' }).eq("id", id);
+    await supabase.from("incidencias").update({ status: 'resuelta' }).eq("id", id);
     setIncidents(incidents.map(i => i.id === id ? { ...i, status: 'resuelta' } : i));
     toast.success("Incidencia resuelta");
   };
 
   const handleAddTip = async (e: React.FormEvent) => {
     e.preventDefault(); if (!selectedRes) return; setSavingTip(true);
-    const { data, error } = await supabase.from("tips").insert([{ reservation_id: selectedRes.id, amount: Number(tipAmount), notes: tipNotes }]).select().single();
+    const { data, error } = await supabase.from("propinas").insert([{ reserva_id: selectedRes.id, importe: Number(tipAmount), notas: tipNotes }]).select().single();
     if (!error && data) { setTips([data, ...tips]); setTipAmount(""); setTipNotes(""); toast.success("Propina registrada"); }
     setSavingTip(false);
   };
@@ -317,7 +315,7 @@ export default function ReservationsPage() {
                 <AnimatePresence>
                   {reservations.map((r) => {
                     const totalPrice = Number(r.total_price) || 0;
-                    const pagosDeEstaReserva = payments.filter(p => p.reservation_id === r.id && p.status === 'completado');
+                    const pagosDeEstaReserva = payments.filter(p => p.reserva_id === r.id && p.status === 'completado');
                     const totalPaid = pagosDeEstaReserva.reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
                     const pending = Math.round((totalPrice - totalPaid) * 100) / 100;
 
@@ -327,11 +325,11 @@ export default function ReservationsPage() {
                         variants={item}
                         className="hover:bg-white/5 transition-colors group"
                       >
-                        <td className="px-6 py-4 font-medium text-white">{r.clients?.first_name} {r.clients?.last_name}</td>
+                        <td className="px-6 py-4 font-medium text-white">{r.clientes?.nombre} {r.clientes?.apellidos}</td>
                         <td className="px-6 py-4 text-slate-300 flex items-center gap-2">
-                          <Anchor size={14} className="text-blue-400"/> {r.boats?.name}
+                          <Anchor size={14} className="text-blue-400"/> {r.barcos?.nombre}
                         </td>
-                        <td className="px-6 py-4 text-slate-300">{r.date} <br/><span className="text-xs text-slate-500">{r.time_slot}</span></td>
+                        <td className="px-6 py-4 text-slate-300">{r.fecha} <br/><span className="text-xs text-slate-500">{r.clave_franja}</span></td>
                         <td className="px-6 py-4 text-slate-300 font-bold">
                           {totalPrice.toFixed(2)} €
                           <div className="text-[10px] text-slate-500 font-normal mt-1">
@@ -380,7 +378,7 @@ export default function ReservationsPage() {
             <div className="flex justify-between items-center p-5 md:p-6 border-b border-white/10 shrink-0 bg-white/5">
               <div>
                 <h2 className="text-xl font-bold text-white tracking-tight">Detalles de la Reserva</h2>
-                <p className="text-sm text-slate-400">{selectedRes.date} · {selectedRes.time_slot}</p>
+                <p className="text-sm text-slate-400">{selectedRes.fecha} · {selectedRes.clave_franja}</p>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors"><X size={24} /></button>
             </div>
@@ -390,9 +388,9 @@ export default function ReservationsPage() {
               <div className="space-y-4">
                 <div className="bg-white/5 p-4 rounded-xl border border-white/10">
                   <p className="text-xs text-slate-400 mb-1">Cliente</p>
-                  <p className="font-bold text-white text-lg">{selectedRes.clients?.first_name} {selectedRes.clients?.last_name}</p>
+                  <p className="font-bold text-white text-lg">{selectedRes.clientes?.nombre} {selectedRes.clientes?.apellidos}</p>
                   <p className="text-xs text-slate-400 mt-3 mb-1">Barco</p>
-                  <p className="font-medium text-blue-400 flex items-center gap-2"><Anchor size={14}/> {selectedRes.boats?.name}</p>
+                  <p className="font-medium text-blue-400 flex items-center gap-2"><Anchor size={14}/> {selectedRes.barcos?.nombre}</p>
                 </div>
                 <div className="bg-white p-4 rounded-xl flex flex-col items-center justify-center shadow-inner">
                   <Image src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=IMA-CLUB-RES-${selectedRes.id}`} alt="QR" width={128} height={128} className="w-32 h-32" />
@@ -469,12 +467,15 @@ export default function ReservationsPage() {
                     <div className="flex flex-col h-full">
                       <div className="flex-1 space-y-2 mb-4">
                         <p className="text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">Extras en esta reserva:</p>
-                        {selectedExtras.length === 0 ? <p className="text-sm text-slate-500 italic">No hay extras añadidos.</p> : selectedExtras.map(se => (
-                          <div key={se.id} className="flex justify-between items-center bg-white/5 p-3 rounded-lg border border-white/10 text-sm">
-                            <p className="text-white font-medium">{se.extras?.name} <span className="text-emerald-400 font-bold">({se.total_price} €)</span></p>
-                            <button onClick={() => handleRemoveExtraFromRes(se.id, se.total_price)} className="text-red-400 hover:text-red-300 p-1"><Trash2 size={16}/></button>
-                          </div>
-                        ))}
+                        {selectedExtras.length === 0 ? <p className="text-sm text-slate-500 italic">No hay extras añadidos.</p> : selectedExtras.map(se => {
+                          const nombreExtra = catalogExtras.find(c => c.id === se.referencia_id)?.name || "Extra";
+                          return (
+                            <div key={se.id} className="flex justify-between items-center bg-white/5 p-3 rounded-lg border border-white/10 text-sm">
+                              <p className="text-white font-medium">{nombreExtra} <span className="text-emerald-400 font-bold">({se.importe} €)</span></p>
+                              <button onClick={() => handleRemoveExtraFromRes(se.id, se.importe)} className="text-red-400 hover:text-red-300 p-1"><Trash2 size={16}/></button>
+                            </div>
+                          );
+                        })}
                       </div>
                       <div className="bg-white/5 p-4 rounded-xl border border-white/10 mt-auto">
                         <p className="text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">Añadir extra:</p>
@@ -505,9 +506,9 @@ export default function ReservationsPage() {
 
                       <div className="bg-white text-slate-800 p-6 rounded-lg text-sm shadow-inner overflow-y-auto max-h-[30vh] mb-4">
                         <h3 className="font-bold text-lg mb-4 text-center">CONTRATO DE ALQUILER</h3>
-                        <p className="mb-2"><strong>Cliente:</strong> {selectedRes.clients?.first_name} {selectedRes.clients?.last_name}</p>
-                        <p className="mb-2"><strong>Barco:</strong> {selectedRes.boats?.name}</p>
-                        <p className="mb-4"><strong>Fecha:</strong> {selectedRes.date} · {selectedRes.time_slot}</p>
+                        <p className="mb-2"><strong>Cliente:</strong> {selectedRes.clientes?.nombre} {selectedRes.clientes?.apellidos}</p>
+                        <p className="mb-2"><strong>Barco:</strong> {selectedRes.barcos?.nombre}</p>
+                        <p className="mb-4"><strong>Fecha:</strong> {selectedRes.fecha} · {selectedRes.clave_franja}</p>
                         <p className="text-xs text-justify mt-4">El cliente acepta las condiciones de navegación y se compromete al cuidado de la embarcación. El capitán tiene la autoridad final por motivos de seguridad.</p>
                         {contract?.status === 'firmado' && (
                           <div className="mt-8 border-t border-slate-300 pt-4">
@@ -563,8 +564,8 @@ export default function ReservationsPage() {
                       <div className="flex-1 space-y-2 mb-4">
                         {tips.length === 0 ? <p className="text-sm text-slate-500 italic">No hay propinas registradas.</p> : tips.map(t => (
                           <div key={t.id} className="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 flex justify-between items-center text-sm">
-                            <p className="text-white font-medium">{t.notes || "Propina general"}</p>
-                            <p className="text-emerald-400 font-bold text-lg">{Number(t.amount).toFixed(2)} €</p>
+                            <p className="text-white font-medium">{t.notas || "Propina general"}</p>
+                            <p className="text-emerald-400 font-bold text-lg">{Number(t.importe).toFixed(2)} €</p>
                           </div>
                         ))}
                       </div>

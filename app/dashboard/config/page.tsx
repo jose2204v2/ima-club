@@ -5,12 +5,20 @@ import { createClient } from "@/utils/client";
 import { useRouter } from "next/navigation";
 import { User } from "@supabase/supabase-js";
 import { showToast } from "@/utils/toast"; // <-- IMPORTAMOS EL TOAST
+import {
+  conectarStripe,
+  verificarStripe,
+  type EstadoStripe,
+} from "@/app/actions/stripe-connect";
 
 export default function ConfigPage() {
   const [user, setUser] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [stripeEstado, setStripeEstado] = useState<EstadoStripe | null>(null);
+  const [stripeCargando, setStripeCargando] = useState(false);
+  const [stripeConectando, setStripeConectando] = useState(false);
 
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -23,6 +31,56 @@ export default function ConfigPage() {
     };
     getUser();
   }, [router, supabase.auth]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    let activo = true;
+
+    verificarStripe().then((resultado) => {
+      if (!activo) return;
+      if (resultado.ok) setStripeEstado(resultado.data);
+      else showToast(resultado.error, "error");
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("stripe")) {
+      showToast("Onboarding de Stripe finalizado. Verifica el estado de la cuenta.", "success");
+      window.history.replaceState({}, "", "/dashboard/config");
+    }
+
+    return () => {
+      activo = false;
+    };
+  }, [user]);
+
+  const handleConectarStripe = async () => {
+    setStripeConectando(true);
+    const resultado = await conectarStripe();
+    if (!resultado.ok) {
+      showToast(resultado.error, "error");
+      setStripeConectando(false);
+      return;
+    }
+    window.location.href = resultado.url;
+  };
+
+  const handleVerificarStripe = async () => {
+    setStripeCargando(true);
+    const resultado = await verificarStripe();
+    if (!resultado.ok) {
+      showToast(resultado.error, "error");
+    } else {
+      setStripeEstado(resultado.data);
+      showToast(
+        resultado.data.charges_enabled
+          ? "Stripe Connect está listo para cobrar."
+          : "Cuenta conectada, pero aún no admite cobros.",
+        resultado.data.charges_enabled ? "success" : "warning"
+      );
+    }
+    setStripeCargando(false);
+  };
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,6 +181,90 @@ export default function ConfigPage() {
           </form>
         </div>
 
+      </div>
+
+      {/* Stripe Connect */}
+      <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+        <div className="p-5 md:p-6 border-b border-slate-700 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg md:text-xl font-bold text-white">Cobros con Stripe</h2>
+            <p className="text-xs md:text-sm text-slate-400 mt-1">
+              Conecta la cuenta de Stripe (Express, modo prueba) de tu empresa para cobrar las reservas.
+            </p>
+          </div>
+          {stripeEstado ? (
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap ${
+                stripeEstado.charges_enabled
+                  ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                  : "bg-amber-500/10 text-amber-400 border-amber-500/20"
+              }`}
+            >
+              {stripeEstado.charges_enabled
+                ? "Operativa"
+                : stripeEstado.cuenta
+                  ? "Pendiente"
+                  : "Sin conectar"}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="p-5 md:p-6 space-y-4">
+          {!stripeEstado ? (
+            <p className="text-sm text-slate-400">Comprobando estado de Stripe...</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-slate-400 mb-1">Empresa</p>
+                  <p className="text-white font-medium">{stripeEstado.empresa}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-400 mb-1">Cuenta Connect</p>
+                  <p className="text-white font-mono text-sm truncate">
+                    {stripeEstado.cuenta ?? "Sin conectar"}
+                  </p>
+                </div>
+              </div>
+
+              {!stripeEstado.configurado ? (
+                <p className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
+                  Faltan variables de entorno: {stripeEstado.requisitos.join(", ")}.
+                </p>
+              ) : stripeEstado.requisitos.length > 0 ? (
+                <div className="text-sm text-slate-300 bg-white/5 border border-white/10 rounded-lg p-3">
+                  <p className="font-medium mb-1">Pendiente en Stripe:</p>
+                  <ul className="list-disc list-inside text-xs text-slate-400 space-y-0.5">
+                    {stripeEstado.requisitos.slice(0, 6).map((requisito) => (
+                      <li key={requisito}>{requisito}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button
+                  onClick={handleConectarStripe}
+                  disabled={stripeConectando || !stripeEstado.configurado}
+                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
+                >
+                  {stripeConectando
+                    ? "Abriendo Stripe..."
+                    : stripeEstado.cuenta
+                      ? "Continuar onboarding"
+                      : "Conectar Stripe"}
+                </button>
+                <button
+                  onClick={handleVerificarStripe}
+                  disabled={stripeCargando || !stripeEstado.configurado}
+                  className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
+                >
+                  {stripeCargando ? "Verificando..." : "Verificar estado"}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

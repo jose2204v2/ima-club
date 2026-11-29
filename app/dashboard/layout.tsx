@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createClient } from "@/utils/client";
+import type { Database } from "@/utils/database.types";
 import { useRouter } from "next/navigation";
 import { useMemo, useEffect, useState, useRef } from "react";
 import { Toaster } from "sonner";
@@ -14,13 +15,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
-type Notification = {
-  id: string;
-  type: string;
-  content: string;
-  is_read: boolean;
-  created_at: string;
-};
+type Notification = Database["public"]["Tables"]["notificaciones"]["Row"];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -35,7 +30,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     const fetchNotifications = async () => {
       const { data } = await supabase
-        .from("notifications")
+        .from("notificaciones")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(20);
@@ -46,7 +41,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     const channel = supabase
       .channel('notificaciones-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificaciones' }, (payload) => {
         setNotifications((prev) => [payload.new as Notification, ...prev]);
       })
       .subscribe();
@@ -73,7 +68,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const unreadIds = notifications.filter(n => !n.is_read).map(n => n.id);
     if (unreadIds.length === 0) return;
     
-    await supabase.from("notifications").update({ is_read: true }).in("id", unreadIds);
+    await supabase.from("notificaciones").update({ is_read: true }).in("id", unreadIds);
     setNotifications(notifications.map(n => ({ ...n, is_read: true })));
   };
 
@@ -217,7 +212,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                           <div key={n.id} className={`p-4 border-b border-slate-700/50 text-sm transition-colors ${!n.is_read ? 'bg-blue-500/5 hover:bg-blue-500/10' : 'bg-transparent hover:bg-slate-700/30 opacity-70'}`}>
                             <p className="text-slate-200 leading-snug">{n.content}</p>
                             <p className="text-[10px] text-slate-500 mt-1.5 font-medium">
-                              {new Date(n.created_at).toLocaleString()}
+                              {n.created_at && new Date(n.created_at).toLocaleString()}
                             </p>
                           </div>
                         ))

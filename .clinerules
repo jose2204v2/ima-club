@@ -1,0 +1,15 @@
+# Reglas obligatorias del proyecto Boating Ibiza (ima-club)
+
+1. **Lectura obligatoria al iniciar cualquier tarea:**
+   Antes de escribir código o proponer cambios, lee `AGENTS.md` y `CONTEXT.md` para conocer las reglas, convenciones y el estado actual del desarrollo (§6).
+
+2. **Jerarquía documental:**
+   - Fuente de verdad única: `docs/Boating-Ibiza-Especificacion-Funcional-v3.md`.
+   - Prohibido implementar desde `docs/archive/Boating-Ibiza-Resumen-Maestro-Desarrollo-v2.md`.
+   - Consulta `docs/archive/CHANGELOG-v2-a-v3.md` ante cualquier duda entre versiones.
+
+3. **Regla de ahorro de contexto:**
+   No leas `Boating-Ibiza-Especificacion-Funcional-v3.md` entero de una sola vez. Lee únicamente las secciones (§) relacionadas con la tarea actual.
+
+4. **Actualización de estado:**
+   Al terminar cada bloque de trabajo, actualiza la sección §6 de `CONTEXT.md` con lo completado y lo pendiente antes de cerrar la sesión.

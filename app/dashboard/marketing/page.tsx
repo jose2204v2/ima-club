@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
+import type { Database } from "@/utils/database.types";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
@@ -9,16 +10,11 @@ import {
   ArrowLeft, ArrowRight, X, Lightbulb, PenTool, Calendar, CheckCircle2 
 } from "lucide-react";
 
-type Boat = { id: string; name: string; };
-type Post = {
-  id: string;
-  title: string;
-  platform: string;
-  content: string;
-  boat_id: string | null;
-  status: string;
-  scheduled_date: string | null;
-  boats: { name: string } | null;
+type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+
+type Boat = Pick<Row<"barcos">, "id" | "nombre">;
+type Post = Row<"publicaciones_marketing"> & {
+  barcos: { nombre: string } | null;
 };
 
 const COLUMNS = [
@@ -57,8 +53,8 @@ export default function MarketingPage() {
 
   const fetchData = useCallback(async () => {
     const [postsRes, boatsRes] = await Promise.all([
-      supabase.from("marketing_posts").select(`*, boats (name)`).order("created_at", { ascending: false }),
-      supabase.from("boats").select("id, name").eq("is_active", true)
+      supabase.from("publicaciones_marketing").select(`*, barcos (nombre)`).order("created_at", { ascending: false }),
+      supabase.from("barcos").select("id, nombre").eq("activo", true)
     ]);
 
     if (postsRes.error) {
@@ -82,7 +78,7 @@ export default function MarketingPage() {
   const handleAddPost = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const { error } = await supabase.from("marketing_posts").insert([{
+    const { error } = await supabase.from("publicaciones_marketing").insert([{
       title, platform, content,
       boat_id: boatId || null,
       scheduled_date: scheduledDate || null,
@@ -101,13 +97,13 @@ export default function MarketingPage() {
   };
 
   const movePost = async (postId: string, newStatus: string) => {
-    await supabase.from("marketing_posts").update({ status: newStatus }).eq("id", postId);
+    await supabase.from("publicaciones_marketing").update({ status: newStatus }).eq("id", postId);
     await fetchData();
   };
 
   const handleDeletePost = async (id: string) => {
     if (!window.confirm("¿Eliminar esta idea de contenido?")) return;
-    await supabase.from("marketing_posts").delete().eq("id", id);
+    await supabase.from("publicaciones_marketing").delete().eq("id", id);
     await fetchData();
     toast.success("Idea eliminada");
   };
@@ -180,7 +176,7 @@ export default function MarketingPage() {
                         </div>
                         
                         <h4 className="font-bold text-white text-sm mb-1">{post.title}</h4>
-                        {post.boats && <p className="text-xs text-blue-400 mb-2 flex items-center gap-1"><Anchor size={10}/> {post.boats.name}</p>}
+                        {post.barcos && <p className="text-xs text-blue-400 mb-2 flex items-center gap-1"><Anchor size={10}/> {post.barcos.nombre}</p>}
                         <p className="text-xs text-slate-400 line-clamp-3 mb-3">{post.content}</p>
                         
                         {post.scheduled_date && (
@@ -237,7 +233,7 @@ export default function MarketingPage() {
                   <label className="block text-sm font-medium text-slate-300 mb-1">Barco (Opcional)</label>
                   <select value={boatId} onChange={(e) => setBoatId(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
                     <option value="">Ninguno</option>
-                    {boats.map(b => <option key={b.id} value={b.id} className="bg-slate-800">{b.name}</option>)}
+                    {boats.map(b => <option key={b.id} value={b.id} className="bg-slate-800">{b.nombre}</option>)}
                   </select>
                 </div>
               </div>

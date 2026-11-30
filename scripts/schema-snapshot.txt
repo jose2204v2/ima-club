@@ -72,9 +72,11 @@ cobrar_saldo_manual|p_reserva_id:uuid,p_metodo:text|row:pago_id:uuid,importe:num
 desglose_propuesta|p_propuesta_id:uuid|row:tipo:text,referencia_id:uuid?,empresa_cobradora_id:uuid?,empresa_nombre:text,concepto:text,importe:numeric,pct_deposito:numeric?
 liberar_tbc|p_barco_id:uuid,p_fecha:date,p_clave_franja:text|scalar:bool
 liberar_tbc_expirados||scalar:int4
+mi_contexto_empresas||row:usuario_id:uuid,membresia_id:uuid?,empresa_id:uuid?,empresa_nombre:text?,tipos:arr:text,permisos:jsonb,puesto:text?,activo:bool
 operacion_salidas|p_fecha:date?,p_solo_asignadas:bool?|row:reserva_id:uuid,fecha:date,clave_franja:text,hora_inicio:time?,hora_fin:time?,barco_nombre:text?,barco_empresa:text?,titular:text?,pasajeros:int4,extras:text?,estado:text,capitan:text?,tripulacion:text?,pendiente_cobro:numeric
 registrar_cancelacion|p_reserva_id:uuid,p_motivo:text,p_detalle:text?|row:reserva_id:uuid,estado:text,comision_anulada:bool,franja_liberada:bool
 reservar_tbc|p_barco_id:uuid,p_fecha:date,p_clave_franja:text,p_agencia_id:uuid?|row:disponibilidad_id:uuid,expira_el:timestamptz,minutos_tbc:int4
+vincular_perfil||scalar:uuid
 saldo_pendiente_reserva|p_reserva_id:uuid|scalar:numeric
 
 [FKS]

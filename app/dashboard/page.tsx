@@ -1,207 +1,308 @@
-"use client";
+import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import { createClient } from '@/utils/server';
+import { obtenerContextoSesion } from '@/app/actions/sesion';
+import { esTripulacion, tieneTipo } from '@/utils/sesion';
+import ResumenDashboard, { type Kpi, type SalidaProxima } from './ResumenDashboard';
 
-import { useEffect, useState, useMemo } from "react";
-import { createClient } from "@/utils/client";
-import type { Database } from "@/utils/database.types";
-import { useRouter } from "next/navigation";
-import { User } from "@supabase/supabase-js";
-import { motion } from "framer-motion";
-import { 
-  TrendingUp, CalendarCheck, Ship, CheckCircle2, 
-  ArrowRight, Anchor 
-} from "lucide-react";
+/**
+ * Dashboard de inicio (v3 §3.2 y §3.3).
+ *
+ * - La tripulación (capitán/marinero) se redirige a su vista: nunca ve ingresos.
+ * - El armador ve su flota, sus salidas y lo que debe liquidar.
+ * - La agencia ve sus leads, propuestas en TBC, reservas y lo que debe cobrar.
+ * Todo se calcula en el servidor con el cliente RLS del usuario.
+ */
 
-type Reservation = Database["public"]["Tables"]["reservas"]["Row"] & {
-  clientes: { nombre: string; apellidos: string } | null;
-  barcos: { nombre: string } | null;
-};
+export const dynamic = 'force-dynamic';
 
-export default function DashboardPage() {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  
-  const [totalRevenue, setTotalRevenue] = useState(0);
-  const [activeReservations, setActiveReservations] = useState(0);
-  const [activeBoats, setActiveBoats] = useState(0);
-  const [pendingTasks, setPendingTasks] = useState(0);
-  const [upcomingTrips, setUpcomingTrips] = useState<Reservation[]>([]);
+const euros = (valor: number) =>
+  new Intl.NumberFormat('es-ES', {
+    style: 'currency',
+    currency: 'EUR',
+    maximumFractionDigits: 0,
+  }).format(valor);
 
-  const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
+function hoyMadrid(): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date());
+}
 
-  useEffect(() => {
-    let active = true;
-    const loadDashboardData = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { router.push("/login"); return; }
-      if (!active) return;
-      setUser(session.user);
+function etiquetaTipos(tipos: string[]): string {
+  const etiquetas: Record<string, string> = {
+    agencia: 'Agencia',
+    armador: 'Armador',
+    proveedor_servicios: 'Proveedor de servicios',
+  };
+  return tipos.map((tipo) => etiquetas[tipo] ?? tipo).join(' · ') || 'Empresa';
+}
 
-      const [
-        { data: payments },
-        { data: reservations },
-        { data: boats },
-        { data: tasks }
-      ] = await Promise.all([
-        supabase.from("pagos").select("amount").eq("status", "completado"),
-        supabase.from("reservas").select(`*, clientes (nombre, apellidos), barcos (nombre)`).neq("status", "cancelada").order("fecha", { ascending: true }),
-        supabase.from("barcos").select("id").eq("activo", true),
-        supabase.from("tareas").select("id").eq("status", "pendiente")
-      ]);
+export default async function DashboardPage() {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) redirect('/login');
 
-      if (!active) return;
+  const empresa = contexto.empresaActiva;
+  // La tripulación (por puesto o por rol global) solo ve su vista capitán.
+  if (empresa && esTripulacion(empresa.puesto)) redirect('/dashboard/capitan');
+  if (contexto.rol === 'capitan') redirect('/dashboard/capitan');
 
-      const revenue = payments?.reduce((acc, curr) => acc + Number(curr.amount), 0) || 0;
-      setTotalRevenue(revenue);
-      setActiveReservations(reservations?.length || 0);
-      setActiveBoats(boats?.length || 0);
-      setPendingTasks(tasks?.length || 0);
+  if (!empresa) {
+    return (
+      <div className="surface mx-auto max-w-lg p-8 text-center">
+        <h1 className="text-xl font-bold text-white">Sin empresa activa</h1>
+        <p className="mt-2 text-sm text-slate-400">
+          Tu usuario no tiene una membresía activa. Pide acceso a la empresa o revisa la
+          configuración de tu cuenta.
+        </p>
+        <Link
+          href="/dashboard/config"
+          className="mt-5 inline-flex rounded-xl bg-gradient-to-r from-ibiza-sea to-ibiza-turquoise px-4 py-2.5 text-sm font-semibold text-white"
+        >
+          Ir a configuración
+        </Link>
+      </div>
+    );
+  }
 
-      if (reservations) {
-        const today = new Date().toISOString().split("T")[0];
-        const upcoming = reservations.filter(r => r.fecha >= today).slice(0, 5);
-        setUpcomingTrips(upcoming);
+  const supabase = await createClient();
+  const empresaId = empresa.empresaId;
+  const hoy = hoyMadrid();
+
+  const esArmador = tieneTipo(empresa, 'armador');
+  const esAgencia = tieneTipo(empresa, 'agencia');
+  const esProveedor = tieneTipo(empresa, 'proveedor_servicios');
+
+  const kpis: Kpi[] = [];
+  let accion = { href: '/dashboard/reservations', label: 'Ver reservas' };
+
+  if (esArmador) {
+    const { data: barcos } = await supabase
+      .from('barcos')
+      .select('id, activo')
+      .eq('empresa_id', empresaId);
+
+    const barcoIds = (barcos ?? []).map((barco) => barco.id);
+    const activos = (barcos ?? []).filter((barco) => barco.activo !== false).length;
+
+    const { data: reservasFlota } = barcoIds.length
+      ? await supabase
+          .from('reservas')
+          .select('id, fecha, status')
+          .in('barco_id', barcoIds)
+          .neq('status', 'cancelada')
+      : { data: [] };
+
+    const salidasHoy = (reservasFlota ?? []).filter((reserva) => reserva.fecha === hoy).length;
+
+    const { data: comisiones } = await supabase
+      .from('comisiones')
+      .select('commission_amount')
+      .eq('owner_id', empresaId)
+      .in('estado', ['pendiente', 'pagada_armador']);
+
+    const pendienteLiquidar = (comisiones ?? []).reduce(
+      (total, comision) => total + Number(comision.commission_amount ?? 0),
+      0
+    );
+
+    kpis.push(
+      {
+        clave: 'barcos',
+        titulo: 'Barcos activos',
+        valor: String(activos),
+        detalle: `${barcos?.length ?? 0} en tu flota`,
+      },
+      {
+        clave: 'reservas',
+        titulo: 'Reservas de tu flota',
+        valor: String(reservasFlota?.length ?? 0),
+        detalle: 'Sin cancelaciones',
+      },
+      { clave: 'salidas', titulo: 'Salidas hoy', valor: String(salidasHoy), detalle: hoy },
+      {
+        clave: 'comisiones',
+        titulo: 'Comisiones a liquidar',
+        valor: euros(pendienteLiquidar),
+        detalle: 'Pagas a la agencia',
       }
-      setLoading(false);
-    };
+    );
 
-    loadDashboardData();
-    return () => { active = false; };
-  }, [router, supabase]);
+    accion = { href: '/dashboard/operacion', label: 'Ir a operación' };
+  }
 
-  if (loading) return <div className="text-white p-8 flex items-center justify-center">Cargando panel de control...</div>;
+  // Una empresa puede ser agencia y armador a la vez (v3 §3.1): se suman ambos
+  // bloques de KPI en lugar de elegir uno solo.
+  if (esAgencia) {
+    const { data: leads } = await supabase
+      .from('leads')
+      .select('id, status')
+      .eq('agencia_id', empresaId);
 
-  const container = {
-    hidden: { opacity: 0 },
-    show: { opacity: 1, transition: { staggerChildren: 0.1 } }
-  };
-  const item = {
-    hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0 }
-  };
+    const leadsActivos = (leads ?? []).filter((lead) => {
+      const estado = (lead.status ?? '').toLowerCase();
+      return !['convertido', 'perdido', 'cerrado'].includes(estado);
+    }).length;
+
+    const { data: tbc } = await supabase
+      .from('disponibilidad')
+      .select('id')
+      .eq('estado', 'tbc')
+      .eq('agencia_reservada_id', empresaId)
+      .gt('expires_at', new Date().toISOString());
+
+    const { data: propuestas } = await supabase
+      .from('propuestas')
+      .select('id')
+      .eq('agencia_id', empresaId);
+
+    const propuestaIds = (propuestas ?? []).map((propuesta) => propuesta.id);
+
+    const { data: reservasAgencia } = propuestaIds.length
+      ? await supabase.from('reservas').select('id, status').in('proposal_id', propuestaIds)
+      : { data: [] };
+
+    const confirmadas = (reservasAgencia ?? []).filter((reserva) =>
+      ['confirmada', 'en_curso', 'completada'].includes(reserva.status ?? '')
+    ).length;
+
+    const { data: comisiones } = await supabase
+      .from('comisiones')
+      .select('commission_amount')
+      .eq('agency_id', empresaId)
+      .in('estado', ['pendiente', 'pagada_armador']);
+
+    const porCobrar = (comisiones ?? []).reduce(
+      (total, comision) => total + Number(comision.commission_amount ?? 0),
+      0
+    );
+
+    kpis.push(
+      {
+        clave: 'leads',
+        titulo: 'Leads activos',
+        valor: String(leadsActivos),
+        detalle: 'En seguimiento comercial',
+      },
+      {
+        clave: 'tbc',
+        titulo: 'Franjas en TBC',
+        valor: String(tbc?.length ?? 0),
+        detalle: 'Retenidas para tus propuestas',
+      },
+      {
+        clave: 'confirmadas',
+        titulo: 'Reservas confirmadas',
+        valor: String(confirmadas),
+        detalle: 'Pagadas o en curso',
+      },
+      {
+        clave: 'cobros',
+        titulo: 'Comisiones por cobrar',
+        valor: euros(porCobrar),
+        detalle: 'Te las paga el armador',
+      }
+    );
+
+    accion = { href: '/dashboard/proposals', label: 'Nueva propuesta' };
+  }
+
+  if (!esArmador && !esAgencia && esProveedor) {
+    const { data: extras } = await supabase
+      .from('extras')
+      .select('id, is_active')
+      .eq('empresa_proveedora_id', empresaId);
+
+    const extraIds = (extras ?? []).map((extra) => extra.id);
+    const extrasActivos = (extras ?? []).filter((extra) => extra.is_active !== false).length;
+
+    const { data: lineas } = extraIds.length
+      ? await supabase
+          .from('lineas_reserva')
+          .select('importe')
+          .eq('tipo', 'extra')
+          .in('referencia_id', extraIds)
+      : { data: [] };
+
+    const ingresos = (lineas ?? []).reduce(
+      (total, linea) => total + Number(linea.importe ?? 0),
+      0
+    );
+
+    kpis.push(
+      {
+        clave: 'extras',
+        titulo: 'Extras activos',
+        valor: String(extrasActivos),
+        detalle: `${extras?.length ?? 0} publicados`,
+      },
+      {
+        clave: 'servicios',
+        titulo: 'Servicios contratados',
+        valor: String(lineas?.length ?? 0),
+        detalle: 'Líneas de reserva con tus extras',
+      },
+      {
+        clave: 'comisiones',
+        titulo: 'Facturación por extras',
+        valor: euros(ingresos),
+        detalle: 'Antes de la comisión de plataforma',
+      }
+    );
+
+    accion = { href: '/dashboard/extras', label: 'Gestionar extras' };
+  }
+
+  // Próximas salidas visibles para la empresa activa (RLS aplica)
+  const { data: proximas } = await supabase
+    .from('reservas')
+    .select('id, fecha, clave_franja, status, barco_id, cliente_id')
+    .gte('fecha', hoy)
+    .neq('status', 'cancelada')
+    .order('fecha', { ascending: true })
+    .limit(6);
+
+  const barcoIdsProx = Array.from(
+    new Set((proximas ?? []).map((r) => r.barco_id).filter((id): id is string => Boolean(id)))
+  );
+
+  const { data: barcosProx } = barcoIdsProx.length
+    ? await supabase.from('barcos').select('id, nombre').in('id', barcoIdsProx)
+    : { data: [] };
+
+  // El titular solo se muestra a la agencia dueña del cliente (v3 §3.3).
+  const titulares = new Map<string, string>();
+  if (esAgencia) {
+    const clienteIds = Array.from(
+      new Set((proximas ?? []).map((r) => r.cliente_id).filter((id): id is string => Boolean(id)))
+    );
+    if (clienteIds.length > 0) {
+      const { data: clientes } = await supabase
+        .from('clientes')
+        .select('id, nombre, apellidos')
+        .in('id', clienteIds);
+      (clientes ?? []).forEach((cliente) =>
+        titulares.set(cliente.id, [cliente.nombre, cliente.apellidos].filter(Boolean).join(' '))
+      );
+    }
+  }
+
+  const salidas: SalidaProxima[] = (proximas ?? []).map((reserva) => ({
+    id: reserva.id,
+    fecha: reserva.fecha,
+    claveFranja: reserva.clave_franja,
+    estado: reserva.status ?? 'pendiente_pago',
+    barco: barcosProx?.find((barco) => barco.id === reserva.barco_id)?.nombre ?? null,
+    titular: esAgencia && reserva.cliente_id ? titulares.get(reserva.cliente_id) ?? null : null,
+  }));
 
   return (
-    <div className="space-y-6">
-      
-      {/* CABECERA CRISTAL */}
-      <motion.div 
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-white/5 backdrop-blur-2xl p-6 md:p-8 rounded-2xl border border-white/10 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative overflow-hidden"
-      >
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-60 h-60 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="relative z-10">
-          <h1 className="text-2xl md:text-3xl font-bold mb-2 text-white tracking-tight">
-            ¡Hola, {user?.user_metadata?.first_name || user?.email}! 👋
-          </h1>
-          <p className="text-sm md:text-base text-slate-300">Aquí tienes el resumen de IMA Club hoy.</p>
-        </div>
-        <div className="text-left md:text-right relative z-10 bg-white/5 px-5 py-3 rounded-xl border border-white/10">
-          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Rol activo</p>
-          <p className="text-sm font-bold uppercase text-blue-400">{user?.user_metadata?.role || 'Agencia'}</p>
-        </div>
-      </motion.div>
-
-      {/* TARJETAS KPI CRISTAL */}
-      <motion.div 
-        variants={container}
-        initial="hidden"
-        animate="show"
-        className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4"
-      >
-        <motion.div variants={item} className="bg-white/5 backdrop-blur-xl p-5 md:p-6 rounded-2xl border border-white/10 shadow-lg relative overflow-hidden group hover:bg-white/10 transition-colors">
-          <div className="absolute right-0 top-0 opacity-5 transform translate-x-4 -translate-y-4 group-hover:scale-110 transition-transform text-green-400"><TrendingUp size={100} /></div>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="p-2 bg-green-500/20 rounded-lg text-green-400"><TrendingUp size={18} /></div>
-            <p className="text-slate-300 text-xs md:text-sm font-medium">Ingresos Totales</p>
-          </div>
-          <p className="text-2xl md:text-3xl font-bold text-white relative z-10">{totalRevenue.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}</p>
-        </motion.div>
-        
-        <motion.div variants={item} className="bg-white/5 backdrop-blur-xl p-5 md:p-6 rounded-2xl border border-white/10 shadow-lg relative overflow-hidden group hover:bg-white/10 transition-colors">
-          <div className="absolute right-0 top-0 opacity-5 transform translate-x-4 -translate-y-4 group-hover:scale-110 transition-transform text-blue-400"><CalendarCheck size={100} /></div>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="p-2 bg-blue-500/20 rounded-lg text-blue-400"><CalendarCheck size={18} /></div>
-            <p className="text-slate-300 text-xs md:text-sm font-medium">Reservas Activas</p>
-          </div>
-          <p className="text-2xl md:text-3xl font-bold text-white relative z-10">{activeReservations}</p>
-        </motion.div>
-
-        <motion.div variants={item} className="bg-white/5 backdrop-blur-xl p-5 md:p-6 rounded-2xl border border-white/10 shadow-lg relative overflow-hidden group hover:bg-white/10 transition-colors">
-          <div className="absolute right-0 top-0 opacity-5 transform translate-x-4 -translate-y-4 group-hover:scale-110 transition-transform text-yellow-400"><Ship size={100} /></div>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="p-2 bg-yellow-500/20 rounded-lg text-yellow-400"><Ship size={18} /></div>
-            <p className="text-slate-300 text-xs md:text-sm font-medium">Barcos Activos</p>
-          </div>
-          <p className="text-2xl md:text-3xl font-bold text-white relative z-10">{activeBoats}</p>
-        </motion.div>
-
-        <motion.div variants={item} className="bg-white/5 backdrop-blur-xl p-5 md:p-6 rounded-2xl border border-white/10 shadow-lg relative overflow-hidden group hover:bg-white/10 transition-colors">
-          <div className="absolute right-0 top-0 opacity-5 transform translate-x-4 -translate-y-4 group-hover:scale-110 transition-transform text-red-400"><CheckCircle2 size={100} /></div>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="p-2 bg-red-500/20 rounded-lg text-red-400"><CheckCircle2 size={18} /></div>
-            <p className="text-slate-300 text-xs md:text-sm font-medium">Tareas Pendientes</p>
-          </div>
-          <p className="text-2xl md:text-3xl font-bold text-white relative z-10">{pendingTasks}</p>
-        </motion.div>
-      </motion.div>
-
-      {/* TABLA PRÓXIMAS SALIDAS CRISTAL */}
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.4 }}
-        className="bg-white/5 backdrop-blur-2xl rounded-2xl border border-white/10 overflow-hidden shadow-2xl"
-      >
-        <div className="p-5 md:p-6 border-b border-white/10 flex justify-between items-center">
-          <div>
-            <h3 className="text-lg md:text-xl font-bold text-white tracking-tight">Próximas Salidas</h3>
-            <p className="text-slate-400 text-xs md:text-sm mt-1">Reservas programadas en el calendario.</p>
-          </div>
-          <button onClick={() => router.push('/dashboard/reservations')} className="text-xs md:text-sm bg-white/5 hover:bg-white/10 border border-white/10 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-1">
-            Ver todas <ArrowRight size={16} />
-          </button>
-        </div>
-        
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse whitespace-nowrap">
-            <thead>
-              <tr className="bg-white/5 text-slate-300 text-xs md:text-sm">
-                <th className="px-5 md:px-6 py-4 font-medium">Fecha</th>
-                <th className="px-5 md:px-6 py-4 font-medium">Cliente</th>
-                <th className="px-5 md:px-6 py-4 font-medium">Barco</th>
-                <th className="px-5 md:px-6 py-4 font-medium">Horario</th>
-                <th className="px-5 md:px-6 py-4 font-medium text-right">Estado</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {upcomingTrips.length === 0 ? (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-400 text-sm">No hay salidas próximas.</td></tr>
-              ) : (
-                upcomingTrips.map((r) => (
-                  <tr key={r.id} className="hover:bg-white/5 transition-colors">
-                    <td className="px-5 md:px-6 py-4 font-bold text-white text-sm">{r.fecha}</td>
-                    <td className="px-5 md:px-6 py-4 text-slate-200 text-sm">{r.clientes?.nombre} {r.clientes?.apellidos}</td>
-                    <td className="px-5 md:px-6 py-4 text-slate-300 text-sm flex items-center gap-2">
-                      <Anchor size={14} className="text-blue-400" /> {r.barcos?.nombre}
-                    </td>
-                    <td className="px-5 md:px-6 py-4 text-slate-400 text-xs md:text-sm">{r.clave_franja}</td>
-                    <td className="px-5 md:px-6 py-4 text-right">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] md:text-xs font-bold border ${
-                        r.status === 'pagada' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : 
-                        r.status === 'confirmada' ? "bg-blue-500/10 text-blue-400 border-blue-500/20" : 
-                        "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                      } uppercase`}>
-                        {r.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </motion.div>
-    </div>
+    <ResumenDashboard
+      nombre={contexto.nombre}
+      empresaNombre={empresa.empresaNombre}
+      tipoEtiqueta={etiquetaTipos(empresa.tipos)}
+      puesto={empresa.puesto}
+      kpis={kpis}
+      salidas={salidas}
+      accion={accion}
+    />
   );
 }

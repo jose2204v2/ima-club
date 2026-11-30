@@ -71,7 +71,7 @@ export default function ReportsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-white tracking-tight">Reportes y Finanzas</h1>
-        <p className="text-slate-400 mt-1">Rentabilidad global de IMA Club.</p>
+        <p className="text-slate-400 mt-1">Rentabilidad global de tu empresa.</p>
       </div>
 
       {/* TARJETAS KPI ANIMADAS */}

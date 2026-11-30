@@ -1,1 +1,168 @@
 @import 'tailwindcss';
+
+/* =============================================================================
+   Boating Ibiza — sistema visual (v3 §0 y §1)
+   Paleta mediterránea: azul marino profundo, turquesa/aguamarina de Ibiza y
+   detalles dorados/champán. Modo oscuro limpio y coherente en toda la app.
+   ============================================================================= */
+@theme {
+  --color-ibiza-navy: #0a2540;
+  --color-ibiza-deep: #06182a;
+  --color-ibiza-ink: #04121f;
+  --color-ibiza-turquoise: #0ea5e9;
+  --color-ibiza-sea: #0284c7;
+  --color-ibiza-aqua: #7dd3fc;
+  --color-ibiza-sand: #f6f1e7;
+  --color-ibiza-gold: #d9c7a3;
+  --shadow-lift: 0 22px 45px -24px rgba(14, 165, 233, 0.55);
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #0a2540;
+  background-image:
+    radial-gradient(1100px 520px at 12% -10%, rgba(14, 165, 233, 0.22), transparent 60%),
+    radial-gradient(900px 520px at 100% 0%, rgba(217, 199, 163, 0.12), transparent 55%),
+    radial-gradient(800px 600px at 50% 120%, rgba(2, 132, 199, 0.18), transparent 60%);
+  background-attachment: fixed;
+  color: #e2e8f0;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(14, 165, 233, 0.35);
+  color: #f8fafc;
+}
+
+/* Barra de desplazamiento fina y náutica */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(125, 211, 252, 0.35) transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.55), rgba(2, 132, 199, 0.45));
+  border-radius: 999px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Superficies de cristal reutilizables */
+.surface {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(148, 197, 255, 0.16);
+  border-radius: 1rem;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.surface-hover {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+.surface-hover:hover {
+  transform: translateY(-3px);
+  border-color: rgba(14, 165, 233, 0.45);
+  box-shadow: var(--shadow-lift);
+}
+
+.gold-line {
+  background-image: linear-gradient(90deg, transparent, rgba(217, 199, 163, 0.65), transparent);
+  height: 1px;
+}
+
+/* Micro-animaciones */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -220% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+.fade-in-up {
+  animation: fade-in-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger > * {
+  animation: fade-in-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.stagger > *:nth-child(1) { animation-delay: 40ms; }
+.stagger > *:nth-child(2) { animation-delay: 90ms; }
+.stagger > *:nth-child(3) { animation-delay: 140ms; }
+.stagger > *:nth-child(4) { animation-delay: 190ms; }
+.stagger > *:nth-child(5) { animation-delay: 240ms; }
+.stagger > *:nth-child(6) { animation-delay: 290ms; }
+.stagger > *:nth-child(7) { animation-delay: 340ms; }
+.stagger > *:nth-child(8) { animation-delay: 390ms; }
+
+.float-slow {
+  animation: float-slow 7s ease-in-out infinite;
+}
+
+.shimmer {
+  background-image: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0) 20%,
+    rgba(125, 211, 252, 0.18) 45%,
+    rgba(255, 255, 255, 0) 70%
+  );
+  background-size: 220% 100%;
+  animation: shimmer 3.4s linear infinite;
+}
+
+/* Foco accesible y coherente con la paleta */
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid rgba(14, 165, 233, 0.7);
+  outline-offset: 2px;
+}
+
+/* Respeta la preferencia de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  .fade-in-up,
+  .stagger > *,
+  .float-slow,
+  .shimmer {
+    animation: none !important;
+  }
+  .surface-hover:hover {
+    transform: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -310,6 +310,74 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   periodos (v3 §3.2). Acciones Zod en `app/actions/empresa.ts`.
 - `tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 2 — Sesión multiempresa, dashboard por rol y rediseño (`0014`–`0016`)**
+
+- **Causa raíz del “SIN EMPRESA ACTIVA”**: `handle_new_user()` creaba una fila en
+  `usuarios` con `auth_id` y la membresía de Marc colgaba de otra fila con el mismo
+  email y `auth_id = NULL`, así que `private.mi_usuario_id()` no encontraba
+  membresías. `0014` fusiona los duplicados por email (reapuntando dependencias),
+  `0015` deriva `usuarios.role` del puesto (`coordinador`, `capitan`…) y `0016`
+  añade `public.vincular_perfil()` como auto-vinculación al iniciar sesión. El
+  trigger es ahora idempotente y hay índice único por email.
+- RLS: nueva política `membresias_propia_select` (siempre puedes leer tu propia
+  membresía) y `empresas_miembro_select`. Verificado con el rol `authenticated` y
+  los tokens de `marc.armador@boatingibiza.test` (coordinador en Marc) y
+  `capitan@boatingibiza.test` (capitán en Marc).
+- `app/dashboard/page.tsx` pasa a **Server Component**: usa
+  `obtenerContextoSesion()`, redirige a `/dashboard/capitan` cuando el puesto es de
+  tripulación y calcula los KPI por rol — armador: barcos activos, reservas de su
+  flota, salidas de hoy y comisiones a liquidar; agencia: leads activos, franjas en
+  TBC, reservas confirmadas y comisiones por cobrar; proveedor: extras y servicios.
+  Desaparecen el texto fijo de IMA Club y el badge “ROL ACTIVO: AGENCIA”.
+- **Branding Boating Ibiza**: `app/layout.tsx` (metadata + `viewport`), `/login`,
+  `/register` y el tutorial usan el nombre de la plataforma; IMA Club queda solo como
+  empresa en los datos.
+- **Rediseño visual**: `globals.css` define la paleta mediterránea (navy `#0A2540`,
+  turquesa `#0EA5E9`, aguamarina y champán), superficies de cristal, `fade-in-up`,
+  `stagger`, hover elevado y respeto por `prefers-reduced-motion`;
+  `DashboardShell`, el login y las tarjetas/tablas del dashboard usan ese sistema.
+- `tsc --noEmit` y `npm run build` con `EXIT=0`.
+
+**Fase 2 — Contexto de sesión robusto y branding (`0017`)**
+
+- **Causa raíz real del “SIN EMPRESA ACTIVA” en las cuentas de Marc**: aunque
+  `0014`–`0016` dejaron los datos correctos, `obtenerContextoSesion()` seguía
+  dependiendo de dos piezas frágiles: solo llamaba a `vincular_perfil()` cuando
+  **no existía** fila en `usuarios` (no cuando existía pero sin membresías, el
+  caso del perfil duplicado del trigger) y resolvía la empresa con un *embed* de
+  PostgREST (`membresias ... empresas (id, nombre, tipos)`), de modo que un fallo
+  del embed o del RLS de `empresas` devolvía `data = null` sin error visible.
+- `0017_sesion_contexto_robusto.sql`:
+  - `private.fusionar_perfiles(conservar, borrar, auth_id)` reapunta todas las
+    dependencias (membresías, asignaciones, propinas, notificaciones…) y elimina
+    el duplicado.
+  - `public.vincular_perfil()` ahora fusiona también en el **Caso A**: el token
+    apunta a un perfil sin membresías y existe otro perfil del mismo email con
+    membresías. Sigue vinculando por email si falta `auth_id` y creando el
+    perfil si no existe.
+  - `public.mi_contexto_empresas()` (`SECURITY DEFINER`, `search_path = ''`,
+    `EXECUTE` solo `authenticated`) devuelve `usuario_id`, `membresia_id`,
+    `empresa_id`, `empresa_nombre`, `tipos[]`, `puesto`, `permisos` y `activo`
+    en una sola llamada, sin embed y sin depender del RLS.
+- `app/actions/sesion.ts`: llama **siempre** a `vincular_perfil()` (idempotente)
+  y construye el contexto con `mi_contexto_empresas()`; los errores de las RPC ya
+  no se silencian (`console.error`). El perfil se lee por `id`.
+- `app/dashboard/page.tsx`: redirige a `/dashboard/capitan` por `puesto` **o**
+  por `usuarios.role = 'capitan'`; los KPI de armador y de agencia se **suman**
+  cuando la empresa tiene ambos tipos (v3 §3.1) y la agencia usa la clave
+  `cobros` para no colisionar con la de armador.
+- Branding y paleta: `/register` pasa al sistema mediterráneo (`surface`,
+  `ibiza-*`, `gold-line`, orbes y transiciones) y `/dashboard/reports` deja de
+  nombrar a IMA Club (“Rentabilidad global de tu empresa”).
+- Generador de tipos: `parseReturn()` admite tipos con `:` (`arr:text`) cortando
+  por el primer `:`; `scripts/schema-snapshot.txt` incluye
+  `mi_contexto_empresas`. `utils/database.types.ts` regenerado.
+- Verificación: `mi_contexto_empresas()` probada vía MCP con el rol
+  `authenticated` y los JWT de `marc.armador@boatingibiza.test` (Marc ·
+  armador · coordinador), `capitan@boatingibiza.test` (Marc · capitán) e IMA
+  Club (agencia). KPIs de Marc bajo RLS: 8 barcos activos. `tsc --noEmit` y
+  `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`

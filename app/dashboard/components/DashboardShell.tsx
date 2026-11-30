@@ -24,8 +24,9 @@ import type { LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 /**
- * Shell del dashboard: selector de empresa activa y menú dinámico por
- * `tipos[]` de la empresa + `puesto`/`permisos` del usuario (v3 §3.1–§3.3).
+ * Shell del dashboard (v3 §3.1–§3.3).
+ * Selector de empresa activa + menú dinámico por `tipos[]`, `puesto` y `permisos`.
+ * Paleta mediterránea: azul marino, turquesa de Ibiza y detalles champán.
  */
 
 type Notification = Database["public"]["Tables"]["notificaciones"]["Row"];
@@ -55,7 +56,6 @@ const NAV: NavItem[] = [
 function menuParaContexto(contexto: ContextoSesion): NavItem[] {
   const activa: MembresiaEmpresa | null = contexto.empresaActiva;
 
-  // El admin de plataforma conserva el acceso completo.
   if (contexto.esAdminPlataforma) return NAV;
 
   if (!activa) return NAV.filter((item) => ["inicio", "config"].includes(item.key));
@@ -79,7 +79,6 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
     ["extras", "operacion"].forEach((k) => claves.add(k));
   }
 
-  // Permisos activables por persona (v3 §3.2).
   if (!permisoActivo(activa, "ver_comisiones")) claves.delete("comisiones");
   if (!permisoActivo(activa, "crear_productos")) claves.delete("productos");
   if (!permisoActivo(activa, "asignar_trabajadores")) claves.delete("trabajadores");
@@ -87,6 +86,17 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
   claves.add("config");
 
   return NAV.filter((item) => claves.has(item.key));
+}
+
+/** Etiqueta legible del tipo de cuenta. */
+function etiquetaTipos(membresia: MembresiaEmpresa | null): string {
+  if (!membresia) return "Sin empresa activa";
+  const etiquetas: Record<string, string> = {
+    agencia: "Agencia",
+    armador: "Armador",
+    proveedor_servicios: "Proveedor",
+  };
+  return membresia.tipos.map((tipo) => etiquetas[tipo] ?? tipo).join(" · ") || "Empresa";
 }
 
 export default function DashboardShell({
@@ -122,13 +132,19 @@ export default function DashboardShell({
     fetchNotifications();
 
     const channel = supabase
-      .channel('notificaciones-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notificaciones' }, (payload) => {
-        setNotifications((prev) => [payload.new as Notification, ...prev]);
-      })
+      .channel("notificaciones-realtime")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "notificaciones" },
+        (payload) => {
+          setNotifications((prev) => [payload.new as Notification, ...prev]);
+        }
+      )
       .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [supabase]);
 
   useEffect(() => {
@@ -147,11 +163,11 @@ export default function DashboardShell({
   };
 
   const markAllAsRead = async () => {
-    const unreadIds = notifications.filter(n => !n.is_read).map(n => n.id);
+    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
     if (unreadIds.length === 0) return;
 
     await supabase.from("notificaciones").update({ is_read: true }).in("id", unreadIds);
-    setNotifications(notifications.map(n => ({ ...n, is_read: true })));
+    setNotifications(notifications.map((n) => ({ ...n, is_read: true })));
   };
 
   const handleCambiarEmpresa = async (empresaId: string) => {
@@ -165,76 +181,87 @@ export default function DashboardShell({
     router.refresh();
   };
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
-    <div className="flex h-screen bg-slate-900 text-white font-sans overflow-hidden selection:bg-blue-500/30">
-
+    <div className="flex h-screen overflow-hidden text-slate-100">
       <Toaster theme="dark" position="bottom-right" richColors />
 
-      {/* FONDO OSCURO PARA EL MENÚ MÓVIL */}
+      {/* Fondo del menú móvil */}
       <AnimatePresence>
         {isSidebarOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden"
+            className="fixed inset-0 z-40 bg-ibiza-ink/70 backdrop-blur-sm md:hidden"
             onClick={() => setIsSidebarOpen(false)}
           />
         )}
       </AnimatePresence>
 
-      {/* SIDEBAR (Menú Lateral) */}
-      <aside className={`fixed md:static inset-y-0 left-0 w-64 bg-slate-950 flex flex-col border-r border-slate-800/50 shrink-0 z-50 transform transition-transform duration-300 ease-in-out ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
-        <div className="p-5 flex items-start justify-between border-b border-slate-800/50">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="bg-blue-600 p-2 rounded-lg text-white shrink-0">
+      {/* SIDEBAR */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-white/5 bg-ibiza-ink/95 backdrop-blur-xl transition-transform duration-300 ease-out md:static md:translate-x-0 ${
+          isSidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2 border-b border-white/5 p-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="shrink-0 rounded-xl bg-gradient-to-br from-ibiza-sea to-ibiza-turquoise p-2 text-white shadow-[0_10px_25px_-12px_rgba(14,165,233,0.9)]">
               <Anchor size={20} />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base font-bold leading-tight tracking-tight truncate">
-                {empresaActiva?.empresaNombre ?? "Boating Ibiza"}
+              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-white">
+                Boating Ibiza
               </h1>
-              <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold truncate">
-                {empresaActiva
-                  ? empresaActiva.tipos.join(" · ").replace(/_/g, " ")
-                  : contexto.esAdminPlataforma
-                    ? "Admin plataforma"
-                    : "Sin empresa activa"}
+              <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-ibiza-gold/80">
+                {empresaActiva?.empresaNombre ?? (contexto.esAdminPlataforma ? "Admin plataforma" : "Sin empresa activa")}
               </p>
             </div>
           </div>
-          <button onClick={() => setIsSidebarOpen(false)} className="md:hidden text-slate-400 hover:text-white transition-colors">
-            <X size={24} />
+          <button
+            onClick={() => setIsSidebarOpen(false)}
+            className="text-slate-400 transition-colors hover:text-white md:hidden"
+            aria-label="Cerrar menú"
+          >
+            <X size={22} />
           </button>
         </div>
 
-        {contexto.membresias.length > 1 && (
-          <div className="px-3 pt-3">
-            <label className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">
-              Empresa activa
-            </label>
-            <div className="relative mt-1">
-              <select
-                value={contexto.empresaActivaId ?? ""}
-                onChange={(e) => void handleCambiarEmpresa(e.target.value)}
-                disabled={cambiandoEmpresa}
-                className="w-full appearance-none bg-slate-900 text-slate-200 text-sm px-3 py-2 pr-8 rounded-lg border border-slate-800 outline-none focus:border-blue-500 disabled:opacity-50"
-              >
-                {contexto.membresias.map((m) => (
-                  <option key={m.empresaId} value={m.empresaId}>
-                    {m.empresaNombre}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" />
-            </div>
+        {/* Selector de empresa activa */}
+        <div className="px-3 pt-3">
+          <label className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Empresa activa
+          </label>
+          <div className="relative mt-1.5">
+            <select
+              value={contexto.empresaActivaId ?? ""}
+              onChange={(e) => void handleCambiarEmpresa(e.target.value)}
+              disabled={cambiandoEmpresa || contexto.membresias.length <= 1}
+              aria-label="Empresa activa"
+              className="w-full appearance-none rounded-xl border border-white/10 bg-ibiza-navy/70 px-3 py-2 pr-8 text-sm text-slate-100 outline-none transition-colors hover:border-ibiza-turquoise/40 focus:border-ibiza-turquoise disabled:cursor-not-allowed disabled:opacity-80"
+            >
+              {contexto.membresias.length === 0 && <option value="">Sin membresías</option>}
+              {contexto.membresias.map((m) => (
+                <option key={m.empresaId} value={m.empresaId}>
+                  {m.empresaNombre}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              size={14}
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500"
+            />
           </div>
-        )}
+          <p className="mt-1.5 text-[10px] font-medium uppercase tracking-wider text-ibiza-turquoise/70">
+            {etiquetaTipos(empresaActiva)}
+            {empresaActiva?.puesto ? ` · ${empresaActiva.puesto}` : ""}
+          </p>
+        </div>
 
-        <nav className="flex-1 px-3 mt-4 space-y-1 overflow-y-auto custom-scrollbar">
-          {navItems.map((item) => {
+        <nav className="custom-scrollbar mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+          {navItems.map((item, index) => {
             const isActive = pathname === item.path;
             const Icon = item.icon;
             return (
@@ -242,74 +269,74 @@ export default function DashboardShell({
                 key={item.path}
                 href={item.path}
                 onClick={() => setIsSidebarOpen(false)}
-                className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group ${
+                style={{ animationDelay: `${index * 30}ms` }}
+                className={`fade-in-up group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200 ${
                   isActive
-                    ? "bg-blue-600/10 text-blue-400 font-semibold"
-                    : "text-slate-400 hover:bg-slate-800/50 hover:text-slate-200 font-medium"
+                    ? "bg-ibiza-turquoise/15 font-semibold text-white"
+                    : "font-medium text-slate-400 hover:bg-white/5 hover:text-slate-100"
                 }`}
               >
                 {isActive && (
-                  <motion.div layoutId="active-nav" className="absolute left-0 top-0 bottom-0 w-1 bg-blue-500 rounded-r-full" />
+                  <motion.span
+                    layoutId="nav-active"
+                    className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-gradient-to-b from-ibiza-turquoise to-ibiza-gold"
+                  />
                 )}
-                <Icon size={18} className={`transition-colors ${isActive ? "text-blue-500" : "text-slate-500 group-hover:text-slate-300"}`} />
-                <span className="text-sm">{item.name}</span>
+                <Icon
+                  size={18}
+                  className={`transition-colors ${
+                    isActive ? "text-ibiza-turquoise" : "text-slate-500 group-hover:text-ibiza-aqua"
+                  }`}
+                />
+                <span className="truncate">{item.name}</span>
               </Link>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-800/50 space-y-2">
-          <p className="text-[10px] text-slate-500 px-1 truncate">{contexto.nombre}</p>
-          <button onClick={handleLogout} className="flex items-center gap-3 w-full px-3 py-2.5 text-slate-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-all duration-200 font-medium">
+        <div className="space-y-2 border-t border-white/5 p-4">
+          <p className="truncate px-1 text-[11px] text-slate-500">{contexto.nombre}</p>
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-slate-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
+          >
             <LogOut size={18} />
-            <span className="text-sm">Cerrar Sesión</span>
+            <span className="text-sm">Cerrar sesión</span>
           </button>
         </div>
       </aside>
 
       {/* CONTENIDO PRINCIPAL */}
-      <main className="flex-1 flex flex-col overflow-hidden relative w-full bg-[#0B1120]">
-        <header className="h-16 bg-[#0B1120]/80 backdrop-blur-md border-b border-slate-800/50 flex items-center justify-between px-4 md:px-8 shrink-0 relative z-50">
-
-          <div className="flex items-center gap-3 min-w-0">
+      <main className="relative flex w-full flex-1 flex-col overflow-hidden">
+        <header className="relative z-40 flex h-16 shrink-0 items-center justify-between border-b border-white/5 bg-ibiza-navy/70 px-4 backdrop-blur-xl md:px-8">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(true)}
-              className="md:hidden text-slate-300 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition-colors"
+              className="rounded-lg p-2 text-slate-300 transition-colors hover:bg-white/5 hover:text-white md:hidden"
+              aria-label="Abrir menú"
             >
-              <Menu size={24} />
+              <Menu size={22} />
             </button>
-            <h2 className="text-base md:text-lg font-semibold text-slate-200 hidden sm:block tracking-tight truncate">
-              {empresaActiva?.empresaNombre ?? "Panel de Control"}
-            </h2>
-
-            {/* Selector compacto en móvil (el sidebar queda oculto) */}
-            {contexto.membresias.length > 1 && (
-              <select
-                value={contexto.empresaActivaId ?? ""}
-                onChange={(e) => void handleCambiarEmpresa(e.target.value)}
-                disabled={cambiandoEmpresa}
-                aria-label="Empresa activa"
-                className="md:hidden bg-slate-800 text-slate-200 text-xs px-2 py-1.5 rounded-lg border border-slate-700 outline-none max-w-[9rem]"
-              >
-                {contexto.membresias.map((m) => (
-                  <option key={m.empresaId} value={m.empresaId}>
-                    {m.empresaNombre}
-                  </option>
-                ))}
-              </select>
-            )}
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-semibold tracking-tight text-white md:text-base">
+                {empresaActiva?.empresaNombre ?? "Panel de control"}
+              </h2>
+              <p className="truncate text-[10px] uppercase tracking-[0.16em] text-ibiza-gold/70">
+                {etiquetaTipos(empresaActiva)}
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3 md:gap-4">
-            {/* CAMPANA DE NOTIFICACIONES */}
+          <div className="flex items-center gap-2 md:gap-3">
             <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 text-slate-400 hover:text-white transition-colors rounded-full hover:bg-slate-800 focus:outline-none"
+                className="relative rounded-full p-2 text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
+                aria-label="Notificaciones"
               >
-                <Bell size={20} />
+                <Bell size={19} />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-2 inline-flex items-center justify-center px-2 py-0.5 text-[10px] font-bold leading-none text-white bg-red-500 rounded-full border-2 border-[#0B1120]">
+                  <span className="absolute right-1.5 top-1.5 inline-flex items-center justify-center rounded-full border-2 border-ibiza-navy bg-ibiza-turquoise px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                     {unreadCount}
                   </span>
                 )}
@@ -318,28 +345,40 @@ export default function DashboardShell({
               <AnimatePresence>
                 {showNotifications && (
                   <motion.div
-                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-80 bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden"
+                    exit={{ opacity: 0, y: 8, scale: 0.97 }}
+                    transition={{ duration: 0.16 }}
+                    className="surface absolute right-0 mt-2 w-[calc(100vw-2rem)] overflow-hidden p-0 shadow-2xl sm:w-80"
                   >
-                    <div className="p-4 border-b border-slate-700 flex justify-between items-center bg-slate-900/80">
-                      <h3 className="font-bold text-white text-sm">Notificaciones</h3>
+                    <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                      <h3 className="text-sm font-semibold text-white">Notificaciones</h3>
                       {unreadCount > 0 && (
-                        <button onClick={markAllAsRead} className="text-xs text-blue-400 hover:text-blue-300 font-medium transition-colors">
+                        <button
+                          onClick={markAllAsRead}
+                          className="text-xs font-medium text-ibiza-aqua transition-colors hover:text-white"
+                        >
                           Marcar leídas
                         </button>
                       )}
                     </div>
-                    <div className="max-h-80 overflow-y-auto custom-scrollbar">
+                    <div className="custom-scrollbar max-h-80 overflow-y-auto">
                       {notifications.length === 0 ? (
-                        <p className="p-6 text-center text-sm text-slate-500">No tienes notificaciones.</p>
+                        <p className="p-6 text-center text-sm text-slate-500">
+                          No tienes notificaciones.
+                        </p>
                       ) : (
                         notifications.map((n) => (
-                          <div key={n.id} className={`p-4 border-b border-slate-700/50 text-sm transition-colors ${!n.is_read ? 'bg-blue-500/5 hover:bg-blue-500/10' : 'bg-transparent hover:bg-slate-700/30 opacity-70'}`}>
-                            <p className="text-slate-200 leading-snug">{n.content}</p>
-                            <p className="text-[10px] text-slate-500 mt-1.5 font-medium">
+                          <div
+                            key={n.id}
+                            className={`border-b border-white/5 px-4 py-3 text-sm transition-colors ${
+                              !n.is_read
+                                ? "bg-ibiza-turquoise/5 hover:bg-ibiza-turquoise/10"
+                                : "opacity-70 hover:bg-white/5"
+                            }`}
+                          >
+                            <p className="leading-snug text-slate-200">{n.content}</p>
+                            <p className="mt-1 text-[10px] font-medium text-slate-500">
                               {n.created_at && new Date(n.created_at).toLocaleString()}
                             </p>
                           </div>
@@ -351,32 +390,25 @@ export default function DashboardShell({
               </AnimatePresence>
             </div>
 
-            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center font-bold text-sm shadow-lg shadow-blue-500/20 border border-white/10 uppercase">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-gradient-to-tr from-ibiza-sea to-ibiza-turquoise text-sm font-bold uppercase text-white shadow-[0_8px_20px_-10px_rgba(14,165,233,0.9)]">
               {contexto.nombre.trim().charAt(0) || "U"}
             </div>
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-4 md:p-8 relative custom-scrollbar">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="h-full"
-          >
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={pathname}
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -15 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-                className="h-full"
-              >
-                {children}
-              </motion.div>
-            </AnimatePresence>
-          </motion.div>
+        <div className="custom-scrollbar relative flex-1 overflow-y-auto p-4 md:p-8">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={pathname}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="h-full"
+            >
+              {children}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </main>
 
@@ -384,4 +416,3 @@ export default function DashboardShell({
     </div>
   );
 }
-

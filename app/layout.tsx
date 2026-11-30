@@ -1,12 +1,24 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
-import "./globals.css"; // <-- ESTA LÍNEA ES LA MÁGICA
+import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "IMA Club",
-  description: "Plataforma SaaS",
+  title: {
+    default: "Boating Ibiza · Plataforma náutica",
+    template: "%s · Boating Ibiza",
+  },
+  description:
+    "Plataforma SaaS de reservas de charter en Ibiza: agencias, armadores, proveedores de servicios y tripulación.",
+  applicationName: "Boating Ibiza",
+  keywords: ["charter", "Ibiza", "barcos", "reservas", "náutica", "SaaS"],
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0A2540",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -16,7 +28,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <body className={inter.className}>{children}</body>
+      <body className={`${inter.className} min-h-screen`}>{children}</body>
     </html>
   );
 }

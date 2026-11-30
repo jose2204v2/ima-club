@@ -110,11 +110,13 @@ function parseReturn(raw) {
       .slice(4)
       .split(',')
       .map((chunk) => {
-        const parts = chunk.split(':');
-        let type = parts.pop();
+        // El tipo puede contener ':' (p. ej. `arr:text`), así que se corta por el
+        // **primer** ':' y no por el último.
+        const sep = chunk.indexOf(':');
+        let type = chunk.slice(sep + 1);
         const optional = type.endsWith('?');
         if (optional) type = type.slice(0, -1);
-        return { name: parts.join(':'), type, optional };
+        return { name: chunk.slice(0, sep), type, optional };
       });
     return { kind: 'row', cols };
   }

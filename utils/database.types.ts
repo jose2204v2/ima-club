@@ -1834,6 +1834,19 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      mi_contexto_empresas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          usuario_id: string
+          membresia_id: string | null
+          empresa_id: string | null
+          empresa_nombre: string | null
+          tipos: string[]
+          permisos: Json
+          puesto: string | null
+          activo: boolean
+        }[]
+      }
       operacion_salidas: {
         Args: { p_fecha?: string | null; p_solo_asignadas?: boolean | null }
         Returns: {
@@ -1869,6 +1882,10 @@ export type Database = {
           expira_el: string
           minutos_tbc: number
         }[]
+      }
+      vincular_perfil: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       saldo_pendiente_reserva: {
         Args: { p_reserva_id: string }

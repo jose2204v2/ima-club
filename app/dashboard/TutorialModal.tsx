@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 
 const STEPS = [
   {
-    title: "👋 ¡Bienvenido a IMA Club!",
+    title: "👋 ¡Bienvenido a Boating Ibiza!",
     description: "Esta es tu plataforma central para gestionar el negocio náutico. Te tomamos 1 minuto para mostrarte lo esencial.",
     icon: "⛵",
   },

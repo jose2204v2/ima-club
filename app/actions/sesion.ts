@@ -12,14 +12,6 @@ import {
   type TipoEmpresa,
 } from '@/utils/sesion';
 
-/**
- * Contexto multiempresa del usuario autenticado (v3 §3.1–§3.3).
- *
- * - Lee todas las `membresias` activas con su empresa y `tipos[]`.
- * - La empresa activa vive en la cookie `empresa_activa_id`; si no existe o ya no
- *   es válida se usa la principal (agencia → armador → resto).
- */
-
 const uuidSchema = z
   .string()
   .regex(
@@ -27,8 +19,18 @@ const uuidSchema = z
     'Identificador de empresa inválido'
   );
 
-type EmpresaJoin = { id: string; nombre: string; tipos: string[] | null } | null;
-
+/**
+ * Contexto multiempresa del usuario autenticado (v3 §3.1–§3.3).
+ *
+ * - Llama siempre a `vincular_perfil()`: es idempotente, fusiona perfiles
+ *   duplicados por email y crea el perfil si falta, así un `auth_id` mal
+ *   enlazado no deja el menú sin empresa (migraciones 0014–0017).
+ * - El contexto llega de la RPC `mi_contexto_empresas()` (SECURITY DEFINER), no
+ *   de un embed de PostgREST: una sola llamada, sin depender del RLS de
+ *   `empresas` y sin `data` vacío silencioso.
+ * - La empresa activa vive en la cookie `empresa_activa_id`; si no existe o ya no
+ *   es válida se usa la principal (agencia → armador → resto).
+ */
 export async function obtenerContextoSesion(): Promise<ContextoSesion | null> {
   const supabase = await createClient();
   const {
@@ -37,38 +39,47 @@ export async function obtenerContextoSesion(): Promise<ContextoSesion | null> {
 
   if (!user) return null;
 
+  // 1. Auto-vinculación del perfil (idempotente).
+  const { data: vinculado, error: errorVinculo } = await supabase.rpc('vincular_perfil');
+  if (errorVinculo) {
+    console.error('vincular_perfil:', errorVinculo.message);
+  }
+  const usuarioVinculado = typeof vinculado === 'string' ? vinculado : null;
+
+  // 2. Contexto de empresas en una sola RPC.
+  const { data: filasContexto, error: errorContexto } =
+    await supabase.rpc('mi_contexto_empresas');
+  if (errorContexto) {
+    console.error('mi_contexto_empresas:', errorContexto.message);
+  }
+
+  const filas = filasContexto ?? [];
+  const usuarioId = usuarioVinculado ?? filas[0]?.usuario_id ?? null;
+  if (!usuarioId) return null;
+
   const { data: perfil } = await supabase
     .from('usuarios')
     .select('id, first_name, last_name, email, role')
-    .eq('auth_id', user.id)
+    .eq('id', usuarioId)
     .maybeSingle();
 
-  if (!perfil) return null;
-
-  const { data: filas } = await supabase
-    .from('membresias')
-    .select('id, empresa_id, puesto, permisos, activo, empresas (id, nombre, tipos)')
-    .eq('usuario_id', perfil.id)
-    .eq('activo', true);
-
-  const membresias: MembresiaEmpresa[] = (filas ?? []).flatMap((fila) => {
-    const empresa = fila.empresas as unknown as EmpresaJoin;
-    if (!empresa) return [];
+  const membresias: MembresiaEmpresa[] = filas.flatMap((fila) => {
+    if (!fila.empresa_id || !fila.empresa_nombre) return [];
 
     const permisos =
       fila.permisos && typeof fila.permisos === 'object' && !Array.isArray(fila.permisos)
-        ? (fila.permisos as Record<string, boolean>)
+        ? (fila.permisos as unknown as Record<string, boolean>)
         : {};
 
     return [
       {
-        membresiaId: fila.id,
-        empresaId: empresa.id,
-        empresaNombre: empresa.nombre,
-        tipos: (empresa.tipos ?? []) as TipoEmpresa[],
+        membresiaId: fila.membresia_id ?? '',
+        empresaId: fila.empresa_id,
+        empresaNombre: fila.empresa_nombre,
+        tipos: (fila.tipos ?? []) as TipoEmpresa[],
         puesto: fila.puesto,
         permisos,
-        activo: fila.activo,
+        activo: fila.activo ?? true,
       },
     ];
   });
@@ -80,15 +91,14 @@ export async function obtenerContextoSesion(): Promise<ContextoSesion | null> {
   const empresaActiva =
     ordenadas.find((m) => m.empresaId === empresaCookie) ?? ordenadas[0] ?? null;
 
+  const nombrePerfil = [perfil?.first_name, perfil?.last_name].filter(Boolean).join(' ');
+
   return {
-    usuarioId: perfil.id,
-    nombre:
-      [perfil.first_name, perfil.last_name].filter(Boolean).join(' ') ||
-      perfil.email ||
-      'Usuario',
-    email: perfil.email,
-    rol: perfil.role,
-    esAdminPlataforma: perfil.role === 'admin',
+    usuarioId,
+    nombre: nombrePerfil || perfil?.email || user.email || 'Usuario',
+    email: perfil?.email ?? user.email ?? null,
+    rol: perfil?.role ?? 'cliente',
+    esAdminPlataforma: perfil?.role === 'admin',
     membresias: ordenadas,
     empresaActivaId: empresaActiva?.empresaId ?? null,
     empresaActiva,

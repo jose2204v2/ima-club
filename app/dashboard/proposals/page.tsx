@@ -10,6 +10,8 @@ import { Plus, MessageSquare, Link2, CheckCircle2, Trash2, X, Info, Lock, Clock,
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
 import { crearTbc, liberarTbc, consultarBarcosDisponibles } from "@/app/actions/disponibilidad";
+import { consultarFranjasDisponibles } from "@/app/actions/franjas";
+import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@/utils/franjas";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
@@ -19,14 +21,6 @@ type Proposal = Row<"propuestas"> & {
   clientes: { nombre: string; apellidos: string } | null;
   barcos: { nombre: string } | null;
 };
-
-const TIME_SLOTS = [
-  "10:00-13:30 (Morning)",
-  "14:00-17:30 (Afternoon)",
-  "18:00-21:30 (Sunset)",
-  "14:00-21:00 (Full Day Tarde)",
-  "10:00-17:00 (Full Day Mañana)",
-];
 
 const isOverlapping = (slot1: string, slot2: string) => {
   const getTimes = (slot: string) => {
@@ -83,6 +77,7 @@ export default function ProposalsPage() {
   const [checkingAvailability, setCheckingAvailability] = useState(false);
   const [tbcPorFranja, setTbcPorFranja] = useState<Record<string, { id: string; expiresAt: string | null }>>({});
   const [availableBoatIds, setAvailableBoatIds] = useState<Set<string> | null>(null);
+  const [franjas, setFranjas] = useState<FranjaHoraria[]>(FRANJAS_POR_DEFECTO);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatProposal, setChatProposal] = useState<{id: string, name: string} | null>(null);
@@ -157,6 +152,24 @@ export default function ProposalsPage() {
     };
   }, [fetchData, fetchUnreadCounts, supabase]);
 
+  // Franjas reales del armador del barco (catálogo de plataforma como respaldo).
+  useEffect(() => {
+    let isMounted = true;
+    if (!isModalOpen || !selectedBoat) {
+      const timer = setTimeout(() => {
+        if (isMounted) setFranjas(FRANJAS_POR_DEFECTO);
+      }, 0);
+      return () => { isMounted = false; clearTimeout(timer); };
+    }
+    const cargarFranjas = async () => {
+      const resultado = await consultarFranjasDisponibles({ barcoId: selectedBoat });
+      if (!isMounted) return;
+      setFranjas(resultado.ok && resultado.data.length > 0 ? resultado.data : FRANJAS_POR_DEFECTO);
+    };
+    cargarFranjas();
+    return () => { isMounted = false; };
+  }, [isModalOpen, selectedBoat]);
+
   useEffect(() => {
     let isMounted = true;
     if (!isModalOpen || !selectedBoat || !date) {
@@ -171,14 +184,16 @@ export default function ProposalsPage() {
       ]);
       if (!isMounted) return;
       const occupiedData = [...(availRes.data || []).map(a => a.clave_franja), ...(propRes.data || []).map(p => p.clave_franja)];
-      const blocked = TIME_SLOTS.filter(stdSlot => occupiedData.some(dbSlot => isOverlapping(stdSlot, dbSlot)));
+      const blocked = franjas
+        .filter((franja) => occupiedData.some((dbSlot) => isOverlapping(franja.clave, dbSlot)))
+        .map((franja) => franja.clave);
       setBlockedSlots(blocked);
       setCheckingAvailability(false);
       setTimeSlot((prev) => blocked.includes(prev) ? "" : prev);
     };
     checkAvailability();
     return () => { isMounted = false; };
-  }, [isModalOpen, selectedBoat, date, supabase]);
+  }, [isModalOpen, selectedBoat, date, supabase, franjas]);
 
   // Flota autorizada por los acuerdos de la agencia y libre para la franja.
   useEffect(() => {
@@ -499,18 +514,19 @@ export default function ProposalsPage() {
                   <div className="text-sm text-slate-400 p-3 text-center">Comprobando...</div>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
-                    {TIME_SLOTS.map(slot => {
-                      const isBlocked = blockedSlots.includes(slot);
-                      const isSelected = timeSlot === slot;
+                    {franjas.map(franja => {
+                      const { horas, etiqueta } = formatearClaveFranja(franja.clave);
+                      const isBlocked = blockedSlots.includes(franja.clave);
+                      const isSelected = timeSlot === franja.clave;
                       return (
-                        <button key={slot} type="button" disabled={isBlocked} onClick={() => setTimeSlot(slot)}
+                        <button key={franja.id} type="button" disabled={isBlocked} onClick={() => setTimeSlot(franja.clave)}
                           className={`px-2 py-2.5 text-xs font-medium rounded-lg border transition-all duration-200 text-center ${
                             isBlocked ? "bg-red-500/10 text-red-500/50 border-red-500/20 cursor-not-allowed line-through" 
                             : isSelected ? "bg-blue-600 text-white border-blue-500 shadow-[0_0_10px_rgba(37,99,235,0.3)]"
                             : "bg-white/5 text-slate-400 border-white/10 hover:border-slate-500"
                           }`}>
-                          {slot.split(' (')[0]}<br/>
-                          <span className="opacity-75">{slot.split('(')[1].replace(')', '')}</span>
+                          {horas}<br/>
+                          <span className="opacity-75">{etiqueta ?? franja.puerto ?? "Franja"}</span>
                         </button>
                       );
                     })}

@@ -6,6 +6,8 @@ import type { Database } from "@/utils/database.types";
 import { toast } from "sonner";
 import { Plus, Trash2, Tag, Calendar, MapPin } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { listarFranjasCatalogo, listarMisFranjas } from "@/app/actions/franjas";
+import { duracionHorasFranja, type FranjaHoraria } from "@/utils/franjas";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
@@ -22,6 +24,8 @@ export default function RatesPage() {
   const [rates, setRates] = useState<Rate[]>([]);
   const [boats, setBoats] = useState<Boat[]>([]);
   const [seasons, setSeasons] = useState<Season[]>([]);
+  const [franjas, setFranjas] = useState<FranjaHoraria[]>([]);
+  const [catalogo, setCatalogo] = useState<FranjaHoraria[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Estado para el Modal de Tarifas
@@ -44,15 +48,19 @@ export default function RatesPage() {
   const supabase = useMemo(() => createClient(), []);
 
   const fetchData = useCallback(async () => {
-    const [ratesRes, boatsRes, seasonsRes] = await Promise.all([
+    const [ratesRes, boatsRes, seasonsRes, propiasRes, catalogoRes] = await Promise.all([
       supabase.from("tarifas").select(`*, barcos (nombre), temporadas (name)`).order("created_at", { ascending: false }),
       supabase.from("barcos").select("id, nombre").eq("activo", true),
-      supabase.from("temporadas").select("id, name, start_date, end_date")
+      supabase.from("temporadas").select("id, name, start_date, end_date"),
+      listarMisFranjas(),
+      listarFranjasCatalogo()
     ]);
 
     if (ratesRes.data) setRates(ratesRes.data);
     if (boatsRes.data) setBoats(boatsRes.data);
     if (seasonsRes.data) setSeasons(seasonsRes.data);
+    if (propiasRes.ok) setFranjas(propiasRes.data);
+    if (catalogoRes.ok) setCatalogo(catalogoRes.data);
     setLoading(false);
   }, [supabase]);
 
@@ -62,6 +70,25 @@ export default function RatesPage() {
     setTimeout(load, 0);
     return () => { active = false; };
   }, [fetchData]);
+
+  // Duraciones y puertos reales del armador (catálogo y valores históricos como
+  // respaldo) para que las tarifas casen con sus franjas horarias.
+  const duraciones = useMemo(() => {
+    const valores = new Set<number>([3.5, 7]);
+    [...franjas, ...catalogo].forEach((franja) => {
+      const horas = duracionHorasFranja(franja.horaInicio, franja.horaFin);
+      if (horas > 0) valores.add(horas);
+    });
+    return Array.from(valores).sort((a, b) => a - b);
+  }, [franjas, catalogo]);
+
+  const rutas = useMemo(() => {
+    const valores = new Set<string>(ROUTES);
+    [...franjas, ...catalogo].forEach((franja) => {
+      if (franja.puerto) valores.add(franja.puerto);
+    });
+    return Array.from(valores);
+  }, [franjas, catalogo]);
 
   const handleSaveSeason = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -165,7 +192,7 @@ export default function RatesPage() {
         <div className="flex justify-between items-center mb-4">
           <div>
             <h2 className="text-2xl font-bold text-white tracking-tight">Tarifas por Barco</h2>
-            <p className="text-slate-400 mt-1">Precios base según barco, temporada y ruta.</p>
+            <p className="text-slate-400 mt-1">Precios base según barco, temporada, duración y puerto. Las duraciones y puertos salen de tus franjas horarias.</p>
           </div>
           <button onClick={() => setIsModalOpen(true)} className="bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/30 px-4 py-2 rounded-lg font-medium transition-all flex items-center gap-2">
             <Plus size={18} /> Nueva Tarifa
@@ -292,14 +319,15 @@ export default function RatesPage() {
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-1">Duración</label>
                   <select value={duration} onChange={(e) => setDuration(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
-                    <option value="3.5" className="bg-slate-800">3.5 Horas</option>
-                    <option value="7" className="bg-slate-800">7 Horas</option>
+                    {duraciones.map((horas) => (
+                      <option key={horas} value={String(horas)} className="bg-slate-800">{horas} Horas</option>
+                    ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-1">Ruta</label>
                   <select value={route} onChange={(e) => setRoute(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
-                    {ROUTES.map(r => <option key={r} value={r} className="bg-slate-800">{r}</option>)}
+                    {rutas.map(r => <option key={r} value={r} className="bg-slate-800">{r}</option>)}
                   </select>
                 </div>
               </div>

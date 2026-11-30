@@ -4,14 +4,8 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
 import { toast } from "sonner";
 import { liberarTbc, liberarTbcExpirados } from "@/app/actions/disponibilidad";
-
-const TIME_SLOTS = [
-  "10:00-13:30 (Morning)",
-  "14:00-17:30 (Afternoon)",
-  "18:00-21:30 (Sunset)",
-  "14:00-21:00 (Full Day Tarde)",
-  "10:00-17:00 (Full Day Mañana)",
-];
+import { consultarFranjasDisponibles } from "@/app/actions/franjas";
+import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@/utils/franjas";
 
 type Boat = { id: string; nombre: string; };
 type SlotStatus = { id: string; clave_franja: string; estado: string | null; expires_at: string | null; };
@@ -21,6 +15,7 @@ export default function CalendarPage() {
   const [selectedBoat, setSelectedBoat] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split("T")[0]);
   const [dbSlots, setDbSlots] = useState<SlotStatus[]>([]);
+  const [franjas, setFranjas] = useState<FranjaHoraria[]>(FRANJAS_POR_DEFECTO);
   const [error, setError] = useState<string | null>(null);
   const [liberando, setLiberando] = useState(false);
 
@@ -56,6 +51,24 @@ export default function CalendarPage() {
     const loadAvailability = async () => { await fetchAvailability(); };
     loadAvailability();
   }, [fetchAvailability]);
+
+  // Franjas configuradas por el armador del barco (catálogo como respaldo).
+  useEffect(() => {
+    let activo = true;
+    if (!selectedBoat) {
+      const timer = setTimeout(() => {
+        if (activo) setFranjas(FRANJAS_POR_DEFECTO);
+      }, 0);
+      return () => { activo = false; clearTimeout(timer); };
+    }
+    const cargarFranjas = async () => {
+      const resultado = await consultarFranjasDisponibles({ barcoId: selectedBoat });
+      if (!activo) return;
+      setFranjas(resultado.ok && resultado.data.length > 0 ? resultado.data : FRANJAS_POR_DEFECTO);
+    };
+    cargarFranjas();
+    return () => { activo = false; };
+  }, [selectedBoat]);
 
   const toggleSlot = async (slotName: string) => {
     const existingSlot = dbSlots.find((s) => s.clave_franja === slotName);
@@ -147,16 +160,20 @@ export default function CalendarPage() {
           <p className="text-slate-400">Selecciona un barco.</p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {TIME_SLOTS.map((slot) => {
-              const isBlocked = dbSlots.find((s) => s.clave_franja === slot);
+            {franjas.map((franja) => {
+              const { horas, etiqueta } = formatearClaveFranja(franja.clave);
+              const isBlocked = dbSlots.find((s) => s.clave_franja === franja.clave);
               return (
-                <div key={slot} onClick={() => toggleSlot(slot)} className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${isBlocked ? "bg-red-500/10 border-red-500/50 text-red-400" : "bg-green-500/10 border-green-500/50 text-green-400 hover:bg-green-500/20"}`}>
+                <div key={franja.id} onClick={() => toggleSlot(franja.clave)} className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${isBlocked ? "bg-red-500/10 border-red-500/50 text-red-400" : "bg-green-500/10 border-green-500/50 text-green-400 hover:bg-green-500/20"}`}>
                   <div className="flex justify-between items-center">
-                    <span className="font-bold">{slot}</span>
+                    <span className="font-bold">{horas}</span>
                     <span className="text-sm font-medium">
                       {isBlocked ? (isBlocked.estado === "tbc" ? "TBC" : "Bloqueado") : "Disponible"}
                     </span>
                   </div>
+                  <p className="text-[11px] mt-1 opacity-80">
+                    {etiqueta ?? "Franja"}{franja.puerto ? ` · ${franja.puerto}` : ""}
+                  </p>
                   {isBlocked?.estado === "tbc" && isBlocked.expires_at && (
                     <p className="text-xs mt-1 font-bold">
                       TBC hasta {new Date(isBlocked.expires_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}

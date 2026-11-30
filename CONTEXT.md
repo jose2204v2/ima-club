@@ -47,8 +47,9 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       cancelación en UI y alta de documentación/días libres. Ver §6.4 para la
       verificación del piloto.
 - [ ] **Fase 3 — Piloto (IMA Club + Marc)** — **en curso** (2026-11-30):
-      `pg_cron` habilitado en Supabase con el job `liberar-tbc-expirados-cada-minuto`
-      (`0018`) y textos técnicos internos retirados de la UI. Queda la verificación
+      `pg_cron` habilitado con el job `liberar-tbc-expirados-cada-minuto` (`0018`),
+      textos técnicos internos retirados de la UI y franjas horarias gestionadas por
+      el armador con RLS para agencias con acuerdo (`0019`). Queda la verificación
       E2E del piloto descrita en §6.4.
 - [ ] Fase 4 — Escala
 
@@ -400,6 +401,34 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   Trabajadores, Vista capitán (propinas) y el validador de QR (`/checkin/…` →
   “Escanea el QR del pase o pega aquí su enlace”).
 
+**Fase 3 — Franjas horarias por armador (`0019`)**
+
+- `0019_franjas_horarias_por_armador.sql`: índice único `(empresa_id, clave)`
+  para las franjas propias (el catálogo global ya tenía el suyo), índice
+  `(empresa_id, hora_inicio)` y política
+  `franjas_horarias_agencia_autorizada_select` para que una **agencia con
+  acuerdo** lea las franjas de su armador (misma lógica que
+  `barcos_agencia_autorizada_select`).
+- Verificado vía MCP con `SET LOCAL ROLE authenticated` y los JWT de Marc e IMA
+  Club: Marc crea, edita y borra sus franjas; IMA Club ve las de Marc y el
+  catálogo, y su INSERT queda bloqueado por RLS (`42501`).
+- `app/actions/franjas.ts` (Zod): `listarMisFranjas`, `listarFranjasCatalogo`,
+  `crearFranja`, `actualizarFranja`, `eliminarFranja` y
+  `consultarFranjasDisponibles({ barcoId })`. La `clave` (`HH:MM-HH:MM (Nombre)`)
+  se calcula en el servidor, así que siempre coincide con
+  `disponibilidad.clave_franja` y con el motor de TBC; los errores `23505`
+  (duplicado) y `42501` (permisos) se traducen a mensajes de negocio.
+- UI: tarjeta **“Horarios y Franjas de Salida”** en `/dashboard/config`
+  (`config/FranjasHorarias.tsx`), visible solo si la empresa activa es armador
+  (o admin): alta, edición y borrado con puerto, horas y duración calculada, más
+  el catálogo de plataforma como referencia.
+- Propuestas, Calendario y Tarifas leen ya las **franjas reales**: propuestas y
+  calendario usan `consultarFranjasDisponibles` para el barco seleccionado (con
+  `FRANJAS_POR_DEFECTO` como respaldo) y Tarifas deriva las duraciones (3,5 h,
+  4 h, 7 h, 8 h…) y los puertos de las franjas propias y del catálogo.
+  `getDurationFromTimeSlot` calcula la duración a partir de las horas reales de
+  la clave.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`
@@ -621,10 +650,6 @@ conviene no contradecir sin motivo)_
   Fase 2.
 - `app/api/generate-proposal` ya no usa la anon key: exige sesión, valida con Zod
   y crea el TBC; queda cubierto en §6.2.
-- La UI de Propuestas/Calendario mantiene los slots en la constante `TIME_SLOTS`
-  mientras las RPC leen `franjas_horarias`: si se añade o renombra una franja en
-  BD hay que tocar la constante. Pendiente cargar las franjas desde BD
-  (configuración de franjas por armador).
 - El portal público valida UUID + estado de la propuesta, pero no tiene rate
   limiting ni token adicional. Añadir límite por IP/propuesta antes del piloto.
 - En el piloto los extras de la propuesta se agregan en una sola línea al armador

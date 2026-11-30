@@ -11,6 +11,7 @@ import {
   type EstadoStripe,
 } from "@/app/actions/stripe-connect";
 import PoliticaCancelacion from "./PoliticaCancelacion";
+import FranjasHorarias from "./FranjasHorarias";
 
 export default function ConfigPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -269,6 +270,8 @@ export default function ConfigPage() {
       </div>
 
       <PoliticaCancelacion />
+
+      <FranjasHorarias />
     </div>
   );
 }

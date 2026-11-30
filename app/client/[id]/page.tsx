@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { headers } from 'next/headers';
 import { createAdminClient } from '@/utils/supabase-admin';
 import PortalCliente from './PortalCliente';
 import type {
@@ -97,7 +98,7 @@ export default async function ClientPortalPage({
 
   const { data: reserva } = await admin
     .from('reservas')
-    .select('id, status, total_price')
+    .select('id, status, total_price, checkin_token')
     .eq('proposal_id', id)
     .maybeSingle();
 
@@ -160,6 +161,14 @@ export default async function ClientPortalPage({
 
   const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? null;
 
+  // QR de embarque (v3 §5.2 paso 5 y §11): URL pública del pase de check-in.
+  const cabeceras = await headers();
+  const host = cabeceras.get('host') ?? 'localhost:3000';
+  const protocolo = host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https';
+  const checkinUrl = reserva?.checkin_token
+    ? `${protocolo}://${host}/checkin/${reserva.checkin_token}`
+    : null;
+
   return (
     <PortalCliente
       propuesta={propuestaPortal}
@@ -170,6 +179,7 @@ export default async function ClientPortalPage({
       reserva={reservaPortal}
       mensajes={mensajes}
       publishableKey={publishableKey}
+      checkinUrl={checkinUrl}
     />
   );
 }

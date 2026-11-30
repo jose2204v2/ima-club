@@ -10,6 +10,7 @@ import {
   verificarStripe,
   type EstadoStripe,
 } from "@/app/actions/stripe-connect";
+import PoliticaCancelacion from "./PoliticaCancelacion";
 
 export default function ConfigPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -266,6 +267,8 @@ export default function ConfigPage() {
           )}
         </div>
       </div>
+
+      <PoliticaCancelacion />
     </div>
   );
 }

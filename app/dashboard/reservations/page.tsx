@@ -12,6 +12,12 @@ import {
   X, QrCode, Printer, PenTool, CheckCircle2, Anchor,
   LucideIcon // <-- IMPORTAMOS EL TIPO OFICIAL
 } from "lucide-react";
+import {
+  cancelarReservaYReembolsar,
+  previsualizarCancelacion,
+  type MotivoCancelacion,
+  type PlanCancelacion,
+} from "@/app/actions/cancelaciones";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
@@ -28,7 +34,7 @@ type Contract = Row<"contratos">;
 type Incident = Row<"incidencias">;
 type Tip = Row<"propinas">;
 
-type TabId = "pasajeros" | "tareas" | "extras" | "contrato" | "incidencias" | "propinas";
+type TabId = "pasajeros" | "tareas" | "extras" | "contrato" | "incidencias" | "propinas" | "cancelacion";
 
 const container = {
   hidden: { opacity: 0 },
@@ -77,6 +83,12 @@ export default function ReservationsPage() {
   const [tipAmount, setTipAmount] = useState("");
   const [tipNotes, setTipNotes] = useState("");
   const [savingTip, setSavingTip] = useState(false);
+
+  const [motivoCancelacion, setMotivoCancelacion] = useState<MotivoCancelacion>("agencia");
+  const [detalleCancelacion, setDetalleCancelacion] = useState("");
+  const [planCancelacion, setPlanCancelacion] = useState<PlanCancelacion | null>(null);
+  const [calculandoCancelacion, setCalculandoCancelacion] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
 
   const supabase = useMemo(() => createClient(), []);
 
@@ -267,6 +279,57 @@ export default function ReservationsPage() {
     setSavingTip(false);
   };
 
+  // --- Cancelación con reembolso (v3 §8) ---
+  const handlePrevisualizarCancelacion = async () => {
+    if (!selectedRes) return;
+    setCalculandoCancelacion(true);
+    const resultado = await previsualizarCancelacion({
+      reservaId: selectedRes.id,
+      motivo: motivoCancelacion,
+    });
+    setCalculandoCancelacion(false);
+
+    if (!resultado.ok) {
+      setPlanCancelacion(null);
+      toast.error(resultado.error);
+      return;
+    }
+
+    setPlanCancelacion(resultado.data);
+  };
+
+  const handleCancelarReserva = async () => {
+    if (!selectedRes || !planCancelacion) return;
+
+    const confirmado = window.confirm(
+      `¿Cancelar la reserva y reembolsar ${planCancelacion.importeReembolso.toFixed(2)} € (${planCancelacion.porcentaje} %)?`
+    );
+    if (!confirmado) return;
+
+    setCancelando(true);
+    const resultado = await cancelarReservaYReembolsar({
+      reservaId: selectedRes.id,
+      motivo: motivoCancelacion,
+      detalle: detalleCancelacion.trim() !== "" ? detalleCancelacion : undefined,
+    });
+    setCancelando(false);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success(
+      `Reserva cancelada. Reembolsados ${resultado.data.importeReembolsado.toFixed(2)} €.` +
+        (resultado.data.comisionAnulada ? " Comisión anulada." : "") +
+        (resultado.data.franjaLiberada ? " Franja liberada." : "")
+    );
+
+    setPlanCancelacion(null);
+    setIsModalOpen(false);
+    await fetchData();
+  };
+
   // CORREGIDO: Usamos LucideIcon en lugar de any
   const tabs: { id: TabId, label: string, icon: LucideIcon }[] = [
     { id: "pasajeros", label: "Pasajeros", icon: Users },
@@ -274,7 +337,8 @@ export default function ReservationsPage() {
     { id: "extras", label: "Extras", icon: Gift },
     { id: "contrato", label: "Contrato", icon: FileText },
     { id: "incidencias", label: "Incidencias", icon: AlertTriangle },
-    { id: "propinas", label: "Propinas", icon: Coins }
+    { id: "propinas", label: "Propinas", icon: Coins },
+    { id: "cancelacion", label: "Cancelación", icon: AlertTriangle }
   ];
 
   return (
@@ -578,6 +642,132 @@ export default function ReservationsPage() {
                           <Coins size={16} /> Registrar Propina
                         </button>
                       </form>
+                    </div>
+                  )}
+
+                  {activeTab === "cancelacion" && (
+                    <div className="space-y-4">
+                      {selectedRes.status === "cancelada" ? (
+                        <div className="bg-red-500/10 border border-red-500/30 p-4 rounded-xl text-sm">
+                          <p className="text-red-300 font-bold">Reserva cancelada</p>
+                          <p className="text-slate-300 mt-1">
+                            {selectedRes.motivo_cancelacion ?? "Sin motivo registrado"}
+                          </p>
+                          {selectedRes.cancelada_el && (
+                            <p className="text-xs text-slate-500 mt-1">
+                              {new Date(selectedRes.cancelada_el).toLocaleString()}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          <div className="bg-white/5 p-4 rounded-xl border border-white/10 space-y-3">
+                            <p className="text-xs text-slate-400 font-bold uppercase">¿Quién cancela?</p>
+                            <select
+                              value={motivoCancelacion}
+                              onChange={(e) => {
+                                setMotivoCancelacion(e.target.value as MotivoCancelacion);
+                                setPlanCancelacion(null);
+                              }}
+                              className="w-full bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500"
+                            >
+                              <option value="armador">Armador · reembolso íntegro (tasa incluida)</option>
+                              <option value="agencia">Agencia · política de cancelación</option>
+                              <option value="fuerza_mayor">Fuerza mayor · según política</option>
+                              <option value="cliente">Cliente · política de cancelación</option>
+                            </select>
+                            <input
+                              type="text"
+                              placeholder="Detalle del motivo (opcional)"
+                              value={detalleCancelacion}
+                              onChange={(e) => setDetalleCancelacion(e.target.value)}
+                              className="w-full bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={handlePrevisualizarCancelacion}
+                              disabled={calculandoCancelacion}
+                              className="w-full bg-white/10 hover:bg-white/20 text-white font-medium py-2 rounded-md text-sm disabled:opacity-50"
+                            >
+                              {calculandoCancelacion ? "Calculando..." : "Calcular reembolso"}
+                            </button>
+                          </div>
+
+                          {planCancelacion ? (
+                            <div className="bg-white/5 p-4 rounded-xl border border-white/10 space-y-3 text-sm">
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <p className="text-[10px] text-slate-500 uppercase font-bold">Días</p>
+                                  <p className="text-white">{planCancelacion.diasRestantes}</p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] text-slate-500 uppercase font-bold">
+                                    Reembolso
+                                  </p>
+                                  <p className="text-emerald-400 font-bold">
+                                    {planCancelacion.porcentaje} %
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] text-slate-500 uppercase font-bold">
+                                    Pagado
+                                  </p>
+                                  <p className="text-white">
+                                    {planCancelacion.importePagado.toFixed(2)} €
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] text-slate-500 uppercase font-bold">
+                                    A devolver
+                                  </p>
+                                  <p className="text-emerald-400 font-bold">
+                                    {planCancelacion.importeReembolso.toFixed(2)} €
+                                  </p>
+                                </div>
+                              </div>
+
+                              {planCancelacion.incluyeTasa && (
+                                <p className="text-xs text-emerald-300">
+                                  Incluye la tasa de 20 € (refund_application_fee).
+                                </p>
+                              )}
+
+                              {planCancelacion.pagos.length === 0 && (
+                                <p className="text-xs text-amber-400">
+                                  Sin pagos completados: se cancelará sin reembolso.
+                                </p>
+                              )}
+
+                              {planCancelacion.tramos.length > 0 && (
+                                <div className="text-xs text-slate-400">
+                                  <p className="font-bold text-slate-300">Tramos de la política</p>
+                                  {planCancelacion.tramos.map((tramo) => (
+                                    <p key={tramo.diasAntes}>
+                                      ≥ {tramo.diasAntes} días · {tramo.porcentaje} %
+                                    </p>
+                                  ))}
+                                </div>
+                              )}
+
+                              {planCancelacion.textoPolitica && (
+                                <p className="text-[11px] text-slate-500 leading-snug">
+                                  {planCancelacion.textoPolitica}
+                                </p>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={handleCancelarReserva}
+                                disabled={cancelando}
+                                className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-2 rounded-md disabled:opacity-50 flex items-center justify-center gap-2"
+                              >
+                                <AlertTriangle size={16} />
+                                {cancelando ? "Cancelando..." : "Cancelar y reembolsar"}
+                              </button>
+                            </div>
+                          ) : null}
+                        </>
+                      )}
                     </div>
                   )}
 

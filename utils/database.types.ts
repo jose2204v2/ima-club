@@ -267,7 +267,10 @@ export type Database = {
           commission_amount: number | null
           created_at: string | null
           estado: string
-          pagada_el: Json
+          pagada_el: string | null
+          referencia: string | null
+          pagada_por: string | null
+          confirmada_el: string | null
         }
         Insert: {
           id?: string
@@ -279,7 +282,10 @@ export type Database = {
           commission_amount?: number | null
           created_at?: string | null
           estado?: string
-          pagada_el?: Json
+          pagada_el?: string | null
+          referencia?: string | null
+          pagada_por?: string | null
+          confirmada_el?: string | null
         }
         Update: {
           id?: string
@@ -291,7 +297,10 @@ export type Database = {
           commission_amount?: number | null
           created_at?: string | null
           estado?: string
-          pagada_el?: Json
+          pagada_el?: string | null
+          referencia?: string | null
+          pagada_por?: string | null
+          confirmada_el?: string | null
         }
         Relationships: [
           {
@@ -306,6 +315,13 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comisiones_pagada_por_fkey"
+            columns: ["pagada_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
             referencedColumns: ["id"]
           },
           {
@@ -1435,6 +1451,10 @@ export type Database = {
           incluye_tasa: boolean
           created_at: string
           updated_at: string
+          stripe_refund_id: string | null
+          stripe_account_id: string | null
+          cancelado_por: string | null
+          porcentaje: number | null
         }
         Insert: {
           id?: string
@@ -1444,6 +1464,10 @@ export type Database = {
           incluye_tasa?: boolean
           created_at?: string
           updated_at?: string
+          stripe_refund_id?: string | null
+          stripe_account_id?: string | null
+          cancelado_por?: string | null
+          porcentaje?: number | null
         }
         Update: {
           id?: string
@@ -1453,8 +1477,19 @@ export type Database = {
           incluye_tasa?: boolean
           created_at?: string
           updated_at?: string
+          stripe_refund_id?: string | null
+          stripe_account_id?: string | null
+          cancelado_por?: string | null
+          porcentaje?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "reembolsos_cancelado_por_fkey"
+            columns: ["cancelado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "reembolsos_pago_id_fkey"
             columns: ["pago_id"]
@@ -1506,6 +1541,11 @@ export type Database = {
           total_price: number
           assigned_captain_id: string | null
           created_at: string | null
+          cancelada_el: string | null
+          cancelada_por: string | null
+          motivo_cancelacion: string | null
+          checkin_token: string
+          email_confirmacion_el: string | null
         }
         Insert: {
           id?: string
@@ -1518,6 +1558,11 @@ export type Database = {
           total_price: number
           assigned_captain_id?: string | null
           created_at?: string | null
+          cancelada_el?: string | null
+          cancelada_por?: string | null
+          motivo_cancelacion?: string | null
+          checkin_token?: string
+          email_confirmacion_el?: string | null
         }
         Update: {
           id?: string
@@ -1530,8 +1575,20 @@ export type Database = {
           total_price?: number
           assigned_captain_id?: string | null
           created_at?: string | null
+          cancelada_el?: string | null
+          cancelada_por?: string | null
+          motivo_cancelacion?: string | null
+          checkin_token?: string
+          email_confirmacion_el?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "reservas_cancelada_por_fkey"
+            columns: ["cancelada_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "reservations_assigned_captain_id_fkey"
             columns: ["assigned_captain_id"]
@@ -1735,6 +1792,10 @@ export type Database = {
           estado: string
         }[]
       }
+      asignar_trabajador: {
+        Args: { p_reserva_id: string; p_usuario_id: string; p_puesto: string }
+        Returns: string
+      }
       barcos_disponibles: {
         Args: { p_fecha: string; p_clave_franja: string; p_agencia_id?: string | null }
         Returns: {
@@ -1744,6 +1805,13 @@ export type Database = {
           precio_base: number
           empresa_id: string
           empresa_nombre: string
+        }[]
+      }
+      cobrar_saldo_manual: {
+        Args: { p_reserva_id: string; p_metodo: string }
+        Returns: {
+          pago_id: string
+          importe: number
         }[]
       }
       desglose_propuesta: {
@@ -1766,6 +1834,34 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      operacion_salidas: {
+        Args: { p_fecha?: string | null; p_solo_asignadas?: boolean | null }
+        Returns: {
+          reserva_id: string
+          fecha: string
+          clave_franja: string
+          hora_inicio: string | null
+          hora_fin: string | null
+          barco_nombre: string | null
+          barco_empresa: string | null
+          titular: string | null
+          pasajeros: number
+          extras: string | null
+          estado: string
+          capitan: string | null
+          tripulacion: string | null
+          pendiente_cobro: number
+        }[]
+      }
+      registrar_cancelacion: {
+        Args: { p_reserva_id: string; p_motivo: string; p_detalle?: string | null }
+        Returns: {
+          reserva_id: string
+          estado: string
+          comision_anulada: boolean
+          franja_liberada: boolean
+        }[]
+      }
       reservar_tbc: {
         Args: { p_barco_id: string; p_fecha: string; p_clave_franja: string; p_agencia_id?: string | null }
         Returns: {
@@ -1773,6 +1869,10 @@ export type Database = {
           expira_el: string
           minutos_tbc: number
         }[]
+      }
+      saldo_pendiente_reserva: {
+        Args: { p_reserva_id: string }
+        Returns: number
       }
     }
     Enums: {
@@ -1782,7 +1882,7 @@ export type Database = {
       payment_status: "pendiente" | "completado" | "fallido" | "reembolsado"
       payment_type: "deposito" | "saldo" | "extra" | "tarifa_fija" | "propina"
       proposal_status: "borrador" | "enviada" | "aceptada" | "rechazada" | "expirada"
-      reservation_status: "pendiente_pago" | "confirmada" | "completada" | "cancelada" | "pagada"
+      reservation_status: "pendiente_pago" | "confirmada" | "completada" | "cancelada" | "pagada" | "en_curso"
       task_status: "pendiente" | "en_progreso" | "completada"
       user_role: "admin" | "agencia" | "armador" | "coordinador" | "capitan" | "cliente"
     }
@@ -1953,6 +2053,7 @@ export const Constants = {
         "completada",
         "cancelada",
         "pagada",
+        "en_curso",
       ],
       task_status: [
         "pendiente",

@@ -38,8 +38,14 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       completada** (2026-11-28): acuerdo, motor TBC, portal server-side, pago
       único y comisiones. La verificación E2E del criterio de §13 requiere
       cargar las claves de Stripe de test en el entorno (ver §6.4).
-- [ ] Fase 2 — Operación (emails, QR, saldo, extras, trabajadores,
-      comisiones, cancelaciones, productos de agencia)
+- [x] **Fase 2 — Operación (emails, QR, saldo, extras, trabajadores, comisiones,
+      cancelaciones, productos de agencia)** — **completada** (2026-11-29):
+      asignación de trabajadores sin solapes (`0009`), operación diaria y vista
+      capitán; interfaz y menú por tipo de empresa; comisiones en 2 pasos y
+      cancelaciones con reembolsos Stripe (`0010`/`0011`); email de confirmación
+      con QR de embarque (`0012`/`0013`); extras por proveedor, políticas de
+      cancelación en UI y alta de documentación/días libres. Ver §6.4 para la
+      verificación del piloto.
 - [ ] Fase 3 — Piloto (IMA Club + Marc)
 - [ ] Fase 4 — Escala
 
@@ -194,6 +200,116 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   y crea la comisión desde `acuerdos_agencia` (`pct_comision`; base `solo_barco`).
 - `tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 2 — Operación, trabajadores y propinas (migración `0009`)**
+
+- `0009_fase2_asignacion_trabajadores.sql`: enum `reservation_status` con
+  `en_curso` (v3 §5.1), índice único `asignaciones(reserva_id, usuario_id)` e
+  índices de apoyo para documentación y días libres.
+- `public.asignar_trabajador(reserva, usuario, puesto)` (`SECURITY DEFINER`,
+  `search_path = ''`, solo `authenticated`): exige membresía **activa** del
+  trabajador en la empresa del barco o en la agencia de la propuesta, rechaza
+  documentación caducada (`caduca_el < current_date`) y `dias_libres`, y bloquea
+  **solapes multiempresa** comparando las horas reales de `franjas_horarias` con
+  las demás `asignaciones` del mismo día (serializado con
+  `pg_advisory_xact_lock` por usuario+fecha). Si el puesto es de capitán refleja
+  `reservas.assigned_captain_id` y notifica al trabajador (la RLS de
+  `notificaciones` solo permite insertar para uno mismo).
+- `public.operacion_salidas(fecha?, solo_asignadas?)`: vista diaria y vista
+  capitán sin precios, comisiones ni márgenes; el único importe es el **pendiente
+  de cobro** (v3 §3.2). Resuelve el titular aunque el armador no pueda leer
+  `clientes` y los extras aunque el capitán no pueda leer `lineas_reserva`.
+- `public.saldo_pendiente_reserva(id)` y `public.cobrar_saldo_manual(id, metodo)`
+  (`efectivo` | `tpv` → `tarjeta_manual`): registra `pagos` tipo `saldo`, deja la
+  reserva `completada` y **no abre la tabla `pagos` al capitán** (v3 §3.2).
+- `app/actions/operacion.ts` (Zod + `ActionResult<T>`): `asignarTrabajadorReserva`,
+  `registrarCheckInYContrato` (pasajeros + contrato firmado + reserva
+  `en_curso`), `cobrarSaldoManual`, `registrarPropinaCapitan` (solo la ve el
+  capitán) y `guardarMetodoCobroTrabajador` (QR/link de propinas, v3 §10).
+- UI: **Vista diaria de Operación** (`/dashboard/operacion`: salidas del día,
+  barco, franja, titular, pasajeros, extras, capitán/tripulación, pendiente de
+  cobro, check-in con firma y asignación de trabajadores) y **Vista Capitán**
+  móvil-first (`/dashboard/capitan`: solo sus salidas, pendiente de cobro, check-in,
+  propina privada y QR de su método de cobro). `CheckInModal` compartido y enlaces
+  nuevos en la navegación del dashboard.
+- Tipos regenerados (10 funciones RPC); `tsc --noEmit` y `npm run build` con
+  `EXIT=0`. RPC verificadas por SQL con *rollback*: solape bloqueado, día libre y
+  documento vencido bloqueados, saldo 1.000 → depósito 300 → pendiente 700 →
+  cobro → reserva `completada`.
+
+**Fase 2 — Interfaz por tipo de empresa, comisiones y cancelaciones (`0010`/`0011`)**
+
+- `utils/sesion.ts` + `app/actions/sesion.ts`: contexto multiempresa (membresías
+  activas con `empresas.tipos[]`, `puesto` y `permisos`) y cambio de empresa activa
+  en la cookie `empresa_activa_id`. `app/dashboard/layout.tsx` pasa a **Server
+  Component** y delega en `components/DashboardShell.tsx`; el selector de empresa
+  se muestra si hay más de una membresía.
+- **Menú dinámico** por `tipos[]` y puesto (v3 §3.3): agencia (leads, propuestas,
+  clientes, reservas, productos propios, comisiones, configuración), armador (flota,
+  tarifas, calendario, acuerdos, operación diaria, trabajadores, comisiones,
+  configuración), proveedor de servicios (mis extras + servicios asignados +
+  configuración) y capitán/tripulación (**solo vista capitán**). Los permisos
+  `ver_comisiones`, `crear_productos` y `asignar_trabajadores` de
+  `membresias.permisos` ocultan entradas; el admin de plataforma conserva el menú
+  completo.
+- Páginas nuevas para esos enlaces: `/dashboard/productos` (villas y packs con
+  `productos_agencia`), `/dashboard/acuerdos` (comisión y base comisionable de
+  `acuerdos_agencia`, editable por el armador) y `/dashboard/trabajadores` (puesto,
+  documentación vencida y días libres, con activar/desactivar). Acciones Zod en
+  `app/actions/empresa.ts`.
+- `0010_fase2_comisiones_y_cancelaciones.sql`: `comisiones.estado` admite
+  `pagada_armador` y `anulada`, con `referencia`, `pagada_por` y `confirmada_el`;
+  `reembolsos` con ids de Stripe, porcentaje y quién cancela; `reservas` con
+  `cancelada_el`/`cancelada_por`/`motivo_cancelacion`; semilla editable de
+  `politicas_cancelacion` (tramos 30/15/7/0 días y causas de fuerza mayor).
+- `app/actions/comisiones.ts` + `/dashboard/comisiones`: liquidación en **2 pasos**
+  (v3 §3.3 y §7). El armador marca `pagada_armador` con fecha y referencia; la
+  agencia confirma la recepción (`estado = 'pagada'`). Se muestran base, %, importe,
+  antigüedad y los totales pendientes/liquidados.
+- `app/actions/cancelaciones.ts` + pestaña **Cancelación** en el detalle de reserva
+  (v3 §8): `previsualizarCancelacion` calcula el % según `politicas_cancelacion`
+  (100 % íntegro, tasa de 20 € incluida, si cancela el armador) y
+  `cancelarReservaYReembolsar` ejecuta `stripe.refunds.create` en cada cuenta
+  Connect con `refund_application_fee: true` cuando cancela el armador, registra
+  `reembolsos` y libera la franja.
+- `0011_fase2_cancelacion_atomica.sql`: `public.registrar_cancelacion(...)`
+  (`SECURITY DEFINER`, `search_path = ''`, solo `authenticated`) cierra en una
+  transacción la reserva `cancelada`, la comisión `anulada` (si cancela el armador)
+  y la franja `disponible`.
+- Tipos regenerados (11 funciones RPC, 61 relaciones); `tsc --noEmit` y
+  `npm run build` con `EXIT=0` (el dashboard pasa a rutas dinámicas al leer
+  cookies). RPC verificada por SQL con *rollback*: reserva `cancelada` con motivo y
+  usuario, comisión `anulada`, franja `disponible` y doble cancelación bloqueada.
+
+**Fase 2 — Emails, QR de embarque, extras y cierre (`0012`/`0013`)**
+
+- `resend@6` instalado. `utils/emails.ts` (`import 'server-only'`) lee
+  `RESEND_API_KEY` en runtime: si falta, devuelve `{ enviado: false }` y **no rompe
+  el build** ni el cobro. Plantilla en inglés con el **branding de la agencia**
+  (`email_from`, `brand_logo_url`, `brand_color`, contactos de cliente) y el
+  **QR de embarque**.
+- Al confirmar el cobro, `finalizarReservaSiPagada` (`utils/stripe-pagos.ts`)
+  envía la confirmación al cliente. Es idempotente gracias a
+  `reservas.email_confirmacion_el` (`0013`), así que webhook y endpoint de cobro
+  no duplican el email.
+- `0012_fase2_qr_embarque.sql`: `reservas.checkin_token` (uuid único). El QR
+  codifica `<origen>/checkin/<token>`; el portal `/client/[id]` muestra el pase
+  cuando la reserva está `confirmada` y la página pública `/checkin/[token]`
+  valida el pase para el capitán. `/dashboard/operacion` y `/dashboard/capitan`
+  incluyen el validador `EscanerQrEmbarque` (pegar URL o escanear → check-in).
+- `/dashboard/extras` reescrito con `app/actions/extras.ts` (Zod): proveedores de
+  servicios y armadores crean/editan/eliminan sus extras vinculados a
+  `empresa_proveedora_id`; la UI muestra el `%` de comisión leído de
+  `config_plataforma.pct_comision_extras` (v3 §9.1). El catálogo global queda en
+  solo lectura.
+- `/dashboard/config` incorpora el editor de **políticas de cancelación**
+  (`tramos` días → %, causas de fuerza mayor y texto legal) con
+  `guardarPoliticaCancelacion` (Zod, v3 §8).
+- `/dashboard/trabajadores` permite registrar/renovar documentos
+  (`titulación náutica`, `certificado médico`, `seguro` con `caduca_el`) y asignar
+  días libres por rango, con **alertas visuales a 30 y 7 días** y borrado de
+  periodos (v3 §3.2). Acciones Zod en `app/actions/empresa.ts`.
+- `tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`
@@ -228,7 +344,9 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   `acuerdos_agencia`.
 - Permisos finos de §3.3 (plantilla por puesto + `permisos` jsonb): las
   políticas actuales separan por empresa y por rol de plataforma, no por acción.
-- Vista capitán móvil: pendiente de implementación (Fase 2).
+- Vista capitán móvil: ✅ implementada en `0009` + `/dashboard/capitan`
+  (salidas asignadas, check-in, cobro del saldo, propinas privadas y QR). Queda
+  la prueba en móvil real con un capitán del piloto.
 - **Cron de TBC**: `liberar_tbc_expirados()` se ejecuta desde las Server Actions
   y desde `reservar_tbc`, pero aún no hay un job periódico de Supabase
   (`pg_cron`) que la dispare cada minuto.
@@ -268,6 +386,62 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
    franja reservada sin duplicarse y comisión pendiente (20 % del barco).
 8. ⏳ **Permisos finos §3.3** (plantilla por puesto + `permisos` jsonb) en las
    políticas de `private`.
+9. ⏳ **Fase 2 — resto de operación** (`0009` cubre asignación + vista diaria +
+   capitán): emails transaccionales y QR de check-in del cliente, incidencias y
+   cambios operativos en la operación diaria, gestión de `dias_libres` y
+   `documentos_trabajador` (aviso 30/7 días) desde el dashboard, cancelaciones y
+   reembolsos, extras por proveedor y productos de agencia.
+10. ⏳ **Prueba en móvil real de la vista capitán** (asignar salida → check-in →
+    cobro del saldo → propina + QR) con un capitán del piloto antes de Fase 3.
+11. ⏳ **Editor de políticas de cancelación y datos de trabajadores**: existe la
+    semilla de `politicas_cancelacion` y `/dashboard/trabajadores` ya muestra
+    documentación y días libres, pero falta la UI para editar los tramos, las causas
+    de fuerza mayor, el texto legal, así como el alta de `documentos_trabajador` y
+    `dias_libres`.
+12. ⏳ **Probar los reembolsos con Stripe de test**: cancelación del armador
+    (`refund_application_fee` para recuperar la tasa de 20 €) y cancelación de
+    agencia con reembolso parcial según la política.
+13. ⏳ **La empresa activa de la cookie no cambia los defaults de BD**:
+    `private.mi_empresa_principal()` sigue resolviendo `agencia_propietaria_id`,
+    `agencia_id` y `barcos.empresa_id`; las acciones nuevas (`productos`,
+    `acuerdos`, `comisiones`, `cancelaciones`) validan y envían la empresa activa
+    desde el servidor. Si se quiere que el selector mande también en los INSERT,
+    habrá que pasar la empresa activa por parámetro a las RPC o fijarla en la sesión.
+
+### Pasos de verificación del piloto (Fase 3 — IMA Club + Marc)
+
+1. **Entorno**: en Vercel (Production y Preview) y `.env.local`, cargar
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`,
+   `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`
+   y `NEXT_PUBLIC_SITE_URL` (dominio público: de él sale el enlace del QR de
+   embarque). Comprobar que el build de Vercel termina limpio.
+2. **Stripe Connect (test)**: onboarding Express completo de IMA Club y Marc con
+   `charges_enabled = true`; webhook apuntando a `/api/webhooks/stripe` con los
+   eventos de cuentas conectadas.
+3. **Datos del piloto**: flota de Marc, franjas y tarifas, acuerdo IMA ↔ Marc
+   (20 % solo barco), políticas de cancelación de ambas empresas y extras del
+   proveedor vinculados a su `empresa_proveedora_id`.
+4. **Equipo**: un capitán y un marinero con membresía activa en IMA, documentos
+   con caducidad (uno a menos de 30 días) y un día libre, para verificar los
+   bloqueos de `asignar_trabajador` y las alertas de `/dashboard/trabajadores`.
+5. **Flujo E2E (§13)**: lead → propuesta (crea el TBC) → aceptar → pago único con
+   `4242 4242 4242 4242` → reserva **CONFIRMADA** + email con QR de embarque →
+   abrir `/checkin/<token>` y comprobar que el pase es válido.
+6. **Operación**: vista diaria, asignar capitán sin solapes, check-in con firma,
+   cobrar el saldo en efectivo y en TPV (reserva **COMPLETADA**), registrar una
+   propina privada y mostrar el QR de propinas del capitán.
+7. **Comisiones**: el armador marca `pagada_armador` con fecha y referencia; la
+   agencia confirma la recepción (`estado = 'pagada'`).
+8. **Cancelaciones**: una del armador (100 %, con `refund_application_fee` para
+   recuperar la tasa de 20 €) y otra de la agencia aplicando un tramo de su
+   política; comprobar `reembolsos`, `pagos` reembolsados, comisión `anulada` y
+   franja liberada en `disponibilidad`.
+9. **Idempotencia**: forzar la confirmación desde el endpoint y desde el webhook y
+   verificar que el email no se duplica (`reservas.email_confirmacion_el`).
+10. **Aislamiento (§3.3)**: una agencia no ve clientes, propuestas ni comisiones de
+    otra; el armador solo ve datos operativos de sus reservas; el capitán solo su
+    vista; el proveedor solo sus extras.
 
 ### 6.5 Decisiones técnicas tomadas
 _(registro corto de decisiones que no están en la especificación y que

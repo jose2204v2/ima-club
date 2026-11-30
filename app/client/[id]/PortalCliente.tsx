@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Anchor, Calendar, Clock, CheckCircle2, MessageSquare, Send } from 'lucide-react';
 import { aceptarPropuesta, enviarMensajeCliente } from './actions';
@@ -33,6 +34,7 @@ export default function PortalCliente({
   reserva,
   mensajes,
   publishableKey,
+  checkinUrl,
 }: {
   propuesta: PortalPropuesta;
   lineas: PortalLinea[];
@@ -42,6 +44,7 @@ export default function PortalCliente({
   reserva: PortalReserva;
   mensajes: PortalMensaje[];
   publishableKey: string | null;
+  checkinUrl: string | null;
 }) {
   const router = useRouter();
   const [chat, setChat] = useState<PortalMensaje[]>(mensajes);
@@ -53,6 +56,9 @@ export default function PortalCliente({
 
   const pendientePago = pendientePagoLocal || reserva?.estado === 'pendiente_pago';
   const confirmada = reserva?.estado === 'confirmada';
+  const qrBoarding = checkinUrl
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(checkinUrl)}`
+    : null;
 
   const puedeAceptar =
     !reserva &&
@@ -184,14 +190,42 @@ export default function PortalCliente({
           ) : null}
 
           {confirmada ? (
-            <div className="bg-emerald-500/10 border border-emerald-500/30 p-5 rounded-xl text-center">
-              <p className="text-emerald-400 font-bold text-lg flex items-center justify-center gap-2">
-                <CheckCircle2 size={20} /> ¡Reserva confirmada!
-              </p>
-              <p className="text-sm text-slate-300 mt-1">
-                Hemos recibido el pago de {eur.format(pagoInicial)}. Nos vemos a bordo.
-              </p>
-            </div>
+            <>
+              <div className="bg-emerald-500/10 border border-emerald-500/30 p-5 rounded-xl text-center">
+                <p className="text-emerald-400 font-bold text-lg flex items-center justify-center gap-2">
+                  <CheckCircle2 size={20} /> ¡Reserva confirmada!
+                </p>
+                <p className="text-sm text-slate-300 mt-1">
+                  Hemos recibido el pago de {eur.format(pagoInicial)}. Nos vemos a bordo.
+                </p>
+              </div>
+
+              {qrBoarding && checkinUrl ? (
+                <div className="mt-4 bg-[#0f172a] border border-white/10 rounded-2xl p-5 text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    Pase de embarque
+                  </p>
+                  <Image
+                    src={qrBoarding}
+                    alt="QR de embarque"
+                    width={190}
+                    height={190}
+                    className="mx-auto my-3 rounded-lg bg-white p-2"
+                  />
+                  <a
+                    href={checkinUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs text-blue-400 hover:text-blue-300 break-all"
+                  >
+                    {checkinUrl}
+                  </a>
+                  <p className="text-xs text-slate-400 mt-2">
+                    Muestra este QR al capitán cuando embarquen. Es único para tu reserva.
+                  </p>
+                </div>
+              ) : null}
+            </>
           ) : pendientePago ? (
             <PagoUnico
               propuestaId={propuesta.id}

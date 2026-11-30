@@ -1,0 +1,465 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createClient } from "@/utils/client";
+import { toast } from "sonner";
+import { motion } from "framer-motion";
+import {
+  Anchor,
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleDollarSign,
+  ClipboardCheck,
+  Clock,
+  Coins,
+  CreditCard,
+  LoaderCircle,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import { asignarTrabajadorReserva, cobrarSaldoManual } from "@/app/actions/operacion";
+import CheckInModal from "@/app/dashboard/components/CheckInModal";
+import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
+import {
+  METODOS_COBRO_SALDO,
+  PUESTOS_OPERACION,
+  desplazarFechaISO,
+  fechaHoyISO,
+  formatearEuros,
+  formatearFranja,
+  type MetodoCobroSaldo,
+  type PuestoOperacion,
+  type SalidaOperacion,
+  type TrabajadorOperacion,
+} from "@/utils/operacion";
+
+/**
+ * Vista diaria de operación (v3 §10): salidas del día con barco, franja, titular,
+ * pasajeros, extras, equipo asignado y pendiente de cobro. No muestra precios,
+ * comisiones ni márgenes: solo el pendiente de la salida (v3 §3.2).
+ */
+
+type SeleccionAsignacion = { usuarioId: string; puesto: PuestoOperacion };
+
+function colorEstado(estado: string): string {
+  switch (estado) {
+    case 'confirmada':
+      return 'bg-blue-500/10 text-blue-400 border-blue-500/20';
+    case 'en_curso':
+      return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+    case 'completada':
+    case 'pagada':
+      return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+    case 'pendiente_pago':
+      return 'bg-rose-500/10 text-rose-400 border-rose-500/20';
+    default:
+      return 'bg-slate-500/10 text-slate-300 border-slate-500/20';
+  }
+}
+
+export default function OperacionPage() {
+  const supabase = useMemo(() => createClient(), []);
+
+  const [fecha, setFecha] = useState(() => fechaHoyISO());
+  const [salidas, setSalidas] = useState<SalidaOperacion[]>([]);
+  const [trabajadores, setTrabajadores] = useState<TrabajadorOperacion[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [seleccion, setSeleccion] = useState<Record<string, SeleccionAsignacion>>({});
+  const [asignando, setAsignando] = useState<string | null>(null);
+  const [cobrando, setCobrando] = useState<string | null>(null);
+  const [checkIn, setCheckIn] = useState<SalidaOperacion | null>(null);
+
+  const cargarSalidas = useCallback(async () => {
+    setCargando(true);
+    setError(null);
+
+    const { data, error: rpcError } = await supabase.rpc('operacion_salidas', {
+      p_fecha: fecha,
+      p_solo_asignadas: false,
+    });
+
+    if (rpcError) {
+      setError(rpcError.message);
+      setSalidas([]);
+    } else {
+      setSalidas(data ?? []);
+    }
+
+    setCargando(false);
+  }, [supabase, fecha]);
+
+  useEffect(() => {
+    void cargarSalidas();
+  }, [cargarSalidas]);
+
+  useEffect(() => {
+    const cargarTrabajadores = async () => {
+      const { data: membresias, error: membresiasError } = await supabase
+        .from('membresias')
+        .select('usuario_id, puesto')
+        .eq('activo', true);
+
+      if (membresiasError || !membresias) return;
+
+      const ids = [...new Set(membresias.map((m) => m.usuario_id))];
+      if (ids.length === 0) {
+        setTrabajadores([]);
+        return;
+      }
+
+      const { data: usuarios } = await supabase
+        .from('usuarios')
+        .select('id, first_name, last_name, email')
+        .in('id', ids);
+
+      const puestoPorUsuario = new Map<string, string | null>();
+      membresias.forEach((m) => {
+        if (!puestoPorUsuario.has(m.usuario_id)) puestoPorUsuario.set(m.usuario_id, m.puesto);
+      });
+
+      setTrabajadores(
+        (usuarios ?? []).map((u) => ({
+          id: u.id,
+          nombre: [u.first_name, u.last_name].filter(Boolean).join(' ') || u.email || 'Trabajador',
+          puesto: puestoPorUsuario.get(u.id) ?? null,
+          email: u.email,
+        }))
+      );
+    };
+
+    void cargarTrabajadores();
+  }, [supabase]);
+
+  const actualizarSeleccion = (reservaId: string, cambios: Partial<SeleccionAsignacion>) => {
+    setSeleccion((prev) => ({
+      ...prev,
+      [reservaId]: {
+        usuarioId: prev[reservaId]?.usuarioId ?? '',
+        puesto: prev[reservaId]?.puesto ?? 'capitán',
+        ...cambios,
+      },
+    }));
+  };
+
+  const handleAsignar = async (salida: SalidaOperacion) => {
+    const elegida = seleccion[salida.reserva_id];
+    const usuarioId = elegida?.usuarioId ?? '';
+    const puesto = elegida?.puesto ?? 'capitán';
+
+    if (!usuarioId) {
+      toast.warning('Elige un trabajador antes de asignar.');
+      return;
+    }
+
+    setAsignando(salida.reserva_id);
+    const resultado = await asignarTrabajadorReserva({
+      reservaId: salida.reserva_id,
+      usuarioId,
+      puesto,
+    });
+    setAsignando(null);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success(`Asignación guardada como ${puesto}. El trabajador recibe un aviso.`);
+    await cargarSalidas();
+  };
+
+  const handleCobrar = async (salida: SalidaOperacion, metodo: MetodoCobroSaldo) => {
+    const pendiente = Number(salida.pendiente_cobro ?? 0);
+    if (pendiente <= 0) {
+      toast.info('Esta salida no tiene saldo pendiente.');
+      return;
+    }
+
+    const etiqueta = metodo === 'efectivo' ? 'efectivo' : 'TPV';
+    if (!window.confirm(`¿Cobrar ${formatearEuros(pendiente)} en ${etiqueta}?`)) return;
+
+    setCobrando(salida.reserva_id);
+    const resultado = await cobrarSaldoManual({ reservaId: salida.reserva_id, metodo });
+    setCobrando(null);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success(`Saldo cobrado: ${formatearEuros(resultado.data.importe)} (${etiqueta}).`);
+    await cargarSalidas();
+  };
+
+  const totalPendiente = salidas.reduce(
+    (acc, salida) => acc + Number(salida.pendiente_cobro ?? 0),
+    0
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-2">
+            <ClipboardCheck className="text-blue-400" size={28} /> Operación diaria
+          </h1>
+          <p className="text-slate-400 mt-1">
+            Salidas del día: barco, franja, titular, pasajeros, extras, equipo asignado y
+            pendiente de cobro.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFecha((f) => desplazarFechaISO(f, -1))}
+            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
+            aria-label="Día anterior"
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <div className="relative">
+            <CalendarDays
+              size={16}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+            />
+            <input
+              type="date"
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
+              className="bg-white/5 text-white pl-9 pr-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setFecha((f) => desplazarFechaISO(f, 1))}
+            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
+            aria-label="Día siguiente"
+          >
+            <ChevronRight size={18} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setFecha(fechaHoyISO())}
+            className="px-3 py-2 rounded-lg text-sm font-medium bg-blue-600/20 text-blue-300 hover:bg-blue-600 hover:text-white border border-blue-500/30 transition-colors"
+          >
+            Hoy
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-red-500/10 border border-red-500 text-red-400 p-4 rounded-xl">
+          Error: {error}
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-3">
+        <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 flex items-center gap-3">
+          <Anchor size={18} className="text-blue-400" />
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Salidas</p>
+            <p className="text-white font-bold">{salidas.length}</p>
+          </div>
+        </div>
+        <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 flex items-center gap-3">
+          <CircleDollarSign size={18} className="text-emerald-400" />
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
+              Pendiente de cobro
+            </p>
+            <p className="text-white font-bold">{formatearEuros(totalPendiente)}</p>
+          </div>
+        </div>
+      </div>
+
+      <EscanerQrEmbarque onValidado={() => void cargarSalidas()} />
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        {cargando ? (
+          <div className="xl:col-span-2 bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+            <LoaderCircle className="animate-spin mx-auto mb-2" size={22} /> Cargando salidas...
+          </div>
+        ) : salidas.length === 0 ? (
+          <div className="xl:col-span-2 bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+            No hay salidas para el {fecha}.
+          </div>
+        ) : (
+          salidas.map((salida) => {
+            const pendiente = Number(salida.pendiente_cobro ?? 0);
+            const elegida = seleccion[salida.reserva_id];
+            const usuarioSeleccionado = elegida?.usuarioId ?? '';
+            const puestoSeleccionado = elegida?.puesto ?? 'capitán';
+
+            return (
+              <motion.article
+                key={salida.reserva_id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-2xl p-5 space-y-4 shadow-xl"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-lg font-bold text-white flex items-center gap-2">
+                      <Clock size={16} className="text-blue-400" />
+                      {formatearFranja(salida)}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-0.5">{salida.clave_franja}</p>
+                  </div>
+                  <span
+                    className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${colorEstado(salida.estado)}`}
+                  >
+                    {salida.estado.replace('_', ' ')}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm">
+                  <Anchor size={16} className="text-blue-400 shrink-0" />
+                  <span className="text-white font-semibold">{salida.barco_nombre ?? 'Barco'}</span>
+                  {salida.barco_empresa && (
+                    <span className="text-slate-500 text-xs">· {salida.barco_empresa}</span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
+                      Titular
+                    </p>
+                    <p className="text-white font-medium mt-1">{salida.titular ?? 'Sin titular'}</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                    <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
+                      <Users size={12} /> Pasajeros
+                    </p>
+                    <p className="text-white font-medium mt-1">{salida.pasajeros ?? 0}</p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-3 sm:col-span-2">
+                    <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
+                      <Coins size={12} /> Extras
+                    </p>
+                    <p className="text-white font-medium mt-1">{salida.extras ?? 'Sin extras'}</p>
+                  </div>
+                </div>
+
+                <div className="bg-white/5 border border-white/10 rounded-xl p-3 text-sm space-y-1">
+                  <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
+                    Equipo asignado
+                  </p>
+                  <p className="text-white">
+                    <span className="text-slate-400">Capitán:</span>{' '}
+                    {salida.capitan ?? 'Sin asignar'}
+                  </p>
+                  <p className="text-white">
+                    <span className="text-slate-400">Tripulación:</span>{' '}
+                    {salida.tripulacion ?? 'Sin asignar'}
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/5 border border-white/10 rounded-xl p-3">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
+                      Pendiente de cobro
+                    </p>
+                    <p className="text-xl font-bold text-emerald-400">{formatearEuros(pendiente)}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {METODOS_COBRO_SALDO.map((metodo) => (
+                      <button
+                        key={metodo.valor}
+                        type="button"
+                        onClick={() => void handleCobrar(salida, metodo.valor)}
+                        disabled={cobrando === salida.reserva_id || pendiente <= 0}
+                        className="text-xs font-semibold px-3 py-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-600 hover:text-white transition-colors disabled:opacity-40 flex items-center gap-1"
+                      >
+                        {cobrando === salida.reserva_id ? (
+                          <LoaderCircle size={14} className="animate-spin" />
+                        ) : (
+                          <CreditCard size={14} />
+                        )}
+                        {metodo.etiqueta}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setCheckIn(salida)}
+                  className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2"
+                >
+                  <Check size={16} /> Check-in y firma de contrato
+                </button>
+
+                <div className="pt-3 border-t border-white/10 space-y-2">
+                  <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
+                    <UserPlus size={12} /> Asignar trabajador
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={usuarioSeleccionado}
+                      onChange={(e) =>
+                        actualizarSeleccion(salida.reserva_id, { usuarioId: e.target.value })
+                      }
+                      className="flex-1 bg-[#0b1120] text-white px-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500"
+                    >
+                      <option value="">Elige trabajador</option>
+                      {trabajadores.map((trabajador) => (
+                        <option key={trabajador.id} value={trabajador.id}>
+                          {trabajador.nombre}
+                          {trabajador.puesto ? ` · ${trabajador.puesto}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={puestoSeleccionado}
+                      onChange={(e) =>
+                        actualizarSeleccion(salida.reserva_id, {
+                          puesto: e.target.value as PuestoOperacion,
+                        })
+                      }
+                      className="bg-[#0b1120] text-white px-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500"
+                    >
+                      {PUESTOS_OPERACION.map((puesto) => (
+                        <option key={puesto} value={puesto}>
+                          {puesto}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => void handleAsignar(salida)}
+                      disabled={asignando === salida.reserva_id}
+                      className="bg-white/10 hover:bg-white/20 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
+                    >
+                      {asignando === salida.reserva_id ? (
+                        <LoaderCircle size={14} className="animate-spin" />
+                      ) : (
+                        <UserPlus size={14} />
+                      )}
+                      Asignar
+                    </button>
+                  </div>
+                </div>
+              </motion.article>
+            );
+          })
+        )}
+      </div>
+
+      {checkIn && (
+        <CheckInModal
+          reservaId={checkIn.reserva_id}
+          titulo={`${checkIn.barco_nombre ?? 'Barco'} · ${formatearFranja(checkIn)} · ${
+            checkIn.titular ?? 'Sin titular'
+          }`}
+          onClose={() => setCheckIn(null)}
+          onDone={() => void cargarSalidas()}
+        />
+      )}
+    </div>
+  );
+}

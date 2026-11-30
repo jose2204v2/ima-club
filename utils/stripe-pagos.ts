@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createAdminClient } from '@/utils/supabase-admin';
+import { enviarEmailConfirmacionReserva } from '@/utils/emails';
 
 /**
  * Confirmación de reserva + comisión pendiente (v3 §6.4 y §7).
@@ -129,6 +130,10 @@ export async function finalizarReservaSiPagada(
       }
     }
   }
+
+  // v3 §11: confirmación al cliente con branding y QR de embarque. Idempotente
+  // (`reservas.email_confirmacion_el`) y nunca bloquea la confirmación del cobro.
+  await enviarEmailConfirmacionReserva(reservaId);
 
   return { confirmada: true, comision };
 }

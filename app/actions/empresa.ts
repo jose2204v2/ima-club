@@ -1,0 +1,374 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { createClient } from '@/utils/server';
+import { obtenerContextoSesion } from '@/app/actions/sesion';
+import { tieneTipo } from '@/utils/sesion';
+import type { ResultadoAccion } from '@/utils/operacion';
+
+/**
+ * Acciones de gestión por empresa activa (v3 §3.1–§3.3):
+ *   * productos propios de la agencia (villas y packs, §9.2)
+ *   * acuerdos armador ↔ agencia (comisión y base comisionable, §7)
+ *   * activación/desactivación de trabajadores (§3.2)
+ */
+
+const uuidSchema = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    'Identificador inválido'
+  );
+
+const productoSchema = z.object({
+  nombre: z.string().trim().min(2, 'El nombre es obligatorio').max(120),
+  tipo: z.enum(['villa', 'pack', 'servicio']),
+  precio: z.number().min(0, 'El precio no puede ser negativo').max(1_000_000),
+  visibilidad: z.enum(['solo_agencia', 'publico']),
+});
+
+const acuerdosSchema = z.object({
+  acuerdoId: uuidSchema,
+  pctComision: z.number().min(0, 'El porcentaje no puede ser negativo').max(100),
+  baseComisionable: z.enum(['solo_barco', 'barco_capitan_combustible_iva']),
+});
+
+const membresiaSchema = z.object({
+  membresiaId: uuidSchema,
+  activo: z.boolean(),
+});
+
+export type NuevoProductoInput = z.input<typeof productoSchema>;
+export type AcuerdoInput = z.input<typeof acuerdosSchema>;
+export type MembresiaEstadoInput = z.input<typeof membresiaSchema>;
+
+function zodMessage(error: z.ZodError): string {
+  return error.issues.map((issue) => issue.message).join(' · ');
+}
+
+/** Crea un producto propio de la agencia activa (villa, pack o servicio). */
+export async function crearProductoAgencia(
+  input: NuevoProductoInput
+): Promise<ResultadoAccion<{ productoId: string }>> {
+  const parsed = productoSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa || !tieneTipo(empresa, 'agencia')) {
+    return { ok: false, error: 'Solo una agencia puede crear productos propios.' };
+  }
+  if (empresa.permisos?.crear_productos === false) {
+    return { ok: false, error: 'Tu usuario no tiene permiso para crear productos.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('productos_agencia')
+    .insert({
+      agencia_id: empresa.empresaId,
+      nombre: parsed.data.nombre,
+      tipo: parsed.data.tipo,
+      precio: parsed.data.precio,
+      visibilidad: parsed.data.visibilidad,
+    })
+    .select('id')
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'La base de datos no devolvió el producto.' };
+
+  revalidatePath('/dashboard/productos');
+
+  return { ok: true, data: { productoId: data.id } };
+}
+
+/** Actualiza la comisión de un acuerdo del armador activo (v3 §7). */
+export async function actualizarAcuerdo(
+  input: AcuerdoInput
+): Promise<ResultadoAccion<{ acuerdoId: string }>> {
+  const parsed = acuerdosSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const supabase = await createClient();
+  const { acuerdoId, pctComision, baseComisionable } = parsed.data;
+
+  const { data: acuerdo, error: acuerdoError } = await supabase
+    .from('acuerdos_agencia')
+    .select('id, armador_id')
+    .eq('id', acuerdoId)
+    .maybeSingle();
+
+  if (acuerdoError) return { ok: false, error: acuerdoError.message };
+  if (!acuerdo) return { ok: false, error: 'No tienes acceso a este acuerdo.' };
+
+  const esArmador = contexto.membresias.some((m) => m.empresaId === acuerdo.armador_id);
+  if (!esArmador && !contexto.esAdminPlataforma) {
+    return { ok: false, error: 'Solo el armador puede modificar las condiciones del acuerdo.' };
+  }
+
+  const { error } = await supabase
+    .from('acuerdos_agencia')
+    .update({ pct_comision: pctComision, base_comisionable: baseComisionable })
+    .eq('id', acuerdoId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/acuerdos');
+
+  return { ok: true, data: { acuerdoId } };
+}
+
+/** Activa o desactiva la membresía de un trabajador de la empresa activa. */
+export async function cambiarActivoMembresia(
+  input: MembresiaEstadoInput
+): Promise<ResultadoAccion<{ membresiaId: string; activo: boolean }>> {
+  const parsed = membresiaSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const supabase = await createClient();
+  const { membresiaId, activo } = parsed.data;
+
+  const { data: membresia, error: membresiaError } = await supabase
+    .from('membresias')
+    .select('id, usuario_id, empresa_id')
+    .eq('id', membresiaId)
+    .maybeSingle();
+
+  if (membresiaError) return { ok: false, error: membresiaError.message };
+  if (!membresia) return { ok: false, error: 'Membresía no encontrada.' };
+
+  const esMiEmpresa = contexto.membresias.some((m) => m.empresaId === membresia.empresa_id);
+  if (!esMiEmpresa && !contexto.esAdminPlataforma) {
+    return { ok: false, error: 'No puedes modificar trabajadores de otra empresa.' };
+  }
+  if (membresia.usuario_id === contexto.usuarioId) {
+    return { ok: false, error: 'No puedes desactivar tu propia membresía.' };
+  }
+
+  const { error } = await supabase
+    .from('membresias')
+    .update({ activo })
+    .eq('id', membresiaId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/trabajadores');
+
+  return { ok: true, data: { membresiaId, activo } };
+}
+
+const tramoSchema = z.object({
+  diasAntes: z.number().int().min(0, 'Los días no pueden ser negativos').max(365),
+  porcentaje: z.number().min(0).max(100),
+});
+
+const politicaSchema = z.object({
+  tramos: z.array(tramoSchema).min(1, 'Añade al menos un tramo de cancelación').max(8),
+  causas: z.array(z.string().trim().min(2, 'Causa demasiado corta').max(40)).max(10),
+  textoCliente: z.string().trim().max(600).optional(),
+});
+
+const documentoSchema = z.object({
+  usuarioId: uuidSchema,
+  tipo: z.enum(['Titulación náutica', 'Certificado médico', 'Seguro']),
+  caducaEl: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'La caducidad debe tener formato YYYY-MM-DD'),
+  archivo: z.string().trim().max(300, 'La URL del archivo es demasiado larga').optional(),
+});
+
+const diasLibresSchema = z
+  .object({
+    usuarioId: uuidSchema,
+    fechaDesde: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha desde inválida'),
+    fechaHasta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha hasta inválida'),
+  })
+  .refine((datos) => datos.fechaHasta >= datos.fechaDesde, {
+    message: 'La fecha final no puede ser anterior a la inicial',
+    path: ['fechaHasta'],
+  });
+
+const diasLibresIdSchema = z.object({ diasLibresId: uuidSchema });
+
+export type PoliticaCancelacionInput = z.input<typeof politicaSchema>;
+export type DocumentoTrabajadorInput = z.input<typeof documentoSchema>;
+export type DiasLibresInput = z.input<typeof diasLibresSchema>;
+
+/** Guarda los tramos y causas de fuerza mayor de la empresa activa (v3 §8). */
+export async function guardarPoliticaCancelacion(
+  input: PoliticaCancelacionInput
+): Promise<ResultadoAccion<{ empresaId: string }>> {
+  const parsed = politicaSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+
+  const supabase = await createClient();
+
+  const tramos = [...parsed.data.tramos]
+    .sort((a, b) => b.diasAntes - a.diasAntes)
+    .map((tramo) => ({ dias_antes: tramo.diasAntes, pct_reembolso: tramo.porcentaje }));
+
+  const { data: existente } = await supabase
+    .from('politicas_cancelacion')
+    .select('id')
+    .eq('empresa_id', empresa.empresaId)
+    .maybeSingle();
+
+  const valores = {
+    empresa_id: empresa.empresaId,
+    tramos,
+    causas_fuerza_mayor: parsed.data.causas,
+    texto_cliente:
+      parsed.data.textoCliente && parsed.data.textoCliente !== '' ? parsed.data.textoCliente : null,
+  };
+
+  const { error } = existente
+    ? await supabase.from('politicas_cancelacion').update(valores).eq('id', existente.id)
+    : await supabase.from('politicas_cancelacion').insert(valores);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/config');
+  revalidatePath('/dashboard/reservations');
+
+  return { ok: true, data: { empresaId: empresa.empresaId } };
+}
+
+/** Registra o renueva un documento del trabajador (v3 §3.2). */
+export async function registrarDocumentoTrabajador(
+  input: DocumentoTrabajadorInput
+): Promise<ResultadoAccion<{ documentoId: string }>> {
+  const parsed = documentoSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+
+  const supabase = await createClient();
+  const { usuarioId, tipo, caducaEl, archivo } = parsed.data;
+
+  const { data: membresia } = await supabase
+    .from('membresias')
+    .select('id')
+    .eq('usuario_id', usuarioId)
+    .eq('empresa_id', empresa.empresaId)
+    .eq('activo', true)
+    .maybeSingle();
+
+  if (!membresia) {
+    return { ok: false, error: 'Ese trabajador no tiene una membresía activa en tu empresa.' };
+  }
+
+  const { data, error } = await supabase
+    .from('documentos_trabajador')
+    .insert({
+      membresia_id: membresia.id,
+      usuario_id: usuarioId,
+      tipo,
+      caduca_el: caducaEl,
+      archivo: archivo && archivo !== '' ? archivo : null,
+    })
+    .select('id')
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'La base de datos no devolvió el documento.' };
+
+  revalidatePath('/dashboard/trabajadores');
+
+  return { ok: true, data: { documentoId: data.id } };
+}
+
+/** Asigna días libres a un trabajador de la empresa activa (v3 §3.2). */
+export async function asignarDiasLibres(
+  input: DiasLibresInput
+): Promise<ResultadoAccion<{ diasLibresId: string }>> {
+  const parsed = diasLibresSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+
+  const supabase = await createClient();
+  const { usuarioId, fechaDesde, fechaHasta } = parsed.data;
+
+  const { data: membresia } = await supabase
+    .from("membresias")
+    .select("id")
+    .eq("usuario_id", usuarioId)
+    .eq("empresa_id", empresa.empresaId)
+    .eq("activo", true)
+    .maybeSingle();
+
+  if (!membresia) {
+    return { ok: false, error: "Ese trabajador no tiene una membresía activa en tu empresa." };
+  }
+
+  const { data, error } = await supabase
+    .from("dias_libres")
+    .insert({
+      usuario_id: usuarioId,
+      empresa_id: empresa.empresaId,
+      fecha_desde: fechaDesde,
+      fecha_hasta: fechaHasta,
+    })
+    .select("id")
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: "La base de datos no devolvió los días libres." };
+
+  revalidatePath("/dashboard/trabajadores");
+
+  return { ok: true, data: { diasLibresId: data.id } };
+}
+
+/** Elimina un periodo de días libres de la empresa activa. */
+export async function eliminarDiasLibres(
+  input: z.input<typeof diasLibresIdSchema>
+): Promise<ResultadoAccion<{ diasLibresId: string }>> {
+  const parsed = diasLibresIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: "Sesión no válida." };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: "No tienes una empresa activa." };
+
+  const supabase = await createClient();
+  const { diasLibresId } = parsed.data;
+
+  const { error } = await supabase
+    .from("dias_libres")
+    .delete()
+    .eq("id", diasLibresId)
+    .eq("empresa_id", empresa.empresaId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/dashboard/trabajadores");
+
+  return { ok: true, data: { diasLibresId } };
+}

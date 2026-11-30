@@ -13,3 +13,16 @@
 
 4. **Actualización de estado:**
    Al terminar cada bloque de trabajo, actualiza la sección §6 de `CONTEXT.md` con lo completado y lo pendiente antes de cerrar la sesión.
+
+5. **Cierre de fase con `git push`:**
+   Al terminar una fase (Fase 0, 1, 2, 3…), además de actualizar `CONTEXT.md`, **publica el trabajo en el repositorio** desde la terminal con este flujo (si hay cambios sin commitear, `git add .`; si el commit de la fase ya existe, solo `git push`):
+
+   ```
+   git add .
+   git commit -m "{etiqueta de ejemplo}Fase 2 completada: roles, operacion, vista capitan, comisiones, reembolsos, emails y QR"
+   git push
+   ```
+
+   - Usa la etiqueta de la fase que se cierra y un resumen corto de lo entregado.
+   - Verifica antes que `npm run build` termina con `EXIT=0` y que `CONTEXT.md` §6 refleja el estado real.
+   - Si el `push` falla (remoto, credenciales o red), avísalo en la respuesta final y deja el commit local creado.

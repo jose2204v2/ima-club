@@ -113,8 +113,8 @@ export default function PoliticaCancelacion() {
       <div className="p-5 md:p-6 border-b border-slate-700">
         <h2 className="text-lg md:text-xl font-bold text-white">Política de cancelación</h2>
         <p className="text-xs md:text-sm text-slate-400 mt-1">
-          {contexto?.empresaActiva?.empresaNombre ?? "Tu empresa"} · tramos de días antes → % de
-          reembolso (v3 §8). Si cancela el armador el reembolso es siempre íntegro.
+          {contexto?.empresaActiva?.empresaNombre ?? "Tu empresa"} · define con cuántos días de antelación
+          cada porcentaje de reembolso aplica. Si cancela el armador, el reembolso es siempre íntegro.
         </p>
       </div>
 
@@ -207,7 +207,7 @@ export default function PoliticaCancelacion() {
             Guardar política
           </button>
           <span className="text-[11px] text-slate-500 flex items-center gap-1">
-            <XCircle size={12} /> Sin tramo aplicable → 0 % de reembolso (v3 §8).
+            <XCircle size={12} /> Si no aplica ningún tramo, el reembolso será del 0 %.
           </span>
         </div>
       </form>

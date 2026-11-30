@@ -397,8 +397,8 @@ export default function CapitanPage() {
           <h2 className="font-bold text-white text-sm">Propinas con tarjeta</h2>
         </div>
         <p className="text-[11px] text-slate-400 leading-snug">
-          Este es tu QR/link de propinas. La plataforma no procesa ese dinero: el cliente te paga
-          directamente (v3 §10).
+          Este es tu enlace de propinas: compártelo o muéstralo como QR. El importe lo cobras tú
+          directamente, sin pasar por la plataforma.
         </p>
 
         {metodos.length === 0 ? (
@@ -534,7 +534,7 @@ export default function CapitanPage() {
                 className="w-full bg-[#0b1120] text-white px-3 py-2.5 rounded-lg text-sm border border-white/10 outline-none focus:border-amber-400"
               />
               <p className="text-[11px] text-slate-500 leading-snug">
-                Solo tú puedes ver tus propinas (v3 §10). No se muestra a la empresa ni al cliente.
+                Tus propinas son privadas: solo tú las ves, nunca la empresa ni el cliente.
               </p>
             </div>
 

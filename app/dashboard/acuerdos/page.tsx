@@ -98,8 +98,8 @@ export default function AcuerdosPage() {
           <Handshake className="text-blue-400" size={28} /> Acuerdos con agencias
         </h1>
         <p className="text-slate-400 mt-1">
-          Comisión y base comisionable por pareja armador–agencia (v3 §7). Los valores son editables
-          y ninguna función los lleva fijos.
+          Comisión y base comisionable de cada acuerdo entre armador y agencia. Puedes ajustar los
+          valores cuando quieras: se aplican al instante en las nuevas reservas.
         </p>
       </div>
 

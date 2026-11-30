@@ -38,7 +38,7 @@ export default function EscanerQrEmbarque({ onValidado }: { onValidado?: () => v
 
     const token = texto.match(UUID_RE)?.[0] ?? null;
     if (!token) {
-      toast.warning("Pega la URL del pase o el código del QR.");
+      toast.warning("Escanea el QR del pase o pega aquí su enlace.");
       return;
     }
 
@@ -98,7 +98,7 @@ export default function EscanerQrEmbarque({ onValidado }: { onValidado?: () => v
           type="text"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
-          placeholder="Escanea o pega la URL del pase (/checkin/…)"
+          placeholder="Escanea el QR del pase o pega aquí su enlace"
           className="flex-1 bg-[#0b1120] text-white px-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500"
         />
         <button

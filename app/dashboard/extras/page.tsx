@@ -176,7 +176,8 @@ export default function ExtrasPage() {
             <Gift className="text-purple-400" size={28} /> Catálogo de extras
           </h1>
           <p className="text-slate-400 mt-1">
-            Publica y gestiona los extras de {empresaActiva?.empresaNombre ?? "tu empresa"} (v3 §9.1).
+            Publica y gestiona los servicios extra de {empresaActiva?.empresaNombre ?? "tu empresa"}: se
+            suman a la reserva del cliente.
           </p>
         </div>
         {puedePublicar && (

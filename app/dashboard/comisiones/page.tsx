@@ -220,7 +220,7 @@ export default function ComisionesPage() {
           <CircleDollarSign className="text-emerald-400" size={28} /> Comisiones
         </h1>
         <p className="text-slate-400 mt-1">
-          Liquidación manual en dos pasos (v3 §7): el armador marca el pago y la agencia confirma la
+          Liquidación en dos pasos: el armador registra el pago y la agencia confirma su
           recepción.
         </p>
         <div className="flex flex-wrap gap-2 mt-3">

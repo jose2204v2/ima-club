@@ -46,7 +46,10 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       con QR de embarque (`0012`/`0013`); extras por proveedor, políticas de
       cancelación en UI y alta de documentación/días libres. Ver §6.4 para la
       verificación del piloto.
-- [ ] Fase 3 — Piloto (IMA Club + Marc)
+- [ ] **Fase 3 — Piloto (IMA Club + Marc)** — **en curso** (2026-11-30):
+      `pg_cron` habilitado en Supabase con el job `liberar-tbc-expirados-cada-minuto`
+      (`0018`) y textos técnicos internos retirados de la UI. Queda la verificación
+      E2E del piloto descrita en §6.4.
 - [ ] Fase 4 — Escala
 
 ### 6.2 Módulos ya implementados
@@ -378,6 +381,25 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   Club (agencia). KPIs de Marc bajo RLS: 8 barcos activos. `tsc --noEmit` y
   `npm run build` con `EXIT=0`.
 
+**Fase 3 — Piloto: cron de TBC y limpieza de textos (`0018`)**
+
+- `0018_cron_liberar_tbc.sql`: habilita `pg_cron` (`CREATE EXTENSION IF NOT
+  EXISTS pg_cron WITH SCHEMA extensions;`; Supabase la instala finalmente en
+  `pg_catalog`, versión 1.6.4) y programa el job
+  `liberar-tbc-expirados-cada-minuto` con calendario `* * * * *`, que ejecuta
+  `SELECT public.liberar_tbc_expirados();`. La migración es **idempotente**:
+  recorre `cron.job` y hace `cron.unschedule(jobid)` antes de volver a crear el
+  job, así que se puede reaplicar sin duplicar ejecuciones.
+- Verificado vía MCP: `cron.job` con `active = true`, `database = postgres` y
+  `username = postgres`; `cron.job_run_details` registra la primera ejecución
+  con estado `succeeded` (runid 1). Ya no hace falta que nadie abra la app para
+  liberar un TBC caducado.
+- **Limpieza de textos de UI**: se retiran las referencias internas a la
+  especificación (`v3 §…`) y las rutas técnicas de los textos visibles en
+  Acuerdos, Comisiones, Política de cancelación, Extras, Productos,
+  Trabajadores, Vista capitán (propinas) y el validador de QR (`/checkin/…` →
+  “Escanea el QR del pase o pega aquí su enlace”).
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`
@@ -415,9 +437,9 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - Vista capitán móvil: ✅ implementada en `0009` + `/dashboard/capitan`
   (salidas asignadas, check-in, cobro del saldo, propinas privadas y QR). Queda
   la prueba en móvil real con un capitán del piloto.
-- **Cron de TBC**: `liberar_tbc_expirados()` se ejecuta desde las Server Actions
-  y desde `reservar_tbc`, pero aún no hay un job periódico de Supabase
-  (`pg_cron`) que la dispare cada minuto.
+- **Cron de TBC**: ✅ desde `0018`, `pg_cron` ejecuta `liberar_tbc_expirados()`
+  cada minuto (job `liberar-tbc-expirados-cada-minuto`); las Server Actions
+  siguen liberando TBC al consultar o crear disponibilidad.
 
 
 ### 6.4 Pendientes inmediatos (Fase 1)
@@ -430,9 +452,10 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 2. ✅ **Motor TBC y Server Actions** (`0005`/`0006`): `reservar_tbc`,
    `liberar_tbc`, `liberar_tbc_expirados` y `barcos_disponibles`, más
    `app/actions/disponibilidad.ts` (Zod) y su uso en Propuestas y Calendario.
-3. ⏳ **Programar `liberar_tbc_expirados()`** con un job periódico de Supabase
-   (`pg_cron` o Scheduled Function) cada minuto. Hoy solo se dispara al
-   consultar/crear disponibilidad desde la app.
+3. ✅ **Programar `liberar_tbc_expirados()`** (`0018`): job `pg_cron`
+   `liberar-tbc-expirados-cada-minuto` cada minuto, idempotente y verificado en
+   `cron.job_run_details`. Las Server Actions lo siguen llamando al consultar
+   disponibilidad.
 4. ✅ **Portal público server-side** (`0007`) y **generación de
    `lineas_reserva`** al aceptar la propuesta (fórmulas §6.3).
 5. ✅ **Cobro con Stripe Connect** (`0008`): onboarding Express, tarjeta única

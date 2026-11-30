@@ -251,7 +251,7 @@ export default function TrabajadoresPage() {
         </h1>
         <p className="text-slate-400 mt-1">
           Equipo de {contexto?.empresaActiva?.empresaNombre ?? "la empresa activa"}: puestos,
-          documentación con caducidad y días libres (v3 §3.2).
+          titulaciones y disponibilidad, con avisos antes de que caduque cada documento.
         </p>
       </div>
 

@@ -97,7 +97,8 @@ export default function ProductosPage() {
           <Sparkles className="text-blue-400" size={28} /> Productos propios
         </h1>
         <p className="text-slate-400 mt-1">
-          Villas, packs y servicios que solo ve tu agencia (v3 §9.2).
+          Villas, packs y servicios exclusivos de tu agencia, listos para añadir a cualquier
+          propuesta.
         </p>
       </div>
 

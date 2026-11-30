@@ -188,9 +188,16 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - `0008_fase1_stripe_connect_pagos.sql`: añade a `pagos`
   `linea_id/empresa_cobradora_id/application_fee/comision_stripe/stripe_ids` y a
   `comisiones` `estado/pagada_el` + índice único por reserva.
-- **Onboarding**: `app/actions/stripe-connect.ts` crea una cuenta **Express**
-  (ES, `card_payments` + `transfers`), guarda `empresas.stripe_account_id`,
-  genera `accountLinks` y verifica `charges_enabled`. UI en `/dashboard/config`.
+- **Onboarding**: `app/actions/stripe-connect.ts` crea la cuenta conectada con el
+  bloque `controller` de **Managed Risk** (sin `type: 'express'`):
+  `losses.payments = 'stripe'`, `fees.payer = 'account'` y
+  `stripe_dashboard.type = 'express'`, país ES y `card_payments` + `transfers`.
+  Guarda `empresas.stripe_account_id`, genera `accountLinks` con
+  `refresh_url`/`return_url` en HTTPS (`NEXT_PUBLIC_SITE_URL` o
+  `x-forwarded-proto` + host) y verifica `charges_enabled`. Si Stripe devuelve
+  `resource_missing` para el id guardado, lo limpia en BD y crea una cuenta
+  nueva. UI en `/dashboard/config` con alerta roja en pantalla si el onboarding
+  falla.
 - **Página de pago única**: el portal monta Stripe Elements con un **SetupIntent**
   (la tarjeta se introduce una sola vez). `/api/stripe/cobrar` clona el
   PaymentMethod a cada cuenta conectada y hace **direct charges** por grupo de

@@ -21,6 +21,7 @@ export default function ConfigPage() {
   const [stripeEstado, setStripeEstado] = useState<EstadoStripe | null>(null);
   const [stripeCargando, setStripeCargando] = useState(false);
   const [stripeConectando, setStripeConectando] = useState(false);
+  const [stripeError, setStripeError] = useState<string | null>(null);
 
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -58,13 +59,26 @@ export default function ConfigPage() {
 
   const handleConectarStripe = async () => {
     setStripeConectando(true);
-    const resultado = await conectarStripe();
-    if (!resultado.ok) {
-      showToast(resultado.error, "error");
+    setStripeError(null);
+
+    try {
+      const resultado = await conectarStripe();
+
+      if (!resultado.ok) {
+        setStripeError(resultado.error);
+        showToast(resultado.error, "error");
+        return;
+      }
+
+      window.location.href = resultado.url;
+    } catch (error) {
+      const mensaje =
+        error instanceof Error ? error.message : "No se pudo iniciar el onboarding de Stripe.";
+      setStripeError(mensaje);
+      showToast(mensaje, "error");
+    } finally {
       setStripeConectando(false);
-      return;
     }
-    window.location.href = resultado.url;
   };
 
   const handleVerificarStripe = async () => {
@@ -243,6 +257,15 @@ export default function ConfigPage() {
                   </ul>
                 </div>
               ) : null}
+
+              {stripeError && (
+                <p
+                  role="alert"
+                  className="text-sm text-red-300 bg-red-500/10 border border-red-500/40 rounded-lg p-3 whitespace-pre-wrap"
+                >
+                  {stripeError}
+                </p>
+              )}
 
               <div className="flex flex-col sm:flex-row gap-3">
                 <button

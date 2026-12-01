@@ -5,6 +5,7 @@ import Image from "next/image";
 import { createClient } from "@/utils/client";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   Anchor,
   CalendarDays,
   Check,
@@ -27,6 +28,7 @@ import {
   registrarPropinaCapitan,
 } from "@/app/actions/operacion";
 import CheckInModal from "@/app/dashboard/components/CheckInModal";
+import ReportarIncidenciaModal from "@/app/dashboard/components/ReportarIncidenciaModal";
 import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
 import {
   METODOS_COBRO_SALDO,
@@ -73,6 +75,7 @@ export default function CapitanPage() {
   const [error, setError] = useState<string | null>(null);
   const [cobrando, setCobrando] = useState<string | null>(null);
   const [checkIn, setCheckIn] = useState<SalidaOperacion | null>(null);
+  const [incidenciaPara, setIncidenciaPara] = useState<SalidaOperacion | null>(null);
 
   const [propinaPara, setPropinaPara] = useState<SalidaOperacion | null>(null);
   const [importePropina, setImportePropina] = useState("");
@@ -386,6 +389,14 @@ export default function CapitanPage() {
                   <Coins size={14} /> Propina
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setIncidenciaPara(salida)}
+                className="w-full text-xs font-semibold px-3 py-2.5 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/30 flex items-center justify-center gap-1"
+              >
+                <AlertTriangle size={14} /> Reportar incidencia
+              </button>
             </article>
           );
         })
@@ -487,6 +498,18 @@ export default function CapitanPage() {
           titulo={`${checkIn.barco_nombre ?? 'Barco'} · ${formatearFranja(checkIn)}`}
           onClose={() => setCheckIn(null)}
           onDone={() => void cargarSalidas()}
+        />
+      )}
+
+      {incidenciaPara && (
+        <ReportarIncidenciaModal
+          reservaId={incidenciaPara.reserva_id}
+          titulo={`${incidenciaPara.barco_nombre ?? 'Barco'} · ${formatearFranja(incidenciaPara)}`}
+          onClose={() => setIncidenciaPara(null)}
+          onDone={() => {
+            toast.success('Incidencia reportada: agencia y armador han sido avisados.');
+            void cargarSalidas();
+          }}
         />
       )}
 

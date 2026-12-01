@@ -1,7 +1,12 @@
 import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
-import PanelAdmin, { type AcuerdoAdmin, type ConfigAdmin, type EmpresaAdmin } from './PanelAdmin';
+import PanelAdmin, {
+  type AcuerdoAdmin,
+  type ConfigAdmin,
+  type EmpresaAdmin,
+  type EventoArm,
+} from './PanelAdmin';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +24,7 @@ export default async function AdminPage() {
 
   const admin = createAdminClient();
 
-  const [empresasRes, membresiasRes, usuariosRes, configArmadorRes, politicasRes, acuerdosRes, configRes] =
+  const [empresasRes, membresiasRes, usuariosRes, configArmadorRes, politicasRes, acuerdosRes, configRes, eventosRes] =
     await Promise.all([
       admin
         .from('empresas')
@@ -40,6 +45,13 @@ export default async function AdminPage() {
         .select('tasa_reserva, pct_comision_extras, quien_asume_stripe')
         .limit(1)
         .maybeSingle(),
+      admin
+        .from('automatizaciones_log')
+        .select(
+          'id, tipo_evento, entidad_tipo, entidad_id, destinatario_email, estado, detalle, ejecutado_el'
+        )
+        .order('ejecutado_el', { ascending: false })
+        .limit(40),
     ]);
 
   const usuariosPorId = new Map(
@@ -101,5 +113,16 @@ export default async function AdminPage() {
     quienAsumeStripe: configRes.data?.quien_asume_stripe ?? 'empresa',
   };
 
-  return <PanelAdmin empresas={empresas} acuerdos={acuerdos} config={config} />;
+  const eventos: EventoArm[] = (eventosRes.data ?? []).map((evento) => ({
+    id: evento.id,
+    tipoEvento: evento.tipo_evento,
+    entidadTipo: evento.entidad_tipo,
+    entidadId: evento.entidad_id,
+    destinatarioEmail: evento.destinatario_email,
+    estado: evento.estado,
+    ejecutadoEl: evento.ejecutado_el,
+    detalle: (evento.detalle ?? {}) as Record<string, unknown>,
+  }));
+
+  return <PanelAdmin empresas={empresas} acuerdos={acuerdos} config={config} eventos={eventos} />;
 }

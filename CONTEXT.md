@@ -55,8 +55,10 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       "Superyacht Charter". La verificación E2E del piloto queda descrita en §6.4.
 - [ ] **Fase 4 — Escala y autoservicio** — **en curso** (2026-12-01): panel admin
       sin-SQL (empresas, usuarios/membresías, acuerdos y parámetros), alta de
-      colaboradores por el coordinador, guía interactiva por rol y ajuste
-      responsive. Queda pendiente para cerrar la fase: CSP con nonces, rate
+      colaboradores por el coordinador, guía interactiva por rol, ajuste
+      responsive y **motor de automatizaciones ARM** (`0021`: alertas
+      operativas cada 15 min, cron de emails 24 h e incidencias con enrutamiento
+      automático). Queda pendiente para cerrar la fase: CSP con nonces, rate
       limiting en almacén compartido y migración del resto de pantallas internas
       al tema luminoso (ver §6.2 y §6.6).
 
@@ -64,9 +66,9 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
 
-- **37 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
-  `mensajes` cuentan como dos) más `temporadas` y `publicaciones_marketing`,
-  conservadas a propósito (ver §6.6).
+- **38 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+  `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing` y
+  `automatizaciones_log`, conservadas/añadidas a propósito (ver §6.2 y §6.6).
 - `membresias` (N:M usuario–empresa, v3 §4 #3) poblada: los 3 usuarios semilla
   están vinculados a **IMA Club** con `puesto` heredado de `usuarios.role` y
   `activo = true`. `empresas` tiene **IMA Club** (agencia) y **Marc** (armador).
@@ -677,6 +679,72 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   (azul, esmeralda, ámbar, rojo, degradados) conservan su texto blanco.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 4 — Motor de automatizaciones ARM e incidencias operativas (`0021`)**
+
+- **`0021_fase4_motor_automatizaciones_arm.sql`**:
+  - `public.automatizaciones_log` (`id`, `tipo_evento`, `entidad_tipo`,
+    `entidad_id`, `destinatario_email`, `estado`, `detalle` jsonb,
+    `ejecutado_el`) con **índice único `(tipo_evento, entidad_id)`**: ninguna
+    alerta ni recordatorio puede ejecutarse dos veces para la misma entidad.
+    RLS cerrado (`REVOKE ALL` a `anon`; `SELECT` solo admin de plataforma) y
+    escritura reservada a la service role / funciones `SECURITY DEFINER`.
+  - `public.arm_detectar_alertas_operativas()` (`SECURITY DEFINER`,
+    `search_path = ''`, `EXECUTE` solo `service_role`), idempotente vía
+    `ON CONFLICT (tipo_evento, entidad_id) DO NOTHING`:
+    1. reservas `confirmada` que zarpan en **≤ 48 h** sin
+       `assigned_captain_id` → notificación urgente a los coordinadores del
+       armador (fallback: todos los miembros activos);
+    2. `documentos_trabajador` a **30 días** (`documento_30d`), **7 días**
+       (`documento_7d`) o ya vencidos (`documento_vencido`) → aviso a los
+       coordinadores de la empresa del trabajador;
+    3. bloqueos `tbc` con menos de **15 minutos** de `expires_at` → aviso a
+       todos los usuarios activos de la agencia propietaria.
+    Cada alerta registra `detalle` (barco, fecha, franja, documento, etc.) y el
+    número de `notificados`.
+  - Helpers en el esquema `private`: `arm_usuarios_empresa()` (coordinadores con
+    fallback a todos los activos) y `arm_notificar_empresa()`.
+  - Job `pg_cron` **`arm-alertas-operativas-cada-15m`** (`*/15 * * * *`) con
+    `cron.unschedule` previo: reaplicar la migración no duplica ejecuciones.
+  - `incidencias` gana `tipo` (`meteorologia`, `averia`, `retraso_cliente`,
+    `otro`), `es_fuerza_mayor` y `updated_at`, conservando `description` /
+    `reservation_id` por compatibilidad (§6.6). Se añade índice
+    `(reservation_id, created_at DESC)`.
+- **Verificación vía MCP**: `cron.job` con el job activo, primera ejecución crea
+  **1** alerta (`salida_sin_capitan_48h` de la reserva del 2026-12-02) y la
+  segunda devuelve **0** con el mismo total en `automatizaciones_log`.
+- **`utils/emails.ts`**: dos plantillas nuevas en inglés con el branding de la
+  agencia y degradación elegante sin `RESEND_API_KEY`:
+  `enviarRecordatorioPreCharter24h` (fecha, hora, **puerto**, **saldo pendiente
+  a abonar en puerto** y QR de embarque) y `enviarSeguimientoPostCharter24h`
+  (agradecimiento + invitación a valorar la experiencia por email). Loader común
+  con service role (`cargarContextoReservaArm`) que calcula el saldo con
+  `total_price − pagos completados`.
+- **`GET /api/cron/arm-emails`** (`runtime = 'nodejs'`, `maxDuration = 60`):
+  reservas `confirmada` de **mañana** → recordatorio; `completada` de **ayer** →
+  seguimiento (fechas en `Europe/Madrid`). Autorización por
+  `Authorization: Bearer ${CRON_SECRET}` (o sesión admin si el secreto no
+  existe). Cada envío se **reclama** insertando en `automatizaciones_log` con
+  `estado = 'pendiente'` (el índice único evita duplicados); luego se actualiza
+  a `ejecutado`/`error` con `destinatario_email`, `email_id` y `motivo`. Los
+  errores se reintentan en la pasada siguiente. `vercel.json` programa
+  `0 9 * * *` (09:00 UTC).
+- **`app/actions/incidencias.ts`** (Zod + `ResultadoAccion`):
+  `abrirIncidencia` valida acceso con RLS (`private.reserva_accesible`), exige
+  armador/agencia/equipo asignado/admin, guarda la incidencia con el cliente de
+  sesión y **enruta** la notificación a la agencia propietaria y al armador con
+  service role (la tabla `notificaciones` solo permite insertar para uno mismo).
+  Registra `incidencia_abierta` en `automatizaciones_log`. `resolverIncidencia`
+  solo permite cerrar al admin, al armador o a su coordinador (`status =
+  'resuelta'`, `resolved_by`) y avisa al autor. Constantes compartidas en
+  `utils/incidencias.ts`.
+- **UI**: `ReportarIncidenciaModal` compartido (tipo, descripción, marca de
+  fuerza mayor) integrado en `/dashboard/operacion` y `/dashboard/capitan`.
+  `/dashboard/admin` añade la pestaña **“Automatizaciones ARM”** con las 4
+  automatizaciones activas y los últimos 40 eventos de `automatizaciones_log`
+  (evento, detalle, destinatario y estado).
+- Tipos regenerados (`npm run db:types`: 38 tablas, 14 funciones), snapshot
+  actualizado y `npx tsc --noEmit` + `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`
@@ -781,6 +849,31 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
     el portal y cabeceras HTTP. Detalle en §6.2 «Fase 3 — Hardening de seguridad».
     Queda para Fase 4: mover el rate limit a un almacén compartido
     (Redis/Upstash) y añadir CSP con nonces.
+
+### Fase 4 — Motor ARM e incidencias operativas (`0021`)
+
+1. ✅ **Motor de alertas operativas**: tabla `automatizaciones_log` con índice
+   único de idempotencia, función `arm_detectar_alertas_operativas()` y job
+   `pg_cron` `arm-alertas-operativas-cada-15m`. Verificado vía MCP: la primera
+   ejecución creó la alerta de salida sin capitán y la segunda devolvió 0.
+2. ✅ **Emails ARM 24 h**: plantillas `enviarRecordatorioPreCharter24h` y
+   `enviarSeguimientoPostCharter24h` con branding y QR; `GET
+   /api/cron/arm-emails` protegido con `CRON_SECRET` (o admin) e idempotente por
+   `automatizaciones_log`; `vercel.json` con el cron diario `0 9 * * *`.
+3. ✅ **Incidencias operativas**: `app/actions/incidencias.ts` (Zod) con
+   enrutamiento automático a agencia + armador, cierre reservado a
+   armador/coordinador/admin, formulario rápido en Operación y Vista capitán y
+   panel “Automatizaciones ARM” en `/dashboard/admin`.
+4. ⏳ **Variables de entorno del cron**: `CRON_SECRET` y `RESEND_API_KEY` en
+   Vercel (Production y Preview). Sin `CRON_SECRET` el endpoint acepta sesión de
+   admin; sin `RESEND_API_KEY` responde `ok: false` con motivo y no envía nada.
+5. ⏳ **Prueba E2E de los emails ARM**: una reserva `confirmada` para mañana y
+   una `completada` de ayer, ejecutar el endpoint y comprobar el correo en
+   Resend, el QR del pase y que una segunda ejecución devuelve
+   `omitidos` (idempotencia).
+6. ⏳ **Aviso al coordinador por email**: hoy las alertas operativas crean
+   `notificaciones` internas (campana del dashboard); si se quiere email/Slack
+   del coordinador, reutilizar `utils/emails.ts` desde el job.
 
 ### Pasos de verificación del piloto (Fase 3 — IMA Club + Marc)
 

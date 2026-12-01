@@ -113,6 +113,39 @@ export type Database = {
           },
         ]
       }
+      automatizaciones_log: {
+        Row: {
+          id: string
+          tipo_evento: string
+          entidad_tipo: string
+          entidad_id: string
+          destinatario_email: string | null
+          estado: string
+          detalle: Json
+          ejecutado_el: string
+        }
+        Insert: {
+          id?: string
+          tipo_evento: string
+          entidad_tipo: string
+          entidad_id: string
+          destinatario_email?: string | null
+          estado?: string
+          detalle?: Json
+          ejecutado_el?: string
+        }
+        Update: {
+          id?: string
+          tipo_evento?: string
+          entidad_tipo?: string
+          entidad_id?: string
+          destinatario_email?: string | null
+          estado?: string
+          detalle?: Json
+          ejecutado_el?: string
+        }
+        Relationships: []
+      }
       barcos: {
         Row: {
           id: string
@@ -781,6 +814,9 @@ export type Database = {
           status: Database["public"]["Enums"]["incident_status"] | null
           resolved_by: string | null
           created_at: string | null
+          tipo: string
+          es_fuerza_mayor: boolean
+          updated_at: string
         }
         Insert: {
           id?: string
@@ -791,6 +827,9 @@ export type Database = {
           status?: Database["public"]["Enums"]["incident_status"] | null
           resolved_by?: string | null
           created_at?: string | null
+          tipo?: string
+          es_fuerza_mayor?: boolean
+          updated_at?: string
         }
         Update: {
           id?: string
@@ -801,6 +840,9 @@ export type Database = {
           status?: Database["public"]["Enums"]["incident_status"] | null
           resolved_by?: string | null
           created_at?: string | null
+          tipo?: string
+          es_fuerza_mayor?: boolean
+          updated_at?: string
         }
         Relationships: [
           {
@@ -1780,6 +1822,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      arm_detectar_alertas_operativas: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       confirmar_pago_propuesta: {
         Args: { p_propuesta_id: string; p_pagos: Json }
         Returns: {

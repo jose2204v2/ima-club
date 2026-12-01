@@ -18,6 +18,8 @@ export type ResultadoEmail = {
   enviado: boolean;
   motivo?: string;
   id?: string | null;
+  /** Email del cliente al que se ha intentado enviar (para `automatizaciones_log`). */
+  destinatario?: string | null;
 };
 
 /** Indica si el entorno puede enviar emails. */
@@ -69,6 +71,9 @@ const formatearFecha = (fecha: string) => {
 
 const formatearHora = (hora: string | null) => (hora ? hora.slice(0, 5) : '');
 
+const formatearImporte = (importe: number) =>
+  new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'EUR' }).format(importe);
+
 type Branding = {
   nombre: string;
   logo: string | null;
@@ -88,6 +93,36 @@ const BRANDING_POR_DEFECTO: Branding = {
   contactoNombre: null,
   contactoTelefono: null,
 };
+
+type EmpresaBranding = {
+  nombre: string;
+  brand_logo_url: string | null;
+  brand_color: string | null;
+  email_from: string | null;
+  cliente_contacto_nombre: string | null;
+  cliente_contacto_email: string | null;
+  cliente_contacto_telefono: string | null;
+} | null;
+
+/** Construye el branding del email desde la empresa emisora (v3 §3.1 y §11). */
+function brandingDeEmpresa(empresa: EmpresaBranding): Branding {
+  return {
+    nombre: empresa?.nombre ?? BRANDING_POR_DEFECTO.nombre,
+    logo: empresa?.brand_logo_url ?? null,
+    color: empresa?.brand_color ?? BRANDING_POR_DEFECTO.color,
+    emailFrom: empresa?.email_from ?? null,
+    contactoEmail: empresa?.cliente_contacto_email ?? null,
+    contactoNombre: empresa?.cliente_contacto_nombre ?? null,
+    contactoTelefono: empresa?.cliente_contacto_telefono ?? null,
+  };
+}
+
+/** Remitente con branding: usa el `email_from` de la empresa o el de pruebas de Resend. */
+function remitenteDe(branding: Branding): string {
+  return branding.emailFrom
+    ? `${branding.nombre} <${branding.emailFrom}>`
+    : `${branding.nombre} <onboarding@resend.dev>`;
+}
 
 /**
  * Envía al cliente el email de confirmación con su QR de embarque (v3 §11).
@@ -163,15 +198,7 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
       .limit(1)
       .maybeSingle();
 
-    const branding: Branding = {
-      nombre: empresa?.nombre ?? BRANDING_POR_DEFECTO.nombre,
-      logo: empresa?.brand_logo_url ?? null,
-      color: empresa?.brand_color ?? BRANDING_POR_DEFECTO.color,
-      emailFrom: empresa?.email_from ?? null,
-      contactoEmail: empresa?.cliente_contacto_email ?? null,
-      contactoNombre: empresa?.cliente_contacto_nombre ?? null,
-      contactoTelefono: empresa?.cliente_contacto_telefono ?? null,
-    };
+    const branding: Branding = brandingDeEmpresa(empresa ?? null);
 
     const checkinUrl = urlCheckin(reserva.checkin_token);
     const nombreCliente = [cliente.nombre, cliente.apellidos].filter(Boolean).join(' ');
@@ -188,9 +215,7 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
       checkinUrl,
     });
 
-    const remitente = branding.emailFrom
-      ? `${branding.nombre} <${branding.emailFrom}>`
-      : `${branding.nombre} <onboarding@resend.dev>`;
+    const remitente = remitenteDe(branding);
 
     const { data, error } = await resend().emails.send({
       from: remitente,
@@ -202,7 +227,7 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
       )}\nTime: ${reserva.clave_franja}\n\nBoarding pass: ${checkinUrl}\n\nSee you on board!`,
     });
 
-    if (error) return { enviado: false, motivo: error.message };
+    if (error) return { enviado: false, motivo: error.message, destinatario: cliente.email };
 
     await admin
       .from('reservas')
@@ -210,7 +235,7 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
       .eq('id', reservaId)
       .is('email_confirmacion_el', null);
 
-    return { enviado: true, id: data?.id ?? null };
+    return { enviado: true, id: data?.id ?? null, destinatario: cliente.email };
   } catch (error) {
     return {
       enviado: false,
@@ -229,6 +254,223 @@ type DatosConfirmacion = {
   horaFin: string | null;
   checkinUrl: string;
 };
+
+/** Datos comunes de una reserva para los emails de automatización ARM. */
+type ContextoReservaArm = {
+  reservaId: string;
+  estado: string;
+  fecha: string;
+  claveFranja: string;
+  horaInicio: string | null;
+  horaFin: string | null;
+  puerto: string | null;
+  barcoNombre: string;
+  clienteNombre: string;
+  clienteEmail: string;
+  branding: Branding;
+  checkinUrl: string;
+  saldoPendiente: number;
+  propuestaId: string | null;
+};
+
+/**
+ * Carga con service role todo lo necesario para los emails ARM 24 h.
+ * Devuelve `motivo` cuando no se puede enviar (sin reserva, sin email…).
+ */
+async function cargarContextoReservaArm(
+  reservaId: string
+): Promise<{ contexto?: ContextoReservaArm; motivo?: string }> {
+  const admin = createAdminClient();
+
+  const { data: reserva } = await admin
+    .from('reservas')
+    .select(
+      'id, status, fecha, clave_franja, proposal_id, cliente_id, barco_id, checkin_token, total_price'
+    )
+    .eq('id', reservaId)
+    .maybeSingle();
+
+  if (!reserva) return { motivo: 'Reserva no encontrada' };
+
+  const { data: propuesta } = reserva.proposal_id
+    ? await admin
+        .from('propuestas')
+        .select('agencia_id, barco_id')
+        .eq('id', reserva.proposal_id)
+        .maybeSingle()
+    : { data: null };
+
+  const barcoId = propuesta?.barco_id ?? reserva.barco_id ?? null;
+  const agenciaId = propuesta?.agencia_id ?? null;
+
+  const { data: barco } = barcoId
+    ? await admin.from('barcos').select('nombre, empresa_id').eq('id', barcoId).maybeSingle()
+    : { data: null };
+
+  const empresaBrandingId = agenciaId ?? barco?.empresa_id ?? null;
+
+  const { data: empresa } = empresaBrandingId
+    ? await admin
+        .from('empresas')
+        .select(
+          'nombre, email_from, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono'
+        )
+        .eq('id', empresaBrandingId)
+        .maybeSingle()
+    : { data: null };
+
+  const { data: cliente } = reserva.cliente_id
+    ? await admin
+        .from('clientes')
+        .select('nombre, apellidos, email')
+        .eq('id', reserva.cliente_id)
+        .maybeSingle()
+    : { data: null };
+
+  if (!cliente?.email) return { motivo: 'El cliente no tiene email' };
+
+  const { data: franja } = await admin
+    .from('franjas_horarias')
+    .select('hora_inicio, hora_fin, puerto')
+    .eq('clave', reserva.clave_franja)
+    .order('empresa_id', { nullsFirst: true })
+    .limit(1)
+    .maybeSingle();
+
+  const { data: pagos } = await admin
+    .from('pagos')
+    .select('amount')
+    .eq('reserva_id', reserva.id)
+    .eq('status', 'completado');
+
+  const pagado = (pagos ?? []).reduce((total, pago) => total + Number(pago.amount ?? 0), 0);
+  const saldoPendiente = Math.max(Number(reserva.total_price ?? 0) - pagado, 0);
+
+  return {
+    contexto: {
+      reservaId: reserva.id,
+      estado: reserva.status ?? '',
+      fecha: reserva.fecha,
+      claveFranja: reserva.clave_franja,
+      horaInicio: franja?.hora_inicio ?? null,
+      horaFin: franja?.hora_fin ?? null,
+      puerto: franja?.puerto ?? null,
+      barcoNombre: barco?.nombre ?? 'Your boat',
+      clienteNombre: [cliente.nombre, cliente.apellidos].filter(Boolean).join(' '),
+      clienteEmail: cliente.email,
+      branding: brandingDeEmpresa(empresa ?? null),
+      checkinUrl: urlCheckin(reserva.checkin_token),
+      saldoPendiente,
+      propuestaId: reserva.proposal_id ?? null,
+    },
+  };
+}
+
+/**
+ * Recordatorio 24 h antes del charter (v3 §11): puerto, horario, saldo pendiente
+ * a abonar en puerto y el pase QR de embarque.
+ */
+export async function enviarRecordatorioPreCharter24h(reservaId: string): Promise<ResultadoEmail> {
+  if (!emailsConfigurados()) {
+    return { enviado: false, motivo: 'RESEND_API_KEY no configurada' };
+  }
+
+  try {
+    const { contexto, motivo } = await cargarContextoReservaArm(reservaId);
+    if (!contexto) return { enviado: false, motivo };
+
+    if (contexto.estado !== 'confirmada') {
+      return {
+        enviado: false,
+        motivo: `La reserva está en estado ${contexto.estado || 'desconocido'}`,
+        destinatario: contexto.clienteEmail,
+      };
+    }
+
+    const html = plantillaRecordatorio(contexto);
+    const { data, error } = await resend().emails.send({
+      from: remitenteDe(contexto.branding),
+      to: contexto.clienteEmail,
+      subject: `Your charter is tomorrow · ${contexto.barcoNombre} · ${formatearFecha(
+        contexto.fecha
+      )}`,
+      html,
+      text: `Your charter is tomorrow.\n\nBoat: ${contexto.barcoNombre}\nDate: ${formatearFecha(
+        contexto.fecha
+      )}\nTime: ${contexto.claveFranja}\nPort: ${contexto.puerto ?? 'See you at the port'}\n${
+        contexto.saldoPendiente > 0
+          ? `Balance to pay on board: ${formatearImporte(contexto.saldoPendiente)}\n`
+          : ''
+      }\nBoarding pass: ${contexto.checkinUrl}\n\nSee you on board!`,
+    }, { idempotencyKey: `recordatorio-pre-charter/${reservaId}` });
+
+    if (error) {
+      return {
+        enviado: false,
+        motivo: error.message,
+        destinatario: contexto.clienteEmail,
+      };
+    }
+
+    return { enviado: true, id: data?.id ?? null, destinatario: contexto.clienteEmail };
+  } catch (error) {
+    return {
+      enviado: false,
+      motivo: error instanceof Error ? error.message : 'Error desconocido al enviar el recordatorio',
+    };
+  }
+}
+
+/**
+ * Seguimiento 24 h después del charter (v3 §11): agradecimiento e invitación a
+ * valorar la experiencia respondiendo al email o escribiendo a la agencia.
+ */
+export async function enviarSeguimientoPostCharter24h(reservaId: string): Promise<ResultadoEmail> {
+  if (!emailsConfigurados()) {
+    return { enviado: false, motivo: 'RESEND_API_KEY no configurada' };
+  }
+
+  try {
+    const { contexto, motivo } = await cargarContextoReservaArm(reservaId);
+    if (!contexto) return { enviado: false, motivo };
+
+    if (contexto.estado !== 'completada' && contexto.estado !== 'pagada') {
+      return {
+        enviado: false,
+        motivo: `La reserva está en estado ${contexto.estado || 'desconocido'}`,
+        destinatario: contexto.clienteEmail,
+      };
+    }
+
+    const html = plantillaSeguimiento(contexto);
+    const { data, error } = await resend().emails.send({
+      from: remitenteDe(contexto.branding),
+      to: contexto.clienteEmail,
+      subject: `Thank you for sailing with ${contexto.branding.nombre}`,
+      html,
+      text: `Thank you for sailing with us.\n\nWe hope you enjoyed ${contexto.barcoNombre} on ${formatearFecha(
+        contexto.fecha
+      )}.\n\nWe would love to hear how it went: reply to this email and tell us your favourite moment.\n\nSee you on board again soon!`,
+    }, { idempotencyKey: `seguimiento-post-charter/${reservaId}` });
+
+    if (error) {
+      return {
+        enviado: false,
+        motivo: error.message,
+        destinatario: contexto.clienteEmail,
+      };
+    }
+
+    return { enviado: true, id: data?.id ?? null, destinatario: contexto.clienteEmail };
+  } catch (error) {
+    return {
+      enviado: false,
+      motivo: error instanceof Error ? error.message : 'Error desconocido al enviar el seguimiento',
+    };
+  }
+}
+
+
 
 /** Plantilla del email de confirmación (inglés por defecto, v3 §11). */
 function plantillaConfirmacion(datos: DatosConfirmacion): string {
@@ -328,4 +570,238 @@ function plantillaConfirmacion(datos: DatosConfirmacion): string {
   </body>
 </html>`;
 }
+
+/* =============================================================================
+ * Plantillas ARM 24 h (recordatorio previo y seguimiento posterior)
+ * ============================================================================= */
+
+/** Cabecera con el branding de la agencia emisora. */
+function cabeceraMarca(branding: Branding): string {
+  const logo = branding.logo
+    ? `<img src="${escapar(branding.logo)}" alt="${escapar(
+        branding.nombre
+      )}" style="max-height:48px;display:block;margin:0 auto 12px;" />`
+    : '';
+
+  return `<tr>
+    <td style="background:${branding.color};padding:24px;text-align:center;color:#ffffff;">
+      ${logo}
+      <p style="margin:0;font-size:18px;font-weight:bold;letter-spacing:0.02em;">${escapar(
+        branding.nombre
+      )}</p>
+    </td>
+  </tr>`;
+}
+
+/** Línea de contacto del cliente con los datos de la agencia. */
+function bloqueContacto(branding: Branding): string {
+  const contacto = [
+    branding.contactoNombre ? escapar(branding.contactoNombre) : null,
+    branding.contactoEmail
+      ? `<a href="mailto:${escapar(branding.contactoEmail)}" style="color:${
+          branding.color
+        };text-decoration:none;">${escapar(branding.contactoEmail)}</a>`
+      : null,
+    branding.contactoTelefono ? escapar(branding.contactoTelefono) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return contacto
+    ? `<p style="margin:0 0 8px;font-size:13px;color:#334155;"><strong>Contact:</strong> ${contacto}</p>`
+    : '';
+}
+
+/** Pie común de los emails ARM. */
+function pieEmail(branding: Branding, texto: string): string {
+  return `<tr>
+    <td style="padding:16px 28px 24px;border-top:1px solid #e2e8f0;">
+      <p style="margin:0;font-size:11px;color:#94a3b8;line-height:1.5;text-align:center;">
+        ${escapar(texto)} · ${escapar(branding.nombre)}
+      </p>
+    </td>
+  </tr>`;
+}
+
+/** Recordatorio 24 h antes del charter (inglés por defecto, v3 §11). */
+function plantillaRecordatorio(datos: ContextoReservaArm): string {
+  const { branding, clienteNombre, barcoNombre, fecha, claveFranja, horaInicio, horaFin, puerto } =
+    datos;
+
+  const horario =
+    horaInicio && horaFin ? `${formatearHora(horaInicio)} – ${formatearHora(horaFin)}` : claveFranja;
+
+  const qr = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+    datos.checkinUrl
+  )}`;
+
+  const saldo =
+    datos.saldoPendiente > 0
+      ? `<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:16px;margin-bottom:20px;">
+           <p style="margin:0 0 4px;font-size:12px;font-weight:bold;letter-spacing:0.06em;text-transform:uppercase;color:#92400e;">Balance due on board</p>
+           <p style="margin:0;font-size:22px;font-weight:bold;color:#0f172a;">${formatearImporte(
+             datos.saldoPendiente
+           )}</p>
+           <p style="margin:6px 0 0;font-size:12px;color:#92400e;line-height:1.5;">Please settle the remaining balance with the crew on the day of your charter.</p>
+         </div>`
+      : `<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:14px;margin-bottom:20px;">
+           <p style="margin:0;font-size:13px;color:#065f46;">Your charter is fully paid. Nothing to pay on board.</p>
+         </div>`;
+
+  return `<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:0;background:#f1f5f9;font-family:Helvetica,Arial,sans-serif;color:#0f172a;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+            ${cabeceraMarca(branding)}
+            <tr>
+              <td style="padding:28px 28px 8px;">
+                <h1 style="margin:0 0 8px;font-size:22px;">Your charter is tomorrow ⚓</h1>
+                <p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#334155;">
+                  Hi ${escapar(clienteNombre || 'there')}, we are looking forward to welcoming you on board. Here is everything you need for tomorrow.
+                </p>
+
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:20px;">
+                  <tr>
+                    <td style="padding:4px 0;font-size:13px;color:#64748b;">Boat</td>
+                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                      barcoNombre
+                    )}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:4px 0;font-size:13px;color:#64748b;">Date</td>
+                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                      formatearFecha(fecha)
+                    )}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:4px 0;font-size:13px;color:#64748b;">Time</td>
+                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                      horario
+                    )}</td>
+                  </tr>
+                  ${
+                    puerto
+                      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Port</td><td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                          puerto
+                        )}</td></tr>`
+                      : ''
+                  }
+                </table>
+
+                ${saldo}
+
+                <div style="text-align:center;padding:16px;border:1px dashed #cbd5e1;border-radius:12px;margin-bottom:20px;">
+                  <p style="margin:0 0 12px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">Your boarding pass</p>
+                  <img src="${qr}" alt="Boarding QR" width="200" height="200" style="display:block;margin:0 auto 12px;border-radius:8px;" />
+                  <a href="${escapar(
+                    datos.checkinUrl
+                  )}" style="font-size:13px;color:${branding.color};text-decoration:none;word-break:break-all;">${escapar(
+                    datos.checkinUrl
+                  )}</a>
+                  <p style="margin:12px 0 0;font-size:12px;color:#64748b;line-height:1.5;">Show this QR to the crew when boarding. Please arrive 15 minutes before departure.</p>
+                </div>
+
+                ${bloqueContacto(branding)}
+
+                <p style="margin:0 0 24px;font-size:13px;color:#64748b;line-height:1.5;">
+                  Pack sunscreen, swimwear and your favourite playlist. If anything changes, contact us as soon as possible.
+                </p>
+              </td>
+            </tr>
+            ${pieEmail(branding, 'You are receiving this reminder because you have a confirmed charter')}
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+/** Seguimiento 24 h después del charter (inglés por defecto, v3 §11). */
+function plantillaSeguimiento(datos: ContextoReservaArm): string {
+  const { branding, clienteNombre, barcoNombre, fecha, claveFranja, puerto } = datos;
+
+  const contacto = branding.contactoEmail
+    ? `<a href="mailto:${escapar(branding.contactoEmail)}?subject=${encodeURIComponent(
+        `My charter on ${formatearFecha(fecha)}`
+      )}" style="display:inline-block;background:${branding.color};color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 22px;border-radius:10px;margin:4px 0 18px;">
+         Share your experience
+       </a>`
+    : `<p style="margin:0 0 18px;font-size:14px;color:#334155;line-height:1.6;">
+         Just reply to this email and tell us your favourite moment — it goes straight to our team.
+       </p>`;
+
+  return `<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:0;background:#f1f5f9;font-family:Helvetica,Arial,sans-serif;color:#0f172a;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+            ${cabeceraMarca(branding)}
+            <tr>
+              <td style="padding:28px 28px 8px;text-align:center;">
+                <h1 style="margin:0 0 8px;font-size:22px;">Thank you for sailing with us 🌊</h1>
+                <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#334155;text-align:left;">
+                  Hi ${escapar(clienteNombre || 'there')}, we hope you had a wonderful day on board
+                  ${escapar(barcoNombre)}. Thank you for choosing ${escapar(branding.nombre)}.
+                </p>
+
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:22px;text-align:left;">
+                  <tr>
+                    <td style="padding:4px 0;font-size:13px;color:#64748b;">Boat</td>
+                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                      barcoNombre
+                    )}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:4px 0;font-size:13px;color:#64748b;">Date</td>
+                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                      formatearFecha(fecha)
+                    )}</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:4px 0;font-size:13px;color:#64748b;">Charter</td>
+                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                      claveFranja
+                    )}</td>
+                  </tr>
+                  ${
+                    puerto
+                      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Port</td><td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                          puerto
+                        )}</td></tr>`
+                      : ''
+                  }
+                </table>
+
+                <h2 style="margin:0 0 8px;font-size:17px;text-align:left;">How was your experience?</h2>
+                <p style="margin:0 0 16px;font-size:14px;color:#334155;line-height:1.6;text-align:left;">
+                  Your opinion helps the crew and the whole team keep improving every charter. Tell us
+                  what you loved, what we can do better and whether you would sail with us again.
+                </p>
+
+                ${contacto}
+
+                ${bloqueContacto(branding)}
+
+                <p style="margin:0 0 24px;font-size:13px;color:#64748b;line-height:1.5;text-align:left;">
+                  We would love to welcome you back on board in Ibiza very soon.
+                </p>
+              </td>
+            </tr>
+            ${pieEmail(branding, 'You are receiving this email after your charter with us')}
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+
+
 

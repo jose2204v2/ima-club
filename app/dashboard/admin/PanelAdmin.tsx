@@ -4,12 +4,16 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
+  AlertTriangle,
   Building2,
   CircleDollarSign,
+  Clock,
   Handshake,
   LoaderCircle,
+  Mail,
   Plus,
   ShieldCheck,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import {
@@ -68,7 +72,73 @@ export type ConfigAdmin = {
   quienAsumeStripe: string;
 };
 
-type Pestana = 'empresas' | 'usuarios' | 'parametros';
+/** Evento ejecutado por el motor ARM (`automatizaciones_log`). */
+export type EventoArm = {
+  id: string;
+  tipoEvento: string;
+  entidadTipo: string;
+  entidadId: string;
+  destinatarioEmail: string | null;
+  estado: string;
+  ejecutadoEl: string;
+  detalle: Record<string, unknown>;
+};
+
+type Pestana = 'empresas' | 'usuarios' | 'parametros' | 'automatizaciones';
+
+const ETIQUETA_EVENTO_ARM: Record<string, string> = {
+  salida_sin_capitan_48h: 'Salida sin capitán (48 h)',
+  documento_30d: 'Documento a 30 días',
+  documento_7d: 'Documento a 7 días',
+  documento_vencido: 'Documento vencido',
+  tbc_por_expirar: 'TBC a punto de expirar',
+  recordatorio_pre_charter_24h: 'Recordatorio pre-charter 24 h',
+  seguimiento_post_charter_24h: 'Seguimiento post-charter 24 h',
+  incidencia_abierta: 'Incidencia abierta',
+  incidencia_resuelta: 'Incidencia resuelta',
+};
+
+/** Fecha/hora determinista (Europe/Madrid) sin depender del ICU del navegador. */
+function formatearFechaHoraArm(iso: string): string {
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return iso;
+
+  const partes = new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'Europe/Madrid',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(fecha);
+
+  const valor = (tipo: Intl.DateTimeFormatPartTypes) =>
+    partes.find((parte) => parte.type === tipo)?.value ?? '';
+
+  return `${valor('day')}/${valor('month')}/${valor('year')} ${valor('hour')}:${valor('minute')}`;
+}
+
+/** Resumen legible del `detalle` jsonb de un evento ARM. */
+function resumenEventoArm(evento: EventoArm): string {
+  const texto = (clave: string) => {
+    const valor = evento.detalle[clave];
+    return typeof valor === 'string' && valor.trim() !== '' ? valor.trim() : null;
+  };
+
+  const fecha = texto('fecha');
+  const fechaLegible = fecha ? fecha.split('-').reverse().join('/') : null;
+
+  const partes = [
+    texto('barco'),
+    fechaLegible,
+    texto('clave_franja'),
+    texto('tipo_documento'),
+    texto('trabajador'),
+  ].filter(Boolean);
+
+  return partes.length > 0 ? partes.join(' · ') : evento.entidadId.slice(0, 8);
+}
 
 const INPUT =
   'w-full rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-sm text-lux-ink outline-none transition-colors placeholder:text-slate-400 focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20';
@@ -80,10 +150,12 @@ export default function PanelAdmin({
   empresas,
   acuerdos,
   config,
+  eventos,
 }: {
   empresas: EmpresaAdmin[];
   acuerdos: AcuerdoAdmin[];
   config: ConfigAdmin;
+  eventos: EventoArm[];
 }) {
   const router = useRouter();
   const [pestana, setPestana] = useState<Pestana>('empresas');
@@ -250,6 +322,7 @@ export default function PanelAdmin({
     { id: 'empresas', label: 'Empresas', icon: Building2 },
     { id: 'usuarios', label: 'Usuarios y accesos', icon: Users },
     { id: 'parametros', label: 'Parámetros y acuerdos', icon: CircleDollarSign },
+    { id: 'automatizaciones', label: 'Automatizaciones ARM', icon: Sparkles },
   ];
 
   return (
@@ -924,6 +997,131 @@ export default function PanelAdmin({
           </section>
         </div>
       )}
+
+      {pestana === 'automatizaciones' && (
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              {
+                icon: AlertTriangle,
+                titulo: 'Salidas sin capitán',
+                detalle: 'Reservas confirmadas que zarpan en menos de 48 h y siguen sin capitán.',
+                periodo: 'Cada 15 min',
+              },
+              {
+                icon: Clock,
+                titulo: 'TBC por expirar',
+                detalle: 'Aviso a la agencia cuando un bloqueo TBC tiene menos de 15 min.',
+                periodo: 'Cada 15 min',
+              },
+              {
+                icon: Mail,
+                titulo: 'Emails 24 h',
+                detalle: 'Recordatorio pre-charter y seguimiento post-charter con branding.',
+                periodo: 'Diario · 09:00 UTC',
+              },
+              {
+                icon: Sparkles,
+                titulo: 'Documentación',
+                detalle: 'Avisos de titulaciones y seguros a 30 días, 7 días o ya vencidos.',
+                periodo: 'Cada 15 min',
+              },
+            ].map((automatizacion) => {
+              const Icono = automatizacion.icon;
+              return (
+                <article key={automatizacion.titulo} className="card-luxury p-5">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-lux-sea/10 text-lux-sea">
+                      <Icono size={18} />
+                    </span>
+                    <h3 className="text-sm font-semibold text-lux-ink">{automatizacion.titulo}</h3>
+                  </div>
+                  <p className="mt-3 text-xs leading-relaxed text-slate-600">
+                    {automatizacion.detalle}
+                  </p>
+                  <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-lux-sea">
+                    {automatizacion.periodo}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
+
+          <section className="card-luxury overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/8 p-5">
+              <div>
+                <h2 className="font-display text-xl font-semibold text-lux-ink">
+                  Automatizaciones ARM activas
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Últimos eventos ejecutados por el motor ARM · {eventos.length} registro(s).
+                </p>
+              </div>
+              <span className="lux-pill border-emerald-200 bg-emerald-50 text-emerald-700">
+                pg_cron + cron Vercel
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] border-collapse text-left">
+                <thead>
+                  <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <th className="px-4 py-3 font-semibold">Cuándo</th>
+                    <th className="px-4 py-3 font-semibold">Evento</th>
+                    <th className="px-4 py-3 font-semibold">Detalle</th>
+                    <th className="px-4 py-3 font-semibold">Destinatario</th>
+                    <th className="px-4 py-3 font-semibold">Estado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-900/6">
+                  {eventos.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-sm text-slate-500">
+                        Todavía no hay eventos ARM. El primer cron de alertas se ejecuta cada 15
+                        minutos.
+                      </td>
+                    </tr>
+                  ) : (
+                    eventos.map((evento) => (
+                      <tr key={evento.id} className="transition-colors hover:bg-slate-50">
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
+                          {formatearFechaHoraArm(evento.ejecutadoEl)}
+                        </td>
+                        <td className="px-4 py-3 text-sm font-semibold text-lux-ink">
+                          {ETIQUETA_EVENTO_ARM[evento.tipoEvento] ?? evento.tipoEvento}
+                          <span className="ml-2 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                            {evento.entidadTipo}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600">
+                          {resumenEventoArm(evento)}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600">
+                          {evento.destinatarioEmail ?? '—'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`lux-pill ${
+                              evento.estado === 'ejecutado'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : evento.estado === 'error'
+                                  ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                  : 'border-amber-200 bg-amber-50 text-amber-700'
+                            }`}
+                          >
+                            {evento.estado}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
+

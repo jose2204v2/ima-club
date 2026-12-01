@@ -5,6 +5,7 @@ import { createClient } from "@/utils/client";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import {
+  AlertTriangle,
   Anchor,
   CalendarDays,
   Check,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { asignarTrabajadorReserva, cobrarSaldoManual } from "@/app/actions/operacion";
 import CheckInModal from "@/app/dashboard/components/CheckInModal";
+import ReportarIncidenciaModal from "@/app/dashboard/components/ReportarIncidenciaModal";
 import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
 import {
   METODOS_COBRO_SALDO,
@@ -71,6 +73,7 @@ export default function OperacionPage() {
   const [asignando, setAsignando] = useState<string | null>(null);
   const [cobrando, setCobrando] = useState<string | null>(null);
   const [checkIn, setCheckIn] = useState<SalidaOperacion | null>(null);
+  const [incidenciaPara, setIncidenciaPara] = useState<SalidaOperacion | null>(null);
 
   const cargarSalidas = useCallback(async () => {
     setCargando(true);
@@ -386,13 +389,22 @@ export default function OperacionPage() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setCheckIn(salida)}
-                  className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2"
-                >
-                  <Check size={16} /> Check-in y firma de contrato
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCheckIn(salida)}
+                    className="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2"
+                  >
+                    <Check size={16} /> Check-in y firma de contrato
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIncidenciaPara(salida)}
+                    className="bg-amber-500/15 text-amber-200 border border-amber-500/30 hover:bg-amber-500 hover:text-[#0f172a] font-semibold py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2"
+                  >
+                    <AlertTriangle size={16} /> Reportar incidencia
+                  </button>
+                </div>
 
                 <div className="pt-3 border-t border-white/10 space-y-2">
                   <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
@@ -458,6 +470,20 @@ export default function OperacionPage() {
           }`}
           onClose={() => setCheckIn(null)}
           onDone={() => void cargarSalidas()}
+        />
+      )}
+
+      {incidenciaPara && (
+        <ReportarIncidenciaModal
+          reservaId={incidenciaPara.reserva_id}
+          titulo={`${incidenciaPara.barco_nombre ?? 'Barco'} · ${formatearFranja(
+            incidenciaPara
+          )} · ${incidenciaPara.titular ?? 'Sin titular'}`}
+          onClose={() => setIncidenciaPara(null)}
+          onDone={() => {
+            toast.success('Incidencia reportada: agencia y armador han sido avisados.');
+            void cargarSalidas();
+          }}
         />
       )}
     </div>

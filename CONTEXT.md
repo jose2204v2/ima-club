@@ -647,6 +647,36 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   colapsan y tablas con `overflow-x-auto` y `min-w` controlado.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 4 — Contraste limpio en formularios y modales internos (`globals.css`)**
+
+- **Síntoma**: dentro de `.lux-legacy` (área de contenido del dashboard y
+  `/register`) los `<select>`, `<option>`, `<input>` y `<textarea>` seguían
+  pintando fondo oscuro (`bg-slate-900`, `bg-[#0f172a]`, `bg-slate-950`,
+  `bg-black/…`) mientras el puente de tema ya había remapeado su texto a tinta
+  oscura → letra negra sobre caja negra.
+- **Controles forzados** (con `!important` para ganar a las utilidades de
+  Tailwind aplicadas en el propio elemento):
+  `.lux-legacy input:not([type='checkbox']):not([type='radio'])`, `select`,
+  `option` y `textarea` → `background-color: #ffffff`, `color: #0f172a`,
+  `border-color: rgba(15, 23, 42, 0.16)` y `color-scheme: light`. Los
+  placeholders pasan a `#64748b`, los `<option>` nativos se pintan en blanco
+  (seleccionado/hover en `#e0f2fe`), el foco usa el anillo turquesa del sistema
+  (`rgba(2,132,199,.55)` + halo), el autocompletado de Chrome mantiene el fondo
+  blanco y los campos `disabled` quedan en `#f1f5f9` con texto `#64748b`.
+- **Modales y tarjetas internas**: `bg-[#0f172a]` (y variantes `/70`–`/95`),
+  `bg-[#0B1120]`, `bg-[#111827]`, `bg-[#1e293b]` (+`/90`), `bg-slate-900`,
+  `bg-slate-950`, `bg-slate-800` y los `bg-ibiza-*` oscuros se muestran ahora
+  como superficie **blanca limpia** con borde sutil
+  `rgba(15, 23, 42, 0.12)`; las piezas secundarias (`bg-slate-900/50`, `/60`,
+  `bg-slate-800/50`, `/60`) usan tinte `#f8fafc` y las burbujas `bg-slate-700`,
+  `#eef2f7`. Se remapean también `border-slate-600/700/800/900` y
+  `divide-slate-*` a bordes sutiles.
+- **Coherencia del puente**: `bg-slate-900/800/700` salen de la lista de paneles
+  con texto blanco legítimo (ya son claros), así ningún contenedor remapeado se
+  queda con texto blanco sobre blanco. Los botones y paneles de color sólido
+  (azul, esmeralda, ámbar, rojo, degradados) conservan su texto blanco.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`

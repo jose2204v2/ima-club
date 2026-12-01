@@ -389,26 +389,128 @@ body {
   border-color: rgba(15, 23, 42, 0.07);
 }
 
-/* Paneles con hex oscuro → blanco (inputs, modales, cabeceras de tabla) */
+/* Modales, tarjetas y paneles oscuros → superficie blanca limpia.
+   Las pantallas internas siguen pintando fondos con las utilidades del tema
+   anterior (`bg-[#0f172a]`, `bg-slate-900`, `bg-slate-950`…). El texto de esas
+   mismas pantallas ya se remapeó a tinta oscura, así que el fondo debe ser
+   claro: de lo contrario queda letra negra sobre caja negra. Los `!important`
+   son deliberados, porque estas clases se aplican directamente en el elemento
+   y deben ganar a la utilidad de Tailwind. */
 .lux-legacy .bg-\[\#0f172a\],
-.lux-legacy .bg-\[\#0B1120\],
-.lux-legacy .bg-\[\#111827\] {
-  background-color: #ffffff;
-}
-.lux-legacy .bg-\[\#0f172a\]\/95,
-.lux-legacy .bg-\[\#0f172a\]\/90,
+.lux-legacy .bg-\[\#0f172a\]\/70,
 .lux-legacy .bg-\[\#0f172a\]\/80,
-.lux-legacy .bg-\[\#0f172a\]\/70 {
-  background-color: rgba(255, 255, 255, 0.97);
-}
+.lux-legacy .bg-\[\#0f172a\]\/90,
+.lux-legacy .bg-\[\#0f172a\]\/95,
+.lux-legacy .bg-\[\#0B1120\],
+.lux-legacy .bg-\[\#111827\],
+.lux-legacy .bg-\[\#1e293b\],
+.lux-legacy .bg-\[\#1e293b\]\/90,
+.lux-legacy .bg-slate-950,
+.lux-legacy .bg-slate-900,
+.lux-legacy .bg-slate-800,
 .lux-legacy .bg-ibiza-ink\/70,
 .lux-legacy .bg-ibiza-ink\/60,
 .lux-legacy .bg-ibiza-navy\/70,
 .lux-legacy .bg-ibiza-deep\/70 {
-  background-color: #ffffff;
+  background-color: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: var(--color-lux-ink);
 }
 
-/* Texto blanco legítimo: sobre botones y paneles de color sólido */
+/* Piezas secundarias de esos paneles (cabeceras de tabla, pies de modal,
+   franjas listadas, burbujas de chat): tinte claro en vez de gris oscuro. */
+.lux-legacy .bg-slate-900\/50,
+.lux-legacy .bg-slate-900\/60,
+.lux-legacy .bg-slate-800\/50,
+.lux-legacy .bg-slate-800\/60 {
+  background-color: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: var(--color-lux-ink);
+}
+.lux-legacy .bg-slate-700 {
+  background-color: #eef2f7 !important;
+  border-color: rgba(15, 23, 42, 0.1) !important;
+  color: var(--color-lux-ink);
+}
+
+/* Bordes oscuros residuales → borde sutil sobre blanco */
+.lux-legacy .border-slate-600,
+.lux-legacy .border-slate-700,
+.lux-legacy .border-slate-800,
+.lux-legacy .border-slate-900 {
+  border-color: rgba(15, 23, 42, 0.12);
+}
+.lux-legacy .divide-slate-700 > :not([hidden]) ~ :not([hidden]),
+.lux-legacy .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+/* =============================================================================
+   CONTROLES DE FORMULARIO INTERNOS · contraste limpio
+   `<select>`, `<option>`, `<input>` y `<textarea>` heredados del tema oscuro
+   conservaban `bg-slate-900` / `bg-[#0f172a]` / `bg-white/5`, mientras el texto
+   ya se había remapeado a tinta oscura. Aquí se fuerzan, en cualquier estado,
+   a superficie blanca, texto marino y borde sutil.
+   ============================================================================= */
+.lux-legacy input:not([type='checkbox']):not([type='radio']),
+.lux-legacy select,
+.lux-legacy option,
+.lux-legacy textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  -webkit-text-fill-color: currentColor;
+  color-scheme: light;
+}
+
+/* Los <option> nativos no deben heredar ningún tinte oscuro */
+.lux-legacy select option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+.lux-legacy select option:checked,
+.lux-legacy select option:hover {
+  background-color: #e0f2fe !important;
+  color: #0f172a !important;
+}
+
+/* Placeholders legibles y consistentes */
+.lux-legacy input::placeholder,
+.lux-legacy textarea::placeholder {
+  color: #64748b !important;
+  opacity: 1;
+  -webkit-text-fill-color: #64748b;
+}
+
+/* Foco: mismo anillo turquesa del sistema, sin volver al borde oscuro */
+.lux-legacy input:not([type='checkbox']):not([type='radio']):focus,
+.lux-legacy select:focus,
+.lux-legacy textarea:focus {
+  border-color: rgba(2, 132, 199, 0.55) !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+}
+
+/* Autocompletado del navegador: mantiene la superficie blanca */
+.lux-legacy input:-webkit-autofill,
+.lux-legacy input:-webkit-autofill:hover,
+.lux-legacy input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0f172a;
+  box-shadow: inset 0 0 0 1000px #ffffff;
+}
+
+/* Campos bloqueados: siguen legibles, ya no invisibles */
+.lux-legacy input:not([type='checkbox']):not([type='radio']):disabled,
+.lux-legacy select:disabled,
+.lux-legacy textarea:disabled {
+  background-color: #f1f5f9 !important;
+  color: #64748b !important;
+  -webkit-text-fill-color: #64748b;
+  cursor: not-allowed;
+}
+
+/* Texto blanco legítimo: sobre botones y paneles de color sólido.
+   Ojo: `bg-slate-900/800/700` ya NO están aquí porque esos fondos se remapean a
+   superficie blanca; su texto debe ser tinta oscura. */
 .lux-legacy :is(
   .bg-blue-700, .bg-blue-600, .bg-blue-500,
   .bg-emerald-600, .bg-emerald-500,
@@ -418,7 +520,6 @@ body {
   .bg-orange-600, .bg-orange-500,
   .bg-green-600, .bg-green-500,
   .bg-yellow-600, .bg-yellow-500,
-  .bg-slate-900, .bg-slate-800, .bg-slate-700,
   .bg-gradient-to-r, .bg-gradient-to-br, .bg-gradient-to-b
 ) {
   color: #ffffff;
@@ -432,7 +533,6 @@ body {
   .bg-orange-600, .bg-orange-500,
   .bg-green-600, .bg-green-500,
   .bg-yellow-600, .bg-yellow-500,
-  .bg-slate-900, .bg-slate-800, .bg-slate-700,
   .bg-gradient-to-r, .bg-gradient-to-br, .bg-gradient-to-b
 ) :is(.text-white, .text-slate-100, .text-slate-200) {
   color: #ffffff;

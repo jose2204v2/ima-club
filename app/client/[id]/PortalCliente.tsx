@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Anchor, Calendar, Clock, CheckCircle2, MessageSquare, Send } from 'lucide-react';
 import { aceptarPropuesta, enviarMensajeCliente } from './actions';
 import PagoUnico from './PagoUnico';
+import { formatearEuros, formatearFecha, formatearHora } from './formato';
 import type {
   PortalLinea,
   PortalMensaje,
@@ -13,17 +14,6 @@ import type {
   PortalReserva,
   PortalTbc,
 } from './types';
-
-const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
-
-function formatFecha(fecha: string) {
-  const date = new Date(`${fecha}T12:00:00`);
-  return Number.isNaN(date.getTime()) ? fecha : date.toLocaleDateString('es-ES');
-}
-
-function formatHora(iso: string) {
-  return new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-}
 
 export default function PortalCliente({
   propuesta,
@@ -53,6 +43,12 @@ export default function PortalCliente({
   const [aceptando, setAceptando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendientePagoLocal, setPendientePagoLocal] = useState(false);
+  const [montado, setMontado] = useState(false);
+
+  // Se marca tras la hidratación: solo entonces el reloj del navegador es fiable.
+  useEffect(() => {
+    setMontado(true);
+  }, []);
 
   const pendientePago = pendientePagoLocal || reserva?.estado === 'pendiente_pago';
   const confirmada = reserva?.estado === 'confirmada';
@@ -65,8 +61,15 @@ export default function PortalCliente({
     !pendientePagoLocal &&
     (propuesta.estado === 'borrador' || propuesta.estado === 'enviada');
 
+  // `new Date()` durante el render no es determinista: el reloj del servidor (UTC
+  // en Vercel) y el del navegador pueden caer a distinto lado de la expiración y
+  // React lanzaría #418. Antes de montar se usa el estado que ya llega del
+  // servidor; ya en el navegador se compara con la hora real.
+  const expiraElMs = tbc?.expiraEl ? new Date(tbc.expiraEl).getTime() : null;
   const tbcVigente =
-    tbc?.estado === 'tbc' && tbc.expiraEl !== null && new Date(tbc.expiraEl) > new Date();
+    tbc?.estado === 'tbc' &&
+    (montado ? expiraElMs !== null && expiraElMs > Date.now() : true);
+
 
   const handleEnviar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,7 +125,7 @@ export default function PortalCliente({
             </div>
             <div className="text-left sm:text-right w-full sm:w-auto bg-[#0f172a] sm:bg-transparent p-4 sm:p-0 rounded-xl border sm:border-0 border-white/5">
               <p className="text-xs text-slate-400 mb-1 font-bold uppercase tracking-wider">Total hoy</p>
-              <p className="text-3xl md:text-4xl font-bold text-emerald-400 tracking-tight">{eur.format(pagoInicial)}</p>
+              <p className="text-3xl md:text-4xl font-bold text-emerald-400 tracking-tight">{formatearEuros(pagoInicial)}</p>
             </div>
           </div>
 
@@ -131,7 +134,7 @@ export default function PortalCliente({
               <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1 flex items-center gap-1">
                 <Calendar size={12} /> Fecha
               </p>
-              <p className="font-medium text-slate-200">{formatFecha(propuesta.fecha)}</p>
+              <p className="font-medium text-slate-200">{formatearFecha(propuesta.fecha)}</p>
             </div>
             <div>
               <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1 flex items-center gap-1">
@@ -145,7 +148,10 @@ export default function PortalCliente({
             <div className="mb-6 text-xs font-bold">
               {tbcVigente ? (
                 <span className="inline-flex items-center gap-1 text-orange-400">
-                  <Clock size={12} /> Franja retenida para ti hasta las {formatHora(tbc.expiraEl!)}
+                  <Clock size={12} />{' '}
+                  {tbc.expiraEl
+                    ? `Franja retenida para ti hasta las ${formatearHora(tbc.expiraEl)}`
+                    : 'Franja retenida para ti'}
                 </span>
               ) : tbc.estado === 'reservado' ? (
                 <span className="inline-flex items-center gap-1 text-emerald-400">
@@ -169,7 +175,7 @@ export default function PortalCliente({
                   <p className="font-medium text-slate-100">{linea.concepto}</p>
                   <p className="text-xs text-slate-500">Pagado a {linea.destinatario}</p>
                 </div>
-                <p className="font-bold text-emerald-400 whitespace-nowrap">{eur.format(linea.importe)}</p>
+                <p className="font-bold text-emerald-400 whitespace-nowrap">{formatearEuros(linea.importe)}</p>
               </div>
             ))}
           </div>
@@ -177,11 +183,11 @@ export default function PortalCliente({
           <div className="bg-[#0f172a] p-4 rounded-xl border border-white/5 space-y-1 mb-6">
             <div className="flex justify-between text-sm text-slate-300">
               <span>Total hoy</span>
-              <span className="font-bold text-white">{eur.format(pagoInicial)}</span>
+              <span className="font-bold text-white">{formatearEuros(pagoInicial)}</span>
             </div>
             <div className="flex justify-between text-sm text-slate-400">
               <span>Saldo el día del charter (al armador)</span>
-              <span>{eur.format(saldoBarco)}</span>
+              <span>{formatearEuros(saldoBarco)}</span>
             </div>
           </div>
 
@@ -196,7 +202,7 @@ export default function PortalCliente({
                   <CheckCircle2 size={20} /> ¡Reserva confirmada!
                 </p>
                 <p className="text-sm text-slate-300 mt-1">
-                  Hemos recibido el pago de {eur.format(pagoInicial)}. Nos vemos a bordo.
+                  Hemos recibido el pago de {formatearEuros(pagoInicial)}. Nos vemos a bordo.
                 </p>
               </div>
 
@@ -279,7 +285,7 @@ export default function PortalCliente({
                   >
                     <p>{msg.contenido}</p>
                     <span className="text-[10px] opacity-70 block mt-1 text-right">
-                      {formatHora(msg.creadoEl)}
+                      {formatearHora(msg.creadoEl)}
                     </span>
                   </div>
                 </div>

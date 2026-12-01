@@ -219,8 +219,19 @@ export async function crearSetupIntentPago(input: {
 
   try {
     const stripe = getStripe();
+    // Solo tarjeta: el PaymentMethod se clona después en cada cuenta conectada
+    // para hacer *direct charges*. Si se dejan abiertos todos los métodos,
+    // Stripe ofrece Apple Pay / Bancontact / iDEAL, que fallan en dominios sin
+    // registrar en Apple Pay o que no se pueden clonar entre cuentas, y el
+    // formulario no llega a `/api/stripe/cobrar`.
+    //
+    // En la versión de API actual (`stripe@23`) `payment_method_types` ya no
+    // existe en el SDK: el filtro equivalente es `allowed_payment_method_types`
+    // sobre los métodos dinámicos habilitados en el Dashboard.
     const setupIntent = await stripe.setupIntents.create({
-      automatic_payment_methods: { enabled: true },
+      allowed_payment_method_types: ['card'],
+      automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
+      usage: 'off_session',
       metadata: {
         propuesta_id: parsed.data.propuestaId,
         reserva_id: reserva.id,

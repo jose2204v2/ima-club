@@ -436,6 +436,35 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   `getDurationFromTimeSlot` calcula la duración a partir de las horas reales de
   la clave.
 
+**Fase 3 — Portal público: hidratación (#418) y cobro con tarjeta**
+
+- **Error #418 (hydration mismatch) en `/client/[id]`**: `PortalCliente.tsx`
+  formateaba horas con `toLocaleTimeString('es-ES')` **sin zona horaria** (el
+  servidor de Vercel renderiza en UTC y el navegador en Europe/Madrid) y decidía
+  la vigencia del TBC con `new Date()` durante el render. Nuevo módulo
+  `app/client/[id]/formato.ts` con `formatearEuros`, `formatearFecha` y
+  `formatearHora`: fijan `timeZone: 'Europe/Madrid'`, interpretan las fechas
+  `YYYY-MM-DD` al mediodía UTC (ningún desplazamiento cambia el día) y
+  normalizan los espacios no separables de `Intl`, así el HTML del servidor y el
+  primer render del cliente coinciden byte a byte. La vigencia del TBC se
+  compara con el reloj del navegador solo **después de montar** (`useEffect`),
+  no durante el render.
+- **Flujo de cobro en `PagoUnico.tsx`**: `handleSubmit` hace `preventDefault()` +
+  `stopPropagation()`, valida el PaymentElement con `elements.submit()`, llama a
+  `stripe.confirmSetup({ elements, redirect: 'if_required' })`, extrae
+  `setupIntent.id` y `setupIntent.payment_method` y hace
+  `POST /api/stripe/cobrar`; los errores se muestran en una alerta roja visible
+  (`role="alert"`) y al completarse se llama a `onPagado()` y a
+  `router.refresh()`. El bloque `try/catch/finally` evita que el botón se quede
+  bloqueado en “Procesando pago…”.
+- **`crearSetupIntentPago`** (`app/client/[id]/actions.ts`): `stripe@23`
+  (OpenAPI v2602) ya **no acepta** `payment_method_types` en el SDK; el
+  equivalente tipado es `allowed_payment_method_types: ['card']` junto a
+  `automatic_payment_methods: { enabled: true, allow_redirects: 'never' }` y
+  `usage: 'off_session'`. Resultado: Stripe solo ofrece tarjeta (sin Apple Pay,
+  Bancontact ni iDEAL en dominios sin registrar, que además no se pueden clonar
+  entre cuentas Connect) y se devuelve el `clientSecret` a Elements.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`

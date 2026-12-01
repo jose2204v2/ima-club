@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { CreditCard, Lock } from 'lucide-react';
 import { crearSetupIntentPago } from './actions';
-
-const eur = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+import { formatearEuros } from './formato';
 
 function FormularioPago({
   propuestaId,
@@ -19,41 +19,62 @@ function FormularioPago({
 }) {
   const stripe = useStripe();
   const elements = useElements();
+  const router = useRouter();
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
 
-  const handleSubmit = async (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    // Sin `preventDefault` el formulario se envía al servidor y la página se
+    // recarga sin llegar a llamar nunca a `/api/stripe/cobrar`.
     event.preventDefault();
-    if (!stripe || !elements || procesando) return;
+    event.stopPropagation();
+
+    if (procesando) return;
+
+    if (!stripe || !elements) {
+      setError(
+        'El formulario de pago todavía se está preparando. Espera un segundo e inténtalo de nuevo.'
+      );
+      return;
+    }
 
     setProcesando(true);
     setError(null);
 
-    const { error: setupError, setupIntent } = await stripe.confirmSetup({
-      elements,
-      confirmParams: { return_url: window.location.href },
-      redirect: 'if_required',
-    });
-
-    if (setupError || !setupIntent) {
-      setError(setupError?.message ?? 'No se pudo validar la tarjeta.');
-      setProcesando(false);
-      return;
-    }
-
-    const paymentMethodId =
-      typeof setupIntent.payment_method === 'string'
-        ? setupIntent.payment_method
-        : setupIntent.payment_method?.id ?? null;
-
-    if (!paymentMethodId) {
-      setError('Stripe no devolvió el método de pago.');
-      setProcesando(false);
-      return;
-    }
-
     try {
+      // Valida los campos del PaymentElement antes de confirmar.
+      const { error: submitError } = await elements.submit();
+      if (submitError) {
+        setError(submitError.message ?? 'Revisa los datos de la tarjeta.');
+        return;
+      }
+
+      const { error: setupError, setupIntent } = await stripe.confirmSetup({
+        elements,
+        confirmParams: { return_url: window.location.href },
+        redirect: 'if_required',
+      });
+
+      if (setupError) {
+        setError(setupError.message ?? 'No se pudo validar la tarjeta.');
+        return;
+      }
+      if (!setupIntent) {
+        setError('Stripe no devolvió el SetupIntent. Inténtalo de nuevo.');
+        return;
+      }
+
+      const paymentMethodId =
+        typeof setupIntent.payment_method === 'string'
+          ? setupIntent.payment_method
+          : setupIntent.payment_method?.id ?? null;
+
+      if (!paymentMethodId) {
+        setError('Stripe no devolvió el método de pago. Inténtalo de nuevo.');
+        return;
+      }
+
       const response = await fetch('/api/stripe/cobrar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -63,14 +84,20 @@ function FormularioPago({
 
       if (!response.ok || !data?.ok) {
         setError(data?.error ?? 'El cobro no se pudo completar. Inténtalo de nuevo.');
-        setProcesando(false);
         return;
       }
 
       setOk(true);
       onPagado();
-    } catch {
-      setError('No se pudo conectar con el servidor de pagos.');
+      router.refresh();
+    } catch (err) {
+      console.error('Error al cobrar la reserva', err);
+      setError(
+        err instanceof Error
+          ? `No se pudo completar el pago: ${err.message}`
+          : 'No se pudo conectar con el servidor de pagos.'
+      );
+    } finally {
       setProcesando(false);
     }
   };
@@ -80,20 +107,23 @@ function FormularioPago({
       <div className="bg-emerald-500/10 border border-emerald-500/30 p-5 rounded-xl text-center">
         <p className="text-emerald-400 font-bold text-lg">¡Pago completado!</p>
         <p className="text-sm text-slate-300 mt-1">
-          Hemos recibido {eur.format(total)}. Tu reserva queda confirmada.
+          Hemos recibido {formatearEuros(total)}. Tu reserva queda confirmada.
         </p>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <div className="bg-white rounded-xl p-4">
         <PaymentElement options={{ layout: 'tabs' }} />
       </div>
 
       {error ? (
-        <p className="text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+        <p
+          role="alert"
+          className="text-sm text-red-300 bg-red-500/15 border border-red-500/40 rounded-lg p-3"
+        >
           {error}
         </p>
       ) : null}
@@ -104,7 +134,7 @@ function FormularioPago({
         className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl transition-all duration-300 text-lg shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:shadow-[0_0_30px_rgba(16,185,129,0.55)] flex items-center justify-center gap-2 disabled:opacity-50"
       >
         <CreditCard size={22} />
-        {procesando ? 'Procesando pago...' : `Pagar ${eur.format(total)}`}
+        {procesando ? 'Procesando pago...' : `Pagar ${formatearEuros(total)}`}
       </button>
     </form>
   );
@@ -133,11 +163,16 @@ export default function PagoUnico({
     let activo = true;
     if (!publishableKey) return;
 
-    crearSetupIntentPago({ propuestaId }).then((resultado) => {
-      if (!activo) return;
-      if (resultado.ok) setClientSecret(resultado.clientSecret);
-      else setError(resultado.error);
-    });
+    crearSetupIntentPago({ propuestaId })
+      .then((resultado) => {
+        if (!activo) return;
+        if (resultado.ok) setClientSecret(resultado.clientSecret);
+        else setError(resultado.error);
+      })
+      .catch(() => {
+        if (!activo) return;
+        setError('No se pudo preparar el pago. Inténtalo de nuevo en unos segundos.');
+      });
 
     return () => {
       activo = false;
@@ -172,12 +207,16 @@ export default function PagoUnico({
     <div className="bg-[#0f172a] border border-white/10 rounded-2xl p-5 space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Pago único seguro</p>
-        <p className="text-lg font-bold text-emerald-400">{eur.format(total)}</p>
+        <p className="text-lg font-bold text-emerald-400">{formatearEuros(total)}</p>
       </div>
 
       <Elements
         stripe={stripePromise}
-        options={{ clientSecret, appearance: { theme: 'night', labels: 'floating' } }}
+        options={{
+          clientSecret,
+          locale: 'es',
+          appearance: { theme: 'night', labels: 'floating' },
+        }}
       >
         <FormularioPago propuestaId={propuestaId} total={total} onPagado={onPagado} />
       </Elements>

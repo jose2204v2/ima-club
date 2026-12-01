@@ -11,7 +11,11 @@ import type { PortalMensaje } from './types';
  *
  * No hay políticas `anon` en RLS (v3 §3.3): estas acciones corren en el servidor
  * con la service role key y validan el UUID de la propuesta. Solo permiten dos
- * operaciones acotadas: enviar un mensaje y aceptar la propuesta.
+ * operaciones acotadas: enviar un mensaje y preparar el pago de la propuesta.
+ *
+ * La propuesta **no se acepta aquí**: se acepta únicamente en
+ * `public.confirmar_pago_propuesta`, que se llama desde `/api/stripe/cobrar`
+ * cuando Stripe ya ha cobrado todos los cargos (v3 §5.1–§5.2 y §6.2).
  */
 
 const propuestaIdSchema = z
@@ -30,23 +34,12 @@ const enviarMensajeSchema = z.object({
     .max(2000, 'El mensaje es demasiado largo (máx. 2000 caracteres)'),
 });
 
-const aceptarPropuestaSchema = z.object({
+const propuestaIdInputSchema = z.object({
   propuestaId: propuestaIdSchema,
 });
 
 export type EnviarMensajeResultado =
   | { ok: true; mensaje: PortalMensaje }
-  | { ok: false; error: string };
-
-export type AceptarPropuestaResultado =
-  | {
-      ok: true;
-      reservaId: string;
-      total: number;
-      pagoInicial: number;
-      saldoBarco: number;
-      estado: string;
-    }
   | { ok: false; error: string };
 
 function zodMessage(error: z.ZodError): string {
@@ -144,40 +137,6 @@ export async function enviarMensajeCliente(input: {
   };
 }
 
-export async function aceptarPropuesta(input: {
-  propuestaId: string;
-}): Promise<AceptarPropuestaResultado> {
-  const parsed = aceptarPropuestaSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
-
-  const admin = adminSeguro();
-  if (!admin) return { ok: false, error: 'El portal no está configurado en el servidor.' };
-
-  const { propuestaId } = parsed.data;
-
-  const { data, error } = await admin.rpc('aceptar_propuesta', {
-    p_propuesta_id: propuestaId,
-  });
-
-  if (error) return { ok: false, error: error.message };
-
-  const fila = data?.[0];
-  if (!fila) return { ok: false, error: 'La aceptación no devolvió la reserva.' };
-
-  revalidatePath(`/client/${propuestaId}`);
-  revalidatePath('/dashboard/proposals');
-  revalidatePath('/dashboard/reservations');
-
-  return {
-    ok: true,
-    reservaId: fila.reserva_id,
-    total: Number(fila.total),
-    pagoInicial: Number(fila.pago_inicial),
-    saldoBarco: Number(fila.saldo_barco),
-    estado: fila.estado,
-  };
-}
-
 export type SetupIntentResultado =
   | { ok: true; clientSecret: string; publishableKey: string }
   | { ok: false; error: string };
@@ -185,12 +144,17 @@ export type SetupIntentResultado =
 /**
  * Crea un SetupIntent en la cuenta plataforma para que el cliente introduzca
  * la tarjeta **una sola vez** (v3 §6.2). El PaymentMethod resultante se clona
- * luego a cada cuenta conectada en `/api/stripe/cobrar`.
+ * luego a cada cuenta conectada en `/api/stripe/cobrar`, que es quien cobra y
+ * quien convierte la propuesta en reserva confirmada.
+ *
+ * No crea nada en la base de datos: solo valida que la propuesta siga cobrable
+ * (TBC vigente, §5.2) para no pedir la tarjeta cuando la franja ya se ha
+ * liberado.
  */
 export async function crearSetupIntentPago(input: {
   propuestaId: string;
 }): Promise<SetupIntentResultado> {
-  const parsed = aceptarPropuestaSchema.safeParse(input);
+  const parsed = propuestaIdInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
 
   const admin = adminSeguro();
@@ -201,20 +165,55 @@ export async function crearSetupIntentPago(input: {
     return { ok: false, error: 'Falta NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY en el entorno.' };
   }
 
+  const { propuestaId } = parsed.data;
+
+  const { data: propuesta } = await admin
+    .from('propuestas')
+    .select('id, status, barco_id, fecha, clave_franja')
+    .eq('id', propuestaId)
+    .maybeSingle();
+
+  if (!propuesta) return { ok: false, error: 'Propuesta no encontrada.' };
+  if (propuesta.status === 'rechazada' || propuesta.status === 'expirada') {
+    return { ok: false, error: 'Esta propuesta ya no se puede pagar.' };
+  }
+
   const { data: reserva } = await admin
     .from('reservas')
     .select('id, status')
-    .eq('proposal_id', parsed.data.propuestaId)
+    .eq('proposal_id', propuestaId)
     .maybeSingle();
 
-  if (!reserva) {
-    return { ok: false, error: 'Acepta la propuesta antes de pagar.' };
-  }
-  if (reserva.status === 'confirmada') {
+  if (
+    reserva?.status &&
+    ['confirmada', 'en_curso', 'completada', 'pagada'].includes(reserva.status)
+  ) {
     return { ok: false, error: 'La reserva ya está pagada y confirmada.' };
   }
-  if (reserva.status !== 'pendiente_pago') {
-    return { ok: false, error: 'La reserva no está pendiente de pago.' };
+
+  // v3 §5.1–§5.2: sin TBC vigente no hay nada que pagar; el cliente no puede
+  // quedarse con una franja que el armador ya ha liberado.
+  if (propuesta.barco_id) {
+    const { data: disponibilidad } = await admin
+      .from('disponibilidad')
+      .select('estado, expires_at')
+      .eq('barco_id', propuesta.barco_id)
+      .eq('fecha', propuesta.fecha)
+      .eq('clave_franja', propuesta.clave_franja)
+      .maybeSingle();
+
+    const expiraEl = disponibilidad?.expires_at ? new Date(disponibilidad.expires_at) : null;
+    const tbcVigente =
+      (disponibilidad?.estado === 'tbc' && expiraEl !== null && expiraEl.getTime() > Date.now()) ||
+      (disponibilidad?.estado === 'reservado' && Boolean(reserva));
+
+    if (!tbcVigente) {
+      return {
+        ok: false,
+        error:
+          'La retención de la franja ha caducado. No se ha realizado ningún cargo: pide una nueva propuesta a tu agencia.',
+      };
+    }
   }
 
   try {
@@ -225,16 +224,16 @@ export async function crearSetupIntentPago(input: {
     // registrar en Apple Pay o que no se pueden clonar entre cuentas, y el
     // formulario no llega a `/api/stripe/cobrar`.
     //
-    // En la versión de API actual (`stripe@23`) `payment_method_types` ya no
-    // existe en el SDK: el filtro equivalente es `allowed_payment_method_types`
-    // sobre los métodos dinámicos habilitados en el Dashboard.
+    // En la versión de API actual (`stripe@23`) `allowed_payment_method_types`
+    // y `automatic_payment_methods` son **excluyentes**: Stripe rechaza la
+    // petición que envía ambos ("You may only specify one of these parameters").
+    // Se usa solo `allowed_payment_method_types: ['card']`.
     const setupIntent = await stripe.setupIntents.create({
       allowed_payment_method_types: ['card'],
-      automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
       usage: 'off_session',
       metadata: {
-        propuesta_id: parsed.data.propuestaId,
-        reserva_id: reserva.id,
+        propuesta_id: propuestaId,
+        ...(reserva ? { reserva_id: reserva.id } : {}),
       },
     });
 

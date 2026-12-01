@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { Anchor, Calendar, Clock, CheckCircle2, MessageSquare, Send } from 'lucide-react';
-import { aceptarPropuesta, enviarMensajeCliente } from './actions';
+import { Anchor, Calendar, Clock, CheckCircle2, CreditCard, MessageSquare, Send } from 'lucide-react';
+import { enviarMensajeCliente } from './actions';
 import PagoUnico from './PagoUnico';
 import { formatearEuros, formatearFecha, formatearHora } from './formato';
 import type {
@@ -40,9 +40,8 @@ export default function PortalCliente({
   const [chat, setChat] = useState<PortalMensaje[]>(mensajes);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
-  const [aceptando, setAceptando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pendientePagoLocal, setPendientePagoLocal] = useState(false);
+  const [pagoAbierto, setPagoAbierto] = useState(false);
   const [montado, setMontado] = useState(false);
 
   // Se marca tras la hidratación: solo entonces el reloj del navegador es fiable.
@@ -50,16 +49,17 @@ export default function PortalCliente({
     setMontado(true);
   }, []);
 
-  const pendientePago = pendientePagoLocal || reserva?.estado === 'pendiente_pago';
-  const confirmada = reserva?.estado === 'confirmada';
+  const confirmada = Boolean(
+    reserva?.estado && ['confirmada', 'en_curso', 'completada', 'pagada'].includes(reserva.estado)
+  );
+
+  // Reserva heredada del flujo anterior (se aceptaba antes de cobrar): el cliente
+  // puede terminar el pago sin perder lo que ya se le mostró.
+  const pagoPendienteHeredado = reserva?.estado === 'pendiente_pago';
+
   const qrBoarding = checkinUrl
     ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(checkinUrl)}`
     : null;
-
-  const puedeAceptar =
-    !reserva &&
-    !pendientePagoLocal &&
-    (propuesta.estado === 'borrador' || propuesta.estado === 'enviada');
 
   // `new Date()` durante el render no es determinista: el reloj del servidor (UTC
   // en Vercel) y el del navegador pueden caer a distinto lado de la expiración y
@@ -70,6 +70,13 @@ export default function PortalCliente({
     tbc?.estado === 'tbc' &&
     (montado ? expiraElMs !== null && expiraElMs > Date.now() : true);
 
+  // v3 §5.1–§5.2: el cliente puede pagar mientras el TBC siga vigente y la
+  // propuesta no esté confirmada. Pagar NO acepta la propuesta: la reserva se
+  // crea (ya confirmada) solo cuando Stripe ha cobrado todos los cargos.
+  const puedePagar =
+    !confirmada &&
+    !['rechazada', 'expirada'].includes(propuesta.estado) &&
+    (tbcVigente || pagoPendienteHeredado);
 
   const handleEnviar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,20 +94,6 @@ export default function PortalCliente({
       setTexto('');
     }
     setEnviando(false);
-  };
-
-  const handleAceptar = async () => {
-    if (!puedeAceptar || aceptando) return;
-    setAceptando(true);
-    setError(null);
-    const result = await aceptarPropuesta({ propuestaId: propuesta.id });
-    if (!result.ok) {
-      setError(result.error);
-    } else {
-      setPendientePagoLocal(true);
-      router.refresh();
-    }
-    setAceptando(false);
   };
 
   return (
@@ -232,28 +225,36 @@ export default function PortalCliente({
                 </div>
               ) : null}
             </>
-          ) : pendientePago ? (
-            <PagoUnico
-              propuestaId={propuesta.id}
-              total={pagoInicial}
-              publishableKey={publishableKey}
-              onPagado={() => router.refresh()}
-            />
-          ) : puedeAceptar ? (
-            <button
-              onClick={handleAceptar}
-              disabled={aceptando}
-              className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-xl transition-all duration-300 text-lg shadow-[0_0_20px_rgba(37,99,235,0.4)] hover:shadow-[0_0_30px_rgba(37,99,235,0.6)] flex items-center justify-center gap-2 disabled:opacity-50"
-            >
-              <CheckCircle2 size={24} /> {aceptando ? 'Preparando reserva...' : 'Aceptar propuesta'}
-            </button>
+          ) : puedePagar ? (
+            pagoAbierto ? (
+              <PagoUnico
+                propuestaId={propuesta.id}
+                total={pagoInicial}
+                publishableKey={publishableKey}
+                onPagado={() => router.refresh()}
+              />
+            ) : (
+              <div className="space-y-3">
+                <button
+                  onClick={() => setPagoAbierto(true)}
+                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl transition-all duration-300 text-lg shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:shadow-[0_0_30px_rgba(16,185,129,0.55)] flex items-center justify-center gap-2"
+                >
+                  <CreditCard size={24} /> Pagar {formatearEuros(pagoInicial)} y confirmar
+                </button>
+                <p className="text-center text-xs text-slate-400">
+                  La reserva se confirma solo cuando el pago se completa. Todavía no se ha hecho
+                  ningún cargo: la tarjeta se introduce en el siguiente paso.
+                </p>
+              </div>
+            )
           ) : (
-            <div className="bg-emerald-500/10 border border-emerald-500/30 p-5 rounded-xl text-center">
-              <p className="text-emerald-400 font-bold text-lg flex items-center justify-center gap-2">
-                <CheckCircle2 size={20} /> Propuesta aceptada
+            <div className="bg-amber-500/10 border border-amber-500/30 p-5 rounded-xl text-center">
+              <p className="text-amber-300 font-bold text-lg flex items-center justify-center gap-2">
+                <Clock size={20} /> La retención de la franja ha caducado
               </p>
               <p className="text-sm text-slate-300 mt-1">
-                Tu reserva está pendiente de pago. Recarga la página para completar el pago.
+                No se ha realizado ningún cargo. Pide una nueva propuesta a tu agencia para
+                reservar esta fecha.
               </p>
             </div>
           )}

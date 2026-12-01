@@ -65,7 +65,7 @@ task_status|pendiente,en_progreso,completada
 user_role|admin,agencia,armador,coordinador,capitan,cliente
 
 [FUNCTIONS]
-aceptar_propuesta|p_propuesta_id:uuid|row:reserva_id:uuid,total:numeric,pago_inicial:numeric,saldo_barco:numeric,deposito_barco:numeric,tasa_plataforma:numeric,estado:text
+confirmar_pago_propuesta|p_propuesta_id:uuid,p_pagos:Json|row:reserva_id:uuid,total:numeric,pago_inicial:numeric,saldo_barco:numeric,deposito_barco:numeric,tasa_plataforma:numeric,estado:text,ya_confirmada:bool
 asignar_trabajador|p_reserva_id:uuid,p_usuario_id:uuid,p_puesto:text|scalar:uuid
 barcos_disponibles|p_fecha:date,p_clave_franja:text,p_agencia_id:uuid?|row:barco_id:uuid,nombre:text,capacidad:int4,precio_base:numeric,empresa_id:uuid,empresa_nombre:text
 cobrar_saldo_manual|p_reserva_id:uuid,p_metodo:text|row:pago_id:uuid,importe:numeric

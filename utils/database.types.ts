@@ -1780,8 +1780,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      aceptar_propuesta: {
-        Args: { p_propuesta_id: string }
+      confirmar_pago_propuesta: {
+        Args: { p_propuesta_id: string; p_pagos: Json }
         Returns: {
           reserva_id: string
           total: number
@@ -1790,6 +1790,7 @@ export type Database = {
           deposito_barco: number
           tasa_plataforma: number
           estado: string
+          ya_confirmada: boolean
         }[]
       }
       asignar_trabajador: {

@@ -159,7 +159,8 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   líneas, estado del TBC y chat. Sin políticas `anon` (v3 §3.3).
 - **Server Actions** `app/client/[id]/actions.ts` (Zod): `enviarMensajeCliente`
   (mensaje `sender_type='client'` + notificación interna a los usuarios de la
-  agencia) y `aceptarPropuesta`.
+  agencia) y `aceptarPropuesta` (**retirada en `0020`**: la aceptación solo ocurre
+  en `confirmar_pago_propuesta`, después del cobro).
 - **`public.desglose_propuesta(id)`** y **`public.aceptar_propuesta(id)`** +
   helper `private.lineas_propuesta(id)`:
   - depósito = `precio_base_barco × config_armador.pct_deposito`;
@@ -173,6 +174,8 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - **Aceptación atómica** (idempotente por `proposal_id` con `FOR UPDATE`):
   valida TBC vigente, crea reserva `pendiente_pago` + `lineas_reserva`, pasa la
   franja a `reservado`, marca la propuesta `aceptada` y notifica a la agencia.
+  ⚠️ **Sustituida en `0020`** por `confirmar_pago_propuesta`, que exige el cobro
+  previo (ver «Fase 3 — Pago atómico de la propuesta»).
 - `app/api/generate-proposal` y `app/api/generate-message`: usan
   `utils/server.ts` (sesión con cookies) y Zod; el primero exige TBC. Ya no queda
   ningún API route con cliente anónimo global/anon key.
@@ -458,12 +461,53 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   `router.refresh()`. El bloque `try/catch/finally` evita que el botón se quede
   bloqueado en “Procesando pago…”.
 - **`crearSetupIntentPago`** (`app/client/[id]/actions.ts`): `stripe@23`
-  (OpenAPI v2602) ya **no acepta** `payment_method_types` en el SDK; el
-  equivalente tipado es `allowed_payment_method_types: ['card']` junto a
-  `automatic_payment_methods: { enabled: true, allow_redirects: 'never' }` y
-  `usage: 'off_session'`. Resultado: Stripe solo ofrece tarjeta (sin Apple Pay,
+  (OpenAPI v2602) ya **no acepta** `payment_method_types` en el SDK y
+  `allowed_payment_method_types` es **excluyente** con `automatic_payment_methods`
+  (Stripe devuelve *“You may only specify one of these parameters”*). Se envía
+  únicamente `allowed_payment_method_types: ['card']`, `usage: 'off_session'` y la
+  metadata de la propuesta. Resultado: Stripe solo ofrece tarjeta (sin Apple Pay,
   Bancontact ni iDEAL en dominios sin registrar, que además no se pueden clonar
   entre cuentas Connect) y se devuelve el `clientSecret` a Elements.
+
+**Fase 3 — Pago atómico de la propuesta (migración `0020`)**
+
+- **Regla de negocio v3 §5.1–§5.2 y §6.2** («sin depósito pagado no hay
+  confirmación»): pulsar “Aceptar propuesta” ya no crea nada. El portal muestra el
+  desglose y despliega el formulario de pago único **sin mutar** propuesta,
+  reserva ni TBC. La reserva nace solo cuando Stripe ha cobrado.
+- `0020_fase3_pago_atomico_propuesta.sql`:
+  - Nueva RPC **`public.confirmar_pago_propuesta(p_propuesta_id, p_pagos jsonb)`**
+    (`SECURITY DEFINER`, `search_path = ''`, `EXECUTE` solo `service_role`). En
+    una sola transacción: valida TBC vigente y que la franja no esté retenida por
+    otra agencia, crea la reserva **`confirmada`**, guarda `lineas_reserva` desde
+    `private.lineas_propuesta`, registra un `pagos` `completado` por línea (con
+    `stripe_payment_intent_id`, `application_fee`, `comision_stripe` y
+    `stripe_ids`), pasa la franja a `reservado`, marca la propuesta `aceptada`,
+    recalcula `total_price` = pago inicial + saldo, crea la comisión `pendiente`
+    desde `acuerdos_agencia` (v3 §7) y notifica a la agencia.
+  - Es idempotente por `proposal_id` (`FOR UPDATE` sobre la propuesta): si la
+    reserva ya está `confirmada`/`en_curso`/`completada`/`pagada` devuelve los
+    totales con `ya_confirmada = true` sin volver a cobrar; una reserva heredada
+    en `pendiente_pago` se confirma con los cargos nuevos.
+  - Rechaza el cobro si los cargos no cubren el pago inicial o si falta el pago
+    de alguna línea (doble barrera antes de aceptar la propuesta).
+  - **Se elimina `public.aceptar_propuesta(uuid)`**, que creaba la reserva en
+    `pendiente_pago` y bloqueaba la franja antes de cobrar (reservas sin pagar si
+    el cliente abandonaba la pantalla).
+- **`/api/stripe/cobrar`** reescrito con el orden obligatorio: (1) validar la
+  propuesta y el TBC vigente, (2) leer las líneas con `desglose_propuesta`,
+  (3) *direct charges* por cuenta Connect y (4) solo si todos los cargos han ido
+  bien, llamar a `confirmar_pago_propuesta`. Si un cargo falla se reembolsan los
+  anteriores; si la RPC falla se reembolsan todos los cargos. En ambos casos la
+  propuesta sigue sin reserva y el TBC expira solo (§5.2). Los intentos fallidos
+  se auditan en `pagos` con `reserva_id = NULL`.
+- **Webhook `/api/webhooks/stripe`**: sigue marcando los `pagos` y actúa solo como
+  respaldo idempotente de la confirmación (busca la reserva por `proposal_id` si
+  el cargo aún no tiene `pagos`). Nunca crea la reserva ni acepta la propuesta.
+- **`PortalCliente.tsx`**: desaparece el botón “Aceptar propuesta”; en su lugar el
+  cliente pulsa “Pagar X € y confirmar”, que despliega `PagoUnico` mientras el TBC
+  esté vigente. Si la retención ha caducado, se informa de que no se ha hecho
+  ningún cargo. Se mantiene el aviso de TBC y la confirmación con QR de embarque.
 
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
@@ -644,8 +688,10 @@ conviene no contradecir sin motivo)_
   `config_plataforma.tasa_reserva`.
 - `reservas.total_price` = pago inicial (suma de `lineas_reserva`) + saldo del
   barco. Las líneas guardadas son lo que el cliente paga hoy (v3 §6.2–6.3).
-- La aceptación es idempotente por `proposal_id` mediante `FOR UPDATE` sobre la
-  propuesta (no hay `UNIQUE` en `reservas.proposal_id`).
+- La aceptación es **solo tras el cobro**: `confirmar_pago_propuesta` valida el TBC
+  y es idempotente por `proposal_id` mediante `FOR UPDATE` sobre la propuesta (no
+  hay `UNIQUE` en `reservas.proposal_id`). `aceptar_propuesta` se retiró en `0020`
+  para que no pueda existir una reserva sin pago.
 - El portal público no usa `anon` ni websockets: lectura en Server Component y
   mutaciones en Server Actions con service role validando el UUID.
 - Stripe: **direct charges** en la cuenta conectada de cada cobrador; la tasa se
@@ -654,13 +700,20 @@ conviene no contradecir sin motivo)_
 - La tarjeta se captura con un **SetupIntent** en la plataforma y se clona en
   cada cuenta (`paymentMethods.create` con `stripeAccount`; Stripe Node v23 usa
   camelCase en las `RequestOptions`).
+- En `stripe@23` `allowed_payment_method_types` y `automatic_payment_methods` son
+  **excluyentes**: se envía solo `allowed_payment_method_types: ['card']` en el
+  SetupIntent (si se mandan ambos, Stripe responde *“You may only specify one of
+  these parameters”*).
 - `/api/stripe/cobrar` exige un SetupIntent `succeeded` con metadata de la misma
   propuesta y usa `idempotencyKey` por intento/grupo; los reembolsos también.
-- `pagos` registra cada intento por línea. La reserva se confirma cuando la suma
-  de pagos `completado` cubre todas las `lineas_reserva` (pago inicial); así el
-  webhook y el endpoint de cobro son idempotentes.
+- `pagos` registra **un completado por línea** justo al confirmar (dentro de la
+  RPC atómica). Los intentos que fallan antes de existir reserva se auditan con
+  `reserva_id = NULL` (`status` `fallido`/`reembolsado` y `stripe_ids.propuesta_id`),
+  así nunca se confunden con cobros de una reserva real.
 - Comisión única por reserva (índice único) calculada con `acuerdos_agencia`;
-  queda `pendiente` hasta la liquidación manual (v3 §7).
+  queda `pendiente` hasta la liquidación manual (v3 §7). Se genera dentro de
+  `confirmar_pago_propuesta` y `finalizarReservaSiPagada` la respeta
+  (`ON CONFLICT (reserva_id) DO NOTHING`) para no duplicarla.
 
 
 ### 6.6 Deuda técnica conocida

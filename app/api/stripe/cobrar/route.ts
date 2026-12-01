@@ -7,15 +7,20 @@ import { getStripe } from '@/utils/stripe';
 import { finalizarReservaSiPagada } from '@/utils/stripe-pagos';
 
 /**
- * Cobro de la página de pago única (v3 §6.1–§6.3).
+ * Cobro de la página de pago única (v3 §5.1–§5.2 y §6.1–§6.3).
  *
- * - Un único PaymentMethod (creado con SetupIntent) se clona a cada cuenta
- *   conectada y se cobra como **direct charge**.
- * - La tasa de plataforma se retiene como `application_fee_amount` en el cargo
- *   del armador (o de la agencia si no hay barco).
- * - Se registran intentos/resultados en `pagos` con `stripe_ids`,
- *   `application_fee` y `comision_stripe`.
- * - Si un cargo falla, se reembolsan los anteriores y la reserva NO se confirma.
+ * Orden obligatorio del flujo:
+ *   1. Validar que la propuesta sigue vigente (TBC activo) y leer las líneas con
+ *      `desglose_propuesta`. Sin TBC no se cobra.
+ *   2. Cobrar en Stripe: un único PaymentMethod clonado a cada cuenta conectada
+ *      como **direct charge**; la tasa se retiene como `application_fee_amount`.
+ *   3. Solo si TODOS los cargos han ido bien, `confirmar_pago_propuesta` crea en
+ *      una transacción la reserva `confirmada`, sus `lineas_reserva`, los `pagos`
+ *      completados, la franja `reservado`, la propuesta `aceptada` y la comisión
+ *      pendiente.
+ *
+ * Si un cargo falla (o el cliente nunca paga) NO se crea reserva: lo ya cobrado
+ * se reembolsa y el TBC expira por su cuenta (`liberar_tbc_expirados`).
  */
 
 export const runtime = 'nodejs';
@@ -32,20 +37,51 @@ const bodySchema = z.object({
     .regex(/^seti_[A-Za-z0-9]+$/, 'SetupIntent inválido'),
 });
 
-type Linea = {
-  id: string;
+/** Estados de reserva en los que la propuesta ya está pagada. */
+const ESTADOS_CONFIRMADOS = ['confirmada', 'en_curso', 'completada', 'pagada'];
+
+type LineaDesglose = {
   tipo: string;
-  importe: number;
   empresa_cobradora_id: string | null;
+  empresa_nombre: string;
+  concepto: string;
+  importe: number;
 };
 
 type Grupo = {
   cuenta: string;
   empresaId: string;
   empresaNombre: string;
-  lineas: Linea[];
+  tipos: string[];
   importe: number;
   esPrimario: boolean;
+};
+
+type Cobro = {
+  grupo: Grupo;
+  pi: Stripe.PaymentIntent;
+  cloneId: string;
+  comisionStripe: number | null;
+  chargeId: string | null;
+};
+
+/** Entrada de `p_pagos` de `confirmar_pago_propuesta` (una por línea). */
+type PagoPropuesta = {
+  tipo: string;
+  amount: number;
+  stripe_payment_intent_id: string;
+  application_fee: number | null;
+  comision_stripe: number | null;
+  stripe_ids: Record<string, string | null>;
+};
+
+type IntentoAuditoria = {
+  empresaId: string | null;
+  cuenta: string | null;
+  piId: string | null;
+  importe: number;
+  estado: 'fallido' | 'reembolsado';
+  motivo: string;
 };
 
 const redondear = (valor: number) => Math.round(valor * 100) / 100;
@@ -53,11 +89,110 @@ const redondear = (valor: number) => Math.round(valor * 100) / 100;
 const mensajeError = (error: unknown) =>
   error instanceof Error ? error.message : 'Error desconocido al procesar el pago.';
 
-const tipoPago = (tipo: string): 'deposito' | 'extra' | 'tarifa_fija' => {
-  if (tipo === 'barco') return 'deposito';
-  if (tipo === 'extra') return 'extra';
-  return 'tarifa_fija';
-};
+const errorJson = (error: string, status: number, extra: Record<string, unknown> = {}) =>
+  NextResponse.json({ ok: false, error, ...extra }, { status });
+
+/** Reembolsa los cargos ya realizados (idempotente por PaymentIntent). */
+async function reembolsarCobros(stripe: Stripe, cobros: Cobro[]) {
+  for (const cobro of cobros) {
+    try {
+      await stripe.refunds.create(
+        { payment_intent: cobro.pi.id },
+        { stripeAccount: cobro.grupo.cuenta, idempotencyKey: `reembolso-${cobro.pi.id}` }
+      );
+    } catch {
+      // Si el reembolso falla queda para revisión manual; se deja rastro en `pagos`.
+    }
+  }
+}
+
+/**
+ * Deja constancia de los intentos que no llegaron a confirmar la propuesta.
+ * Se guardan con `reserva_id = NULL` porque, por diseño, todavía no existe
+ * reserva: la propuesta no se convierte en reserva hasta que se cobra del todo.
+ */
+async function registrarIntentos(
+  admin: ReturnType<typeof createAdminClient>,
+  propuestaId: string,
+  intentos: IntentoAuditoria[]
+) {
+  if (intentos.length === 0) return;
+
+  await admin.from('pagos').insert(
+    intentos.map((intento) => ({
+      reserva_id: null,
+      linea_id: null,
+      empresa_cobradora_id: intento.empresaId,
+      type: 'deposito' as const,
+      method: 'stripe' as const,
+      amount: intento.importe,
+      status: intento.estado,
+      stripe_payment_intent_id: intento.piId,
+      stripe_ids: {
+        account: intento.cuenta,
+        propuesta_id: propuestaId,
+        motivo: intento.motivo,
+      },
+    }))
+  );
+}
+
+/**
+ * Construye el array `p_pagos` (una entrada por línea) a partir de los cargos
+ * realizados. La tasa de plataforma viaja como `application_fee` dentro del
+ * cargo primario (v3 §6.2) y se registra en su propia línea.
+ */
+function construirPagos(
+  cobros: Cobro[],
+  lineasCobrables: LineaDesglose[],
+  lineasTasa: LineaDesglose[],
+  tasaTotal: number
+): PagoPropuesta[] {
+  const pagos: PagoPropuesta[] = [];
+  const primario = cobros.find((cobro) => cobro.grupo.esPrimario) ?? cobros[0];
+
+  for (const cobro of cobros) {
+    const tipoPrimario = cobro.grupo.tipos.includes('barco') ? 'barco' : cobro.grupo.tipos[0];
+
+    for (const tipo of cobro.grupo.tipos) {
+      const linea = lineasCobrables.find((candidata) => candidata.tipo === tipo);
+      if (!linea) continue;
+
+      const esPrimaria = cobro.grupo.esPrimario && tipo === tipoPrimario;
+
+      pagos.push({
+        tipo,
+        amount: linea.importe,
+        stripe_payment_intent_id: cobro.pi.id,
+        application_fee: esPrimaria && tasaTotal > 0 ? tasaTotal : null,
+        comision_stripe: esPrimaria ? cobro.comisionStripe : null,
+        stripe_ids: {
+          account: cobro.grupo.cuenta,
+          payment_intent: cobro.pi.id,
+          charge: cobro.chargeId,
+          payment_method: cobro.cloneId,
+        },
+      });
+    }
+  }
+
+  for (const linea of lineasTasa) {
+    pagos.push({
+      tipo: linea.tipo,
+      amount: linea.importe,
+      stripe_payment_intent_id: primario.pi.id,
+      application_fee: tasaTotal > 0 ? tasaTotal : null,
+      comision_stripe: null,
+      stripe_ids: {
+        account: primario.grupo.cuenta,
+        payment_intent: primario.pi.id,
+        nota: 'application_fee',
+      },
+    });
+  }
+
+  return pagos;
+}
 
 export async function POST(req: Request) {
   try {
@@ -65,10 +200,7 @@ export async function POST(req: Request) {
     const parsed = bodySchema.safeParse(body);
 
     if (!parsed.success) {
-      return NextResponse.json(
-        { ok: false, error: parsed.error.issues.map((i) => i.message).join(' · ') },
-        { status: 400 }
-      );
+      return errorJson(parsed.error.issues.map((i) => i.message).join(' · '), 400);
     }
 
     const { propuestaId, paymentMethodId, setupIntentId } = parsed.data;
@@ -78,7 +210,7 @@ export async function POST(req: Request) {
     try {
       stripe = getStripe();
     } catch (error) {
-      return NextResponse.json({ ok: false, error: mensajeError(error) }, { status: 503 });
+      return errorJson(mensajeError(error), 503);
     }
 
     // La tarjeta debe venir de un SetupIntent de ESTA propuesta (evita usar
@@ -90,85 +222,95 @@ export async function POST(req: Request) {
         : setupIntent.payment_method?.id ?? null;
 
     if (setupIntent.status !== 'succeeded') {
-      return NextResponse.json(
-        { ok: false, error: 'La tarjeta no se ha validado correctamente.' },
-        { status: 409 }
-      );
+      return errorJson('La tarjeta no se ha validado correctamente.', 409);
     }
     if (paymentMethodDelSetup !== paymentMethodId) {
-      return NextResponse.json(
-        { ok: false, error: 'El método de pago no coincide con la validación.' },
-        { status: 400 }
-      );
+      return errorJson('El método de pago no coincide con la validación.', 400);
     }
     if (setupIntent.metadata?.propuesta_id !== propuestaId) {
-      return NextResponse.json(
-        { ok: false, error: 'El pago no corresponde a esta propuesta.' },
-        { status: 400 }
-      );
+      return errorJson('El pago no corresponde a esta propuesta.', 400);
     }
 
+    // ---- 1. La propuesta debe seguir vigente --------------------------------
     const { data: propuesta } = await admin
       .from('propuestas')
-      .select('id, status')
+      .select('id, status, barco_id, fecha, clave_franja')
       .eq('id', propuestaId)
       .maybeSingle();
 
     if (!propuesta) {
-      return NextResponse.json({ ok: false, error: 'Propuesta no encontrada.' }, { status: 404 });
+      return errorJson('Propuesta no encontrada.', 404);
     }
-    if (propuesta.status !== 'aceptada') {
-      return NextResponse.json(
-        { ok: false, error: 'La propuesta debe estar aceptada antes de pagar.' },
-        { status: 409 }
-      );
+    if (propuesta.status === 'rechazada' || propuesta.status === 'expirada') {
+      return errorJson('Esta propuesta está cerrada y no admite pagos.', 409);
     }
 
-    const { data: reserva } = await admin
+    const { data: reservaExistente } = await admin
       .from('reservas')
       .select('id, status')
       .eq('proposal_id', propuestaId)
       .maybeSingle();
 
-    if (!reserva) {
-      return NextResponse.json(
-        { ok: false, error: 'Aún no hay reserva. Acepta la propuesta primero.' },
-        { status: 409 }
-      );
-    }
-    if (reserva.status === 'confirmada') {
+    const estadoReserva = reservaExistente?.status ?? null;
+
+    // Idempotencia: si ya se pagó, no se vuelve a cobrar.
+    if (estadoReserva && ESTADOS_CONFIRMADOS.includes(estadoReserva)) {
       return NextResponse.json({
         ok: true,
-        reservaId: reserva.id,
+        reservaId: reservaExistente?.id,
         yaPagada: true,
         confirmada: true,
       });
     }
-    if (reserva.status !== 'pendiente_pago') {
-      return NextResponse.json(
-        { ok: false, error: 'La reserva no está pendiente de pago.' },
-        { status: 409 }
-      );
+    if (estadoReserva === 'cancelada') {
+      return errorJson('La reserva de esta propuesta está cancelada.', 409);
     }
 
-    const { data: lineasData } = await admin
-      .from('lineas_reserva')
-      .select('id, tipo, importe, empresa_cobradora_id')
-      .eq('reserva_id', reserva.id)
-      .order('created_at', { ascending: true });
+    // Sin TBC vigente no se cobra nada (v3 §5.2 pasos 3–4).
+    if (propuesta.barco_id) {
+      const { data: disponibilidad } = await admin
+        .from('disponibilidad')
+        .select('estado, expires_at')
+        .eq('barco_id', propuesta.barco_id)
+        .eq('fecha', propuesta.fecha)
+        .eq('clave_franja', propuesta.clave_franja)
+        .maybeSingle();
 
-    const lineas: Linea[] = (lineasData ?? []).map((linea) => ({
-      id: linea.id,
+      const expiraEl = disponibilidad?.expires_at ? new Date(disponibilidad.expires_at) : null;
+      const tbcVigente =
+        (disponibilidad?.estado === 'tbc' &&
+          expiraEl !== null &&
+          expiraEl.getTime() > Date.now()) ||
+        (disponibilidad?.estado === 'reservado' && Boolean(reservaExistente));
+
+      if (!tbcVigente) {
+        return errorJson(
+          'La retención de la franja ha caducado. No se ha realizado ningún cargo: pide una nueva propuesta a tu agencia.',
+          409,
+          { reservaId: null, confirmada: false }
+        );
+      }
+    }
+
+    // ---- 2. Líneas a cobrar, calculadas por la base de datos (v3 §6.3) ------
+    const { data: desglose, error: desgloseError } = await admin.rpc('desglose_propuesta', {
+      p_propuesta_id: propuestaId,
+    });
+
+    if (desgloseError) {
+      return errorJson('No se pudo leer el desglose de la propuesta.', 500);
+    }
+
+    const lineas: LineaDesglose[] = (desglose ?? []).map((linea) => ({
       tipo: linea.tipo,
-      importe: Number(linea.importe),
       empresa_cobradora_id: linea.empresa_cobradora_id,
+      empresa_nombre: linea.empresa_nombre,
+      concepto: linea.concepto,
+      importe: Number(linea.importe),
     }));
 
     if (lineas.length === 0) {
-      return NextResponse.json(
-        { ok: false, error: 'La reserva no tiene líneas que cobrar.' },
-        { status: 409 }
-      );
+      return errorJson('La propuesta no tiene líneas que cobrar.', 409);
     }
 
     const totalLineas = redondear(lineas.reduce((total, linea) => total + linea.importe, 0));
@@ -177,68 +319,13 @@ export async function POST(req: Request) {
     const lineasCobrables = lineas.filter((linea) => linea.tipo !== 'tasa_plataforma');
 
     if (lineasCobrables.length === 0) {
-      return NextResponse.json(
-        { ok: false, error: 'No hay líneas cobrables en la reserva.' },
-        { status: 422 }
-      );
+      return errorJson('No hay líneas cobrables en la propuesta.', 422);
     }
     if (lineasCobrables.some((linea) => !linea.empresa_cobradora_id)) {
-      return NextResponse.json(
-        { ok: false, error: 'Hay líneas sin empresa cobradora.' },
-        { status: 422 }
-      );
+      return errorJson('Hay líneas sin empresa cobradora.', 422);
     }
 
-    // Idempotencia: si ya está todo cobrado, se confirma la reserva.
-    const { data: pagosPrevios } = await admin
-      .from('pagos')
-      .select('id, amount, status, stripe_payment_intent_id, stripe_ids')
-      .eq('reserva_id', reserva.id);
-
-    const completados = (pagosPrevios ?? []).filter((pago) => pago.status === 'completado');
-    const totalCompletado = redondear(
-      completados.reduce((total, pago) => total + Number(pago.amount), 0)
-    );
-
-    if (totalCompletado + 0.01 >= totalLineas) {
-      const final = await finalizarReservaSiPagada(reserva.id);
-      return NextResponse.json({
-        ok: true,
-        reservaId: reserva.id,
-        yaPagada: true,
-        confirmada: final.confirmada,
-      });
-    }
-
-    // Si quedó un cobro parcial de un intento anterior, se reembolsa antes.
-    if (completados.length > 0) {
-      for (const pago of completados) {
-        const account = (pago.stripe_ids as { account?: string } | null)?.account;
-        if (pago.stripe_payment_intent_id && account) {
-          try {
-            await stripe.refunds.create(
-              { payment_intent: pago.stripe_payment_intent_id },
-              { stripeAccount: account, idempotencyKey: `reembolso-${pago.stripe_payment_intent_id}` }
-            );
-          } catch {
-            // Se deja constancia abajo; la reserva no se confirma.
-          }
-        }
-      }
-      await admin
-        .from('pagos')
-        .update({ status: 'reembolsado' })
-        .eq('reserva_id', reserva.id)
-        .eq('status', 'completado');
-    }
-
-    await admin
-      .from('pagos')
-      .delete()
-      .eq('reserva_id', reserva.id)
-      .in('status', ['pendiente', 'fallido', 'reembolsado']);
-
-    // Agrupar líneas por empresa cobradora (una cuenta Connect por grupo).
+    // ---- 3. Una cuenta Connect por empresa cobradora ------------------------
     const empresaIds = Array.from(
       new Set(
         lineasCobrables
@@ -255,31 +342,23 @@ export async function POST(req: Request) {
     const grupos: Grupo[] = [];
 
     for (const empresaId of empresaIds) {
-      const empresa = empresas?.find((e) => e.id === empresaId);
+      const empresa = empresas?.find((candidata) => candidata.id === empresaId);
+
       if (!empresa) {
-        return NextResponse.json(
-          { ok: false, error: 'Falta una empresa cobradora en el sistema.' },
-          { status: 422 }
-        );
+        return errorJson('Falta una empresa cobradora en el sistema.', 422);
       }
       if (!empresa.stripe_account_id) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: `La empresa ${empresa.nombre} aún no tiene Stripe Connect configurado.`,
-          },
-          { status: 409 }
+        return errorJson(
+          `La empresa ${empresa.nombre} aún no tiene Stripe Connect configurado.`,
+          409
         );
       }
 
       const account = await stripe.accounts.retrieve(empresa.stripe_account_id);
       if (!account.charges_enabled) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: `La cuenta de Stripe de ${empresa.nombre} no admite cobros todavía.`,
-          },
-          { status: 409 }
+        return errorJson(
+          `La cuenta de Stripe de ${empresa.nombre} no admite cobros todavía.`,
+          409
         );
       }
 
@@ -291,17 +370,14 @@ export async function POST(req: Request) {
         cuenta: empresa.stripe_account_id,
         empresaId,
         empresaNombre: empresa.nombre,
-        lineas: lineasGrupo,
+        tipos: lineasGrupo.map((linea) => linea.tipo),
         importe: redondear(lineasGrupo.reduce((total, linea) => total + linea.importe, 0)),
         esPrimario: lineasGrupo.some((linea) => linea.tipo === 'barco'),
       });
     }
 
     if (grupos.length === 0) {
-      return NextResponse.json(
-        { ok: false, error: 'No se pudo determinar ninguna cuenta cobradora.' },
-        { status: 422 }
-      );
+      return errorJson('No se pudo determinar ninguna cuenta cobradora.', 422);
     }
 
     // El application fee (tasa) se retiene en el cargo del barco o, si no hay,
@@ -310,32 +386,15 @@ export async function POST(req: Request) {
       grupos[0].esPrimario = true;
     }
 
-    // Registrar los intentos pendientes (uno por línea, incluida la tasa).
-    const filasPendientes = lineas.map((linea) => ({
-      reserva_id: reserva.id,
-      linea_id: linea.id,
-      empresa_cobradora_id: linea.empresa_cobradora_id,
-      type: tipoPago(linea.tipo),
-      method: 'stripe' as const,
-      amount: linea.importe,
-      status: 'pendiente' as const,
-    }));
-
-    const { error: pagosError } = await admin.from('pagos').insert(filasPendientes);
-    if (pagosError) {
-      return NextResponse.json(
-        { ok: false, error: 'No se pudieron registrar los intentos de pago: ' + pagosError.message },
-        { status: 500 }
-      );
+    // Invariante: lo que se va a cobrar debe ser exactamente el pago inicial.
+    const totalCobrable = redondear(grupos.reduce((total, grupo) => total + grupo.importe, 0));
+    if (Math.abs(totalCobrable + tasaTotal - totalLineas) > 0.01) {
+      return errorJson('El desglose de la propuesta no cuadra; no se ha cobrado nada.', 422);
     }
 
-    const cobros: Array<{
-      grupo: Grupo;
-      pi: Stripe.PaymentIntent;
-      cloneId: string;
-      comisionStripe: number | null;
-    }> = [];
-
+    // ---- 4. Direct charges en Stripe Connect -------------------------------
+    // Todavía no hay reserva: primero se cobra y solo después se confirma.
+    const cobros: Cobro[] = [];
     const intentoId = randomUUID();
 
     try {
@@ -357,7 +416,6 @@ export async function POST(req: Request) {
             automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
             application_fee_amount: fee,
             metadata: {
-              reserva_id: reserva.id,
               propuesta_id: propuestaId,
               empresa_cobradora_id: grupo.empresaId,
             },
@@ -386,114 +444,85 @@ export async function POST(req: Request) {
           pi,
           cloneId: clone.id,
           comisionStripe: balance ? redondear(balance.fee / 100) : null,
+          chargeId: charge?.id ?? null,
         });
       }
     } catch (error) {
-      // Revertir: reembolsar los cargos ya realizados y registrarlo.
-      for (const cobro of cobros) {
-        try {
-          await stripe.refunds.create(
-            { payment_intent: cobro.pi.id },
-            { stripeAccount: cobro.grupo.cuenta, idempotencyKey: `reembolso-${cobro.pi.id}` }
-          );
-        } catch {
-          // Si el reembolso falla queda para revisión manual.
-        }
+      // Reembolsar lo ya cobrado: sin todos los cargos no hay reserva (v3 §6.2).
+      await reembolsarCobros(stripe, cobros);
+
+      const fallido = grupos[cobros.length] ?? null;
+      const intentos: IntentoAuditoria[] = cobros.map((cobro) => ({
+        empresaId: cobro.grupo.empresaId,
+        cuenta: cobro.grupo.cuenta,
+        piId: cobro.pi.id,
+        importe: cobro.grupo.importe,
+        estado: 'reembolsado',
+        motivo: 'Cargo revertido: el resto de líneas no se pudo cobrar.',
+      }));
+
+      if (fallido) {
+        intentos.push({
+          empresaId: fallido.empresaId,
+          cuenta: fallido.cuenta,
+          piId: null,
+          importe: fallido.importe,
+          estado: 'fallido',
+          motivo: mensajeError(error),
+        });
       }
 
-      for (const cobro of cobros) {
-        await admin
-          .from('pagos')
-          .update({ status: 'reembolsado' })
-          .eq('reserva_id', reserva.id)
-          .in(
-            'linea_id',
-            cobro.grupo.lineas.map((linea) => linea.id)
-          );
-      }
+      await registrarIntentos(admin, propuestaId, intentos);
 
-      await admin
-        .from('pagos')
-        .update({ status: 'fallido' })
-        .eq('reserva_id', reserva.id)
-        .eq('status', 'pendiente');
+      return errorJson(mensajeError(error), 502, { reservaId: null, confirmada: false });
+    }
 
-      return NextResponse.json(
-        {
-          ok: false,
-          error: mensajeError(error),
-          reservaId: reserva.id,
-          confirmada: false,
-        },
-        { status: 502 }
+    // ---- 5. Confirmación atómica SOLO con todos los cargos cobrados ---------
+    const pagos = construirPagos(cobros, lineasCobrables, lineasTasa, tasaTotal);
+
+    const { data: confirmacion, error: confirmacionError } = await admin.rpc(
+      'confirmar_pago_propuesta',
+      { p_propuesta_id: propuestaId, p_pagos: pagos }
+    );
+
+    const fila = confirmacion?.[0];
+
+    if (confirmacionError || !fila) {
+      // Stripe ya cobró pero no se pudo crear la reserva: se devuelve el dinero
+      // para no dejar al cliente pagando una propuesta sin reserva.
+      await reembolsarCobros(stripe, cobros);
+      await registrarIntentos(
+        admin,
+        propuestaId,
+        cobros.map((cobro) => ({
+          empresaId: cobro.grupo.empresaId,
+          cuenta: cobro.grupo.cuenta,
+          piId: cobro.pi.id,
+          importe: cobro.grupo.importe,
+          estado: 'reembolsado' as const,
+          motivo: confirmacionError?.message ?? 'No se pudo confirmar la reserva tras el cobro.',
+        }))
+      );
+
+      return errorJson(
+        confirmacionError?.message ??
+          'El cobro se ha revertido: no se pudo confirmar la reserva.',
+        500,
+        { reservaId: null, confirmada: false }
       );
     }
 
-    // Persistir resultados de los cargos por línea.
-    for (const cobro of cobros) {
-      const idsLineas = cobro.grupo.lineas.map((linea) => linea.id);
-      const primaria =
-        cobro.grupo.lineas.find((linea) => linea.tipo === 'barco') ?? cobro.grupo.lineas[0];
-      const chargeId =
-        typeof cobro.pi.latest_charge === 'string'
-          ? cobro.pi.latest_charge
-          : cobro.pi.latest_charge?.id ?? null;
-
-      await admin
-        .from('pagos')
-        .update({
-          status: 'completado',
-          stripe_payment_intent_id: cobro.pi.id,
-          stripe_ids: {
-            account: cobro.grupo.cuenta,
-            payment_intent: cobro.pi.id,
-            charge: chargeId,
-            payment_method: cobro.cloneId,
-          },
-        })
-        .eq('reserva_id', reserva.id)
-        .in('linea_id', idsLineas);
-
-      await admin
-        .from('pagos')
-        .update({
-          application_fee: cobro.grupo.esPrimario && tasaTotal > 0 ? tasaTotal : null,
-          comision_stripe: cobro.comisionStripe,
-        })
-        .eq('reserva_id', reserva.id)
-        .eq('linea_id', primaria.id);
-    }
-
-    const primario = cobros.find((cobro) => cobro.grupo.esPrimario) ?? cobros[0];
-
-    // La tasa se cobra dentro del cargo primario como application_fee (v3 §6.2).
-    if (lineasTasa.length > 0) {
-      await admin
-        .from('pagos')
-        .update({
-          status: 'completado',
-          stripe_payment_intent_id: primario.pi.id,
-          application_fee: tasaTotal > 0 ? tasaTotal : null,
-          comision_stripe: null,
-          stripe_ids: {
-            account: primario.grupo.cuenta,
-            payment_intent: primario.pi.id,
-            nota: 'application_fee',
-          },
-        })
-        .eq('reserva_id', reserva.id)
-        .in(
-          'linea_id',
-          lineasTasa.map((linea) => linea.id)
-        );
-    }
-
-    const final = await finalizarReservaSiPagada(reserva.id);
+    // Email de confirmación con QR de embarque (idempotente por reserva).
+    const final = await finalizarReservaSiPagada(fila.reserva_id);
 
     return NextResponse.json({
       ok: true,
-      reservaId: reserva.id,
-      total: totalLineas,
+      reservaId: fila.reserva_id,
+      total: Number(fila.total),
+      pagoInicial: Number(fila.pago_inicial),
+      saldoBarco: Number(fila.saldo_barco),
+      estado: fila.estado,
+      yaPagada: fila.ya_confirmada,
       confirmada: final.confirmada,
       comision: final.comision,
     });

@@ -8,8 +8,10 @@ import { finalizarReservaSiPagada } from '@/utils/stripe-pagos';
  * Webhook de Stripe (v3 §6.2).
  *
  * - Verifica la firma con `STRIPE_WEBHOOK_SECRET`.
- * - `payment_intent.succeeded`: confirma los `pagos` y, si ya está todo
- *   cobrado, pasa la reserva a `confirmada` y genera la comisión pendiente.
+ * - `payment_intent.succeeded`: marca el `pago` como completado y actúa como
+ *   **respaldo** de `/api/stripe/cobrar` confirmando la reserva si los pagos
+ *   registrados ya cubren todas las líneas. Nunca crea la reserva ni acepta la
+ *   propuesta por sí mismo (v3 §5.1–§5.2).
  * - `payment_intent.payment_failed`: marca el intento como fallido.
  *
  * Para direct charges hay que activar en Stripe "eventos de cuentas conectadas".
@@ -66,8 +68,25 @@ export async function POST(req: Request) {
         .limit(1)
         .maybeSingle();
 
-      if (data?.reserva_id) {
-        await finalizarReservaSiPagada(data.reserva_id);
+      let reservaId = data?.reserva_id ?? null;
+
+      // Respaldo del endpoint de cobro: si el cargo aún no tiene `pagos`
+      // asociados (el proceso pudo morir justo después del cobro), se busca la
+      // reserva por la propuesta del metadata. `finalizarReservaSiPagada` solo
+      // confirma cuando los pagos registrados cubren todas las líneas, así que
+      // este camino nunca crea la reserva ni acepta la propuesta por sí mismo.
+      if (!reservaId && pi.metadata?.propuesta_id) {
+        const { data: reserva } = await admin
+          .from('reservas')
+          .select('id')
+          .eq('proposal_id', pi.metadata.propuesta_id)
+          .maybeSingle();
+
+        reservaId = reserva?.id ?? null;
+      }
+
+      if (reservaId) {
+        await finalizarReservaSiPagada(reservaId);
       }
     } else if (event.type === 'payment_intent.payment_failed') {
       const pi = event.data.object as Stripe.PaymentIntent;

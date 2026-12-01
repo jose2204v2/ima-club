@@ -23,8 +23,8 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
   } catch {
     return (
       <Contenedor titulo="Pase no disponible">
-        <p className="text-sm text-slate-400">
-          Falta configurar <code className="text-slate-200">SUPABASE_SERVICE_ROLE_KEY</code> en el
+        <p className="text-sm text-slate-600">
+          Falta configurar <code className="text-lux-ink">SUPABASE_SERVICE_ROLE_KEY</code> en el
           servidor.
         </p>
       </Contenedor>
@@ -96,12 +96,12 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
       : reserva.clave_franja;
 
   return (
-    <Contenedor titulo={agencia?.nombre ?? 'Boarding pass'} color={agencia?.brand_color ?? '#2563eb'}>
+    <Contenedor titulo={agencia?.nombre ?? 'Boarding pass'} color={agencia?.brand_color ?? '#0284C7'}>
       <div
-        className={`flex items-center gap-2 text-sm font-bold rounded-xl px-3 py-2 mb-4 ${
+        className={`mb-4 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold ${
           valido
-            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-            : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'
+            ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+            : 'border border-amber-200 bg-amber-50 text-amber-800'
         }`}
       >
         {valido ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
@@ -115,26 +115,26 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
       <dl className="space-y-2 text-sm">
         <div className="flex justify-between gap-4">
           <dt className="text-slate-500">Boat</dt>
-          <dd className="text-white font-medium text-right">{barco?.nombre ?? '—'}</dd>
+          <dd className="text-lux-ink font-medium text-right">{barco?.nombre ?? '—'}</dd>
         </div>
         <div className="flex justify-between gap-4">
           <dt className="text-slate-500">Date</dt>
-          <dd className="text-white font-medium text-right capitalize">{fecha}</dd>
+          <dd className="text-lux-ink font-medium text-right capitalize">{fecha}</dd>
         </div>
         <div className="flex justify-between gap-4">
           <dt className="text-slate-500">Time</dt>
-          <dd className="text-white font-medium text-right">{horario}</dd>
+          <dd className="text-lux-ink font-medium text-right">{horario}</dd>
         </div>
         {titular ? (
           <div className="flex justify-between gap-4">
             <dt className="text-slate-500">Holder</dt>
-            <dd className="text-white font-medium text-right">{titular}</dd>
+            <dd className="text-lux-ink font-medium text-right">{titular}</dd>
           </div>
         ) : null}
         {barco?.capacidad ? (
           <div className="flex justify-between gap-4">
             <dt className="text-slate-500">Capacity</dt>
-            <dd className="text-white font-medium text-right">{barco.capacidad} pax</dd>
+            <dd className="text-lux-ink font-medium text-right">{barco.capacidad} pax</dd>
           </div>
         ) : null}
       </dl>
@@ -149,7 +149,7 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
 
 function Contenedor({
   titulo,
-  color = '#2563eb',
+  color = '#0284C7',
   children,
 }: {
   titulo: string;
@@ -157,11 +157,13 @@ function Contenedor({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-[#0B1120] text-white flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm bg-white/5 border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10 text-lux-ink">
+      <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full bg-lux-turquoise/12 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-lux-champagne/18 blur-3xl" />
+      <div className="card-luxury relative w-full max-w-sm overflow-hidden">
         <div className="p-5 text-center text-white" style={{ backgroundColor: color }}>
           <Anchor size={24} className="mx-auto mb-2" />
-          <h1 className="text-lg font-bold tracking-tight">{titulo}</h1>
+          <h1 className="font-display text-lg font-semibold tracking-tight">{titulo}</h1>
         </div>
         <div className="p-5">{children}</div>
       </div>

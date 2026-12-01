@@ -47,15 +47,15 @@ export default async function DashboardPage() {
 
   if (!empresa) {
     return (
-      <div className="surface mx-auto max-w-lg p-8 text-center">
-        <h1 className="text-xl font-bold text-white">Sin empresa activa</h1>
-        <p className="mt-2 text-sm text-slate-400">
+      <div className="card-luxury mx-auto max-w-lg p-8 text-center">
+        <h1 className="font-display text-2xl font-semibold text-lux-ink">Sin empresa activa</h1>
+        <p className="mt-2 text-sm text-slate-600">
           Tu usuario no tiene una membresía activa. Pide acceso a la empresa o revisa la
           configuración de tu cuenta.
         </p>
         <Link
           href="/dashboard/config"
-          className="mt-5 inline-flex rounded-xl bg-gradient-to-r from-ibiza-sea to-ibiza-turquoise px-4 py-2.5 text-sm font-semibold text-white"
+          className="mt-5 inline-flex rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5"
         >
           Ir a configuración
         </Link>

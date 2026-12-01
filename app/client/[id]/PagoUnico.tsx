@@ -104,9 +104,9 @@ function FormularioPago({
 
   if (ok) {
     return (
-      <div className="bg-emerald-500/10 border border-emerald-500/30 p-5 rounded-xl text-center">
-        <p className="text-emerald-400 font-bold text-lg">¡Pago completado!</p>
-        <p className="text-sm text-slate-300 mt-1">
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-center">
+        <p className="text-lg font-bold text-emerald-700">¡Pago completado!</p>
+        <p className="mt-1 text-sm text-emerald-800/80">
           Hemos recibido {formatearEuros(total)}. Tu reserva queda confirmada.
         </p>
       </div>
@@ -115,14 +115,14 @@ function FormularioPago({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      <div className="bg-white rounded-xl p-4">
+      <div className="rounded-xl bg-white p-4 ring-1 ring-slate-900/8">
         <PaymentElement options={{ layout: 'tabs' }} />
       </div>
 
       {error ? (
         <p
           role="alert"
-          className="text-sm text-red-300 bg-red-500/15 border border-red-500/40 rounded-lg p-3"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
         >
           {error}
         </p>
@@ -131,7 +131,7 @@ function FormularioPago({
       <button
         type="submit"
         disabled={!stripe || procesando}
-        className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl transition-all duration-300 text-lg shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:shadow-[0_0_30px_rgba(16,185,129,0.55)] flex items-center justify-center gap-2 disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise py-4 text-lg font-bold text-white shadow-[var(--shadow-glow-sea)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-22px_rgba(2,132,199,0.85)] disabled:opacity-50"
       >
         <CreditCard size={22} />
         {procesando ? 'Procesando pago...' : `Pagar ${formatearEuros(total)}`}
@@ -181,7 +181,7 @@ export default function PagoUnico({
 
   if (!publishableKey) {
     return (
-      <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-sm text-amber-300">
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
         El pago con tarjeta aún no está configurado. Contacta con tu agencia.
       </div>
     );
@@ -189,7 +189,7 @@ export default function PagoUnico({
 
   if (error) {
     return (
-      <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-sm text-red-300">
+      <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
         {error}
       </div>
     );
@@ -197,17 +197,19 @@ export default function PagoUnico({
 
   if (!clientSecret || !stripePromise) {
     return (
-      <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-center text-sm text-slate-400">
+      <div className="rounded-xl border border-slate-900/8 bg-slate-50 p-6 text-center text-sm text-slate-500">
         Preparando el pago seguro...
       </div>
     );
   }
 
   return (
-    <div className="bg-[#0f172a] border border-white/10 rounded-2xl p-5 space-y-4">
+    <div className="space-y-4 rounded-2xl border border-slate-900/8 bg-slate-50 p-5">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Pago único seguro</p>
-        <p className="text-lg font-bold text-emerald-400">{formatearEuros(total)}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
+          Pago único seguro
+        </p>
+        <p className="font-display text-lg font-semibold text-lux-navy">{formatearEuros(total)}</p>
       </div>
 
       <Elements
@@ -215,7 +217,7 @@ export default function PagoUnico({
         options={{
           clientSecret,
           locale: 'es',
-          appearance: { theme: 'night', labels: 'floating' },
+          appearance: { theme: 'stripe', labels: 'floating' },
         }}
       >
         <FormularioPago propuestaId={propuestaId} total={total} onPagado={onPagado} />

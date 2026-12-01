@@ -16,11 +16,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function PortalNoConfigurado() {
   return (
-    <div className="min-h-screen bg-[#0B1120] text-white flex items-center justify-center px-6 text-center">
-      <div className="max-w-md bg-white/5 border border-white/10 rounded-2xl p-8">
-        <h1 className="text-xl font-bold mb-2">Portal no disponible</h1>
-        <p className="text-sm text-slate-400">
-          Falta configurar <code className="text-slate-200">SUPABASE_SERVICE_ROLE_KEY</code> en el
+    <div className="flex min-h-screen items-center justify-center px-6 text-center text-lux-ink">
+      <div className="card-luxury max-w-md p-8">
+        <h1 className="font-display text-xl font-semibold text-lux-ink mb-2">Portal no disponible</h1>
+        <p className="text-sm text-slate-600">
+          Falta configurar <code className="text-lux-ink">SUPABASE_SERVICE_ROLE_KEY</code> en el
           servidor. Contacta con tu agencia.
         </p>
       </div>
@@ -62,10 +62,12 @@ export default async function ClientPortalPage({
 
   if (propuesta.status === 'rechazada' || propuesta.status === 'expirada') {
     return (
-      <div className="min-h-screen bg-[#0B1120] text-white flex items-center justify-center px-6 text-center">
-        <div className="max-w-md bg-white/5 border border-white/10 rounded-2xl p-8">
-          <h1 className="text-xl font-bold mb-2">Propuesta no disponible</h1>
-          <p className="text-sm text-slate-400">
+      <div className="flex min-h-screen items-center justify-center px-6 text-center text-lux-ink">
+        <div className="card-luxury max-w-md p-8">
+          <h1 className="font-display text-xl font-semibold text-lux-ink mb-2">
+            Propuesta no disponible
+          </h1>
+          <p className="text-sm text-slate-600">
             Esta propuesta está {propuesta.status === 'expirada' ? 'caducada' : 'cerrada'}. Pide una
             nueva propuesta a tu agencia.
           </p>

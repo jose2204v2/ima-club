@@ -24,9 +24,11 @@ import type { LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 /**
- * Shell del dashboard (v3 §3.1–§3.3).
+ * Shell del dashboard (v3 §3.1–§3.3) con el sistema visual "Superyacht Charter".
+ *
+ * Sidebar azul marino abisal con acentos turquesa Ibiza y oro champán; área de
+ * contenido en marfil/blanco con tarjetas elevadas y micro-animaciones suaves.
  * Selector de empresa activa + menú dinámico por `tipos[]`, `puesto` y `permisos`.
- * Paleta mediterránea: azul marino, turquesa de Ibiza y detalles champán.
  */
 
 type Notification = Database["public"]["Tables"]["notificaciones"]["Row"];
@@ -184,8 +186,8 @@ export default function DashboardShell({
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
-    <div className="flex h-screen overflow-hidden text-slate-100">
-      <Toaster theme="dark" position="bottom-right" richColors />
+    <div className="flex h-screen overflow-hidden bg-lux-mist text-lux-ink">
+      <Toaster theme="light" position="bottom-right" richColors />
 
       {/* Fondo del menú móvil */}
       <AnimatePresence>
@@ -194,35 +196,37 @@ export default function DashboardShell({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-ibiza-ink/70 backdrop-blur-sm md:hidden"
+            className="fixed inset-0 z-40 bg-lux-navy/45 backdrop-blur-sm md:hidden"
             onClick={() => setIsSidebarOpen(false)}
           />
         )}
       </AnimatePresence>
 
-      {/* SIDEBAR */}
+      {/* SIDEBAR DE MARCA */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-white/5 bg-ibiza-ink/95 backdrop-blur-xl transition-transform duration-300 ease-out md:static md:translate-x-0 ${
+        className={`sidebar-lux fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-white/10 text-white shadow-[0_34px_70px_-46px_rgba(7,26,47,0.9)] transition-transform duration-300 ease-out md:static md:translate-x-0 ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-white/5 p-5">
+        <div className="flex items-start justify-between gap-2 border-b border-white/10 p-5">
           <div className="flex min-w-0 items-start gap-3">
-            <div className="shrink-0 rounded-xl bg-gradient-to-br from-ibiza-sea to-ibiza-turquoise p-2 text-white shadow-[0_10px_25px_-12px_rgba(14,165,233,0.9)]">
+            <div className="shrink-0 rounded-xl bg-gradient-to-br from-lux-turquoise to-lux-sea p-2 text-white shadow-[0_12px_26px_-14px_rgba(14,165,233,0.95)] ring-1 ring-white/25">
               <Anchor size={20} />
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-base font-bold leading-tight tracking-tight text-white">
+              <h1 className="truncate font-display text-lg font-semibold leading-tight tracking-tight text-white">
                 Boating Ibiza
               </h1>
-              <p className="mt-0.5 truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-ibiza-gold/80">
-                {empresaActiva?.empresaNombre ?? (contexto.esAdminPlataforma ? "Admin plataforma" : "Sin empresa activa")}
+              <div className="gold-line mt-1.5 w-16" />
+              <p className="mt-1.5 truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-lux-champagne-soft">
+                {empresaActiva?.empresaNombre ??
+                  (contexto.esAdminPlataforma ? "Admin plataforma" : "Sin empresa activa")}
               </p>
             </div>
           </div>
           <button
             onClick={() => setIsSidebarOpen(false)}
-            className="text-slate-400 transition-colors hover:text-white md:hidden"
+            className="text-white/70 transition-colors hover:text-white md:hidden"
             aria-label="Cerrar menú"
           >
             <X size={22} />
@@ -231,7 +235,7 @@ export default function DashboardShell({
 
         {/* Selector de empresa activa */}
         <div className="px-3 pt-3">
-          <label className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+          <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/60">
             Empresa activa
           </label>
           <div className="relative mt-1.5">
@@ -240,7 +244,7 @@ export default function DashboardShell({
               onChange={(e) => void handleCambiarEmpresa(e.target.value)}
               disabled={cambiandoEmpresa || contexto.membresias.length <= 1}
               aria-label="Empresa activa"
-              className="w-full appearance-none rounded-xl border border-white/10 bg-ibiza-navy/70 px-3 py-2 pr-8 text-sm text-slate-100 outline-none transition-colors hover:border-ibiza-turquoise/40 focus:border-ibiza-turquoise disabled:cursor-not-allowed disabled:opacity-80"
+              className="w-full appearance-none rounded-xl border border-white/15 bg-white/10 px-3 py-2 pr-8 text-sm text-white outline-none transition-colors hover:border-lux-turquoise/50 focus:border-lux-turquoise disabled:cursor-not-allowed disabled:opacity-80 [&>option]:bg-white [&>option]:text-slate-900"
             >
               {contexto.membresias.length === 0 && <option value="">Sin membresías</option>}
               {contexto.membresias.map((m) => (
@@ -251,16 +255,16 @@ export default function DashboardShell({
             </select>
             <ChevronDown
               size={14}
-              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500"
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sky-200/70"
             />
           </div>
-          <p className="mt-1.5 text-[10px] font-medium uppercase tracking-wider text-ibiza-turquoise/70">
+          <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-lux-champagne-soft/90">
             {etiquetaTipos(empresaActiva)}
             {empresaActiva?.puesto ? ` · ${empresaActiva.puesto}` : ""}
           </p>
         </div>
 
-        <nav className="custom-scrollbar mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+        <nav className="custom-scrollbar-dark mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
           {navItems.map((item, index) => {
             const isActive = pathname === item.path;
             const Icon = item.icon;
@@ -269,23 +273,23 @@ export default function DashboardShell({
                 key={item.path}
                 href={item.path}
                 onClick={() => setIsSidebarOpen(false)}
-                style={{ animationDelay: `${index * 30}ms` }}
+                style={{ animationDelay: `${index * 28}ms` }}
                 className={`fade-in-up group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200 ${
                   isActive
-                    ? "bg-ibiza-turquoise/15 font-semibold text-white"
-                    : "font-medium text-slate-400 hover:bg-white/5 hover:text-slate-100"
+                    ? "bg-white/12 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    : "font-medium text-sky-100/70 hover:bg-white/6 hover:text-white"
                 }`}
               >
                 {isActive && (
                   <motion.span
                     layoutId="nav-active"
-                    className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-gradient-to-b from-ibiza-turquoise to-ibiza-gold"
+                    className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-gradient-to-b from-lux-turquoise to-lux-champagne"
                   />
                 )}
                 <Icon
                   size={18}
                   className={`transition-colors ${
-                    isActive ? "text-ibiza-turquoise" : "text-slate-500 group-hover:text-ibiza-aqua"
+                    isActive ? "text-lux-turquoise" : "text-sky-200/60 group-hover:text-lux-aqua"
                   }`}
                 />
                 <span className="truncate">{item.name}</span>
@@ -294,11 +298,11 @@ export default function DashboardShell({
           })}
         </nav>
 
-        <div className="space-y-2 border-t border-white/5 p-4">
-          <p className="truncate px-1 text-[11px] text-slate-500">{contexto.nombre}</p>
+        <div className="space-y-2 border-t border-white/10 p-4">
+          <p className="truncate px-1 text-[11px] text-sky-100/60">{contexto.nombre}</p>
           <button
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-slate-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-sky-100/70 transition-colors hover:bg-rose-500/15 hover:text-white"
           >
             <LogOut size={18} />
             <span className="text-sm">Cerrar sesión</span>
@@ -308,20 +312,20 @@ export default function DashboardShell({
 
       {/* CONTENIDO PRINCIPAL */}
       <main className="relative flex w-full flex-1 flex-col overflow-hidden">
-        <header className="relative z-40 flex h-16 shrink-0 items-center justify-between border-b border-white/5 bg-ibiza-navy/70 px-4 backdrop-blur-xl md:px-8">
+        <header className="relative z-40 flex h-16 shrink-0 items-center justify-between border-b border-slate-900/8 bg-white/85 px-4 backdrop-blur-xl md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(true)}
-              className="rounded-lg p-2 text-slate-300 transition-colors hover:bg-white/5 hover:text-white md:hidden"
+              className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-lux-ink md:hidden"
               aria-label="Abrir menú"
             >
               <Menu size={22} />
             </button>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold tracking-tight text-white md:text-base">
+              <h2 className="truncate font-display text-base font-semibold tracking-tight text-lux-ink md:text-lg">
                 {empresaActiva?.empresaNombre ?? "Panel de control"}
               </h2>
-              <p className="truncate text-[10px] uppercase tracking-[0.16em] text-ibiza-gold/70">
+              <p className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-lux-champagne">
                 {etiquetaTipos(empresaActiva)}
               </p>
             </div>
@@ -331,12 +335,12 @@ export default function DashboardShell({
             <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="relative rounded-full p-2 text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
+                className="relative rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-lux-ink"
                 aria-label="Notificaciones"
               >
                 <Bell size={19} />
                 {unreadCount > 0 && (
-                  <span className="absolute right-1.5 top-1.5 inline-flex items-center justify-center rounded-full border-2 border-ibiza-navy bg-ibiza-turquoise px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  <span className="absolute right-1.5 top-1.5 inline-flex items-center justify-center rounded-full border-2 border-white bg-lux-sea px-1.5 py-0.5 text-[10px] font-bold leading-none text-white shadow-[0_6px_14px_-6px_rgba(2,132,199,0.9)]">
                     {unreadCount}
                   </span>
                 )}
@@ -351,12 +355,12 @@ export default function DashboardShell({
                     transition={{ duration: 0.16 }}
                     className="surface absolute right-0 mt-2 w-[calc(100vw-2rem)] overflow-hidden p-0 shadow-2xl sm:w-80"
                   >
-                    <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-                      <h3 className="text-sm font-semibold text-white">Notificaciones</h3>
+                    <div className="flex items-center justify-between border-b border-slate-900/8 px-4 py-3">
+                      <h3 className="text-sm font-semibold text-lux-ink">Notificaciones</h3>
                       {unreadCount > 0 && (
                         <button
                           onClick={markAllAsRead}
-                          className="text-xs font-medium text-ibiza-aqua transition-colors hover:text-white"
+                          className="text-xs font-medium text-lux-sea transition-colors hover:text-lux-navy"
                         >
                           Marcar leídas
                         </button>
@@ -371,13 +375,13 @@ export default function DashboardShell({
                         notifications.map((n) => (
                           <div
                             key={n.id}
-                            className={`border-b border-white/5 px-4 py-3 text-sm transition-colors ${
+                            className={`border-b border-slate-900/6 px-4 py-3 text-sm transition-colors ${
                               !n.is_read
-                                ? "bg-ibiza-turquoise/5 hover:bg-ibiza-turquoise/10"
-                                : "opacity-70 hover:bg-white/5"
+                                ? "bg-lux-turquoise/5 hover:bg-lux-turquoise/10"
+                                : "opacity-80 hover:bg-slate-50"
                             }`}
                           >
-                            <p className="leading-snug text-slate-200">{n.content}</p>
+                            <p className="leading-snug text-slate-700">{n.content}</p>
                             <p className="mt-1 text-[10px] font-medium text-slate-500">
                               {n.created_at && new Date(n.created_at).toLocaleString()}
                             </p>
@@ -390,13 +394,14 @@ export default function DashboardShell({
               </AnimatePresence>
             </div>
 
-            <div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-gradient-to-tr from-ibiza-sea to-ibiza-turquoise text-sm font-bold uppercase text-white shadow-[0_8px_20px_-10px_rgba(14,165,233,0.9)]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-lux-navy to-lux-sea text-sm font-bold uppercase text-white shadow-[0_10px_22px_-12px_rgba(7,26,47,0.9)] ring-2 ring-white">
               {contexto.nombre.trim().charAt(0) || "U"}
             </div>
           </div>
         </header>
 
-        <div className="custom-scrollbar relative flex-1 overflow-y-auto p-4 md:p-8">
+        {/* `.lux-legacy` activa el puente de tema para las pantallas internas */}
+        <div className="lux-legacy custom-scrollbar relative flex-1 overflow-y-auto p-4 md:p-8">
           <AnimatePresence mode="wait">
             <motion.div
               key={pathname}

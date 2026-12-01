@@ -46,12 +46,16 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       con QR de embarque (`0012`/`0013`); extras por proveedor, políticas de
       cancelación en UI y alta de documentación/días libres. Ver §6.4 para la
       verificación del piloto.
-- [ ] **Fase 3 — Piloto (IMA Club + Marc)** — **en curso** (2026-11-30):
-      `pg_cron` habilitado con el job `liberar-tbc-expirados-cada-minuto` (`0018`),
-      textos técnicos internos retirados de la UI y franjas horarias gestionadas por
-      el armador con RLS para agencias con acuerdo (`0019`). Queda la verificación
-      E2E del piloto descrita en §6.4.
-- [ ] Fase 4 — Escala
+- [x] **Fase 3 — Piloto (IMA Club + Marc)** — **completada** (2026-12-01):
+      `pg_cron` con el job `liberar-tbc-expirados-cada-minuto` (`0018`), franjas
+      horarias por armador con RLS para agencias con acuerdo (`0019`), pago atómico
+      de la propuesta (`0020`: la reserva nace **confirmada** solo después del
+      cobro), hardening de seguridad (protección de rutas por rol en servidor,
+      rate limiting por IP/propuesta y cabeceras HTTP) y rediseño visual
+      "Superyacht Charter". La verificación E2E del piloto queda descrita en §6.4.
+- [ ] **Fase 4 — Escala** — siguiente etapa: multi-tenant a gran escala, CSP con
+      nonces, rate limiting en almacén compartido y migración del resto de
+      pantallas internas al tema luminoso (ver §6.2 y §6.6).
 
 ### 6.2 Módulos ya implementados
 
@@ -551,6 +555,52 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - Verificación: 16 casos de la tabla de rutas probados con Node (`tsc`-strip),
   `tsc --noEmit` y `npm run build` con `EXIT=0` (el build registra
   `ƒ Proxy (Middleware)`).
+
+**Fase 3 — Rediseño visual «Superyacht Charter» y cierre del piloto**
+
+- **Sistema visual luminoso de lujo** (`app/globals.css`, `app/layout.tsx`):
+  - `@theme` con la nueva paleta (`--color-lux-*`): marfil/arena (`#FBF9F5` /
+    `#F8FAFC`), tinta (`#0F172A` / `#334155`), azul marino abisal (`#071A2F`),
+    turquesa Ibiza (`#0EA5E9` / `#0284C7`) y oro champán (`#C59B27`). Los tokens
+    `ibiza-*` se conservan como alias para no romper componentes antiguos.
+  - `body` claro con degradado marfil + orbes suaves, `color-scheme: light`,
+    `themeColor` `#F8FAFC` y tipografía editorial `--font-display` (serif del
+    sistema) para la marca y los títulos.
+  - Componentes: `.surface` (tarjeta blanca con borde `rgba(15,23,42,.08)` y
+    sombra elevada), `.card-luxury` / `.card-luxury-hover` (elevación sutil +
+    brillo de borde turquesa→champán), `.gold-line`, `.lux-eyebrow`,
+    `.lux-pill`, `.sidebar-lux` (marino con retícula turquesa/champán) y barras de
+    desplazamiento claras/oscuras.
+  - Micro-animaciones: `animate-fade-in-up`, `animate-scale-in`, `.stagger`,
+    `.float-slow`, `.shimmer` y transiciones de estado; todas desactivadas con
+    `prefers-reduced-motion`.
+- **`DashboardShell`**: sidebar marino con marca en serif, filete de oro, selector
+  de empresa y menú con barra activa turquesa→champán; cabecera blanca translúcida
+  y área de contenido marfil (`.dashboard-content`). Contraste revisado: blanco y
+  arena sobre marino; tinta `#0F172A` / `#334155` sobre superficie clara.
+- **Dashboard de inicio**: cabecera editorial y tarjetas KPI `.card-luxury` con
+  **barra de acento por KPI** (turquesa operativa / champán dinero), iconos en
+  pastilla con anillo, valor en tipografía display y tabla de próximas salidas en
+  blanco.
+- **`/login`**: tarjeta blanca con filete turquesa→champán, marca en serif, inputs
+  claros con foco turquesa y CTA degradado con glow.
+- **Portal público `/client/[id]` + `PagoUnico`**: superficie marfil con tarjetas
+  blancas, total en champán, CTA degradado, chat con burbujas marino/gris claro,
+  Stripe Elements en tema `stripe` (claro) y estados de error/pago en rose/emerald
+  suaves.
+- **Pase de embarque `/checkin/[token]`**: tarjeta blanca con cabecera en el color
+  de marca de la agencia (turquesa por defecto) y estados válido/caducado en
+  verde/ámbar suaves.
+- **Puente temporal de tema**: las pantallas internas que aún usan utilidades del
+  tema oscuro (`bg-white/5`, `text-white`, `border-white/10`, `bg-[#0f172a]`…​) se
+  remapean dentro de `.lux-legacy` (superficie, bordes y texto neutro), que se
+  aplica al área de contenido del dashboard y a `/register`; se conserva el texto
+  blanco en botones y paneles de color sólido. La migración definitiva de esas
+  pantallas queda para Fase 4.
+- **Cierre del piloto**: Fase 3 marcada como **completada** el 2026-12-01; la
+  verificación E2E con Stripe de test sigue listada en §6.4 para el arranque del
+  piloto real.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 

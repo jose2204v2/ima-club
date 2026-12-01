@@ -9,7 +9,8 @@ import { motion } from "framer-motion";
 import { Mail, Lock, Anchor, ArrowRight, LoaderCircle } from "lucide-react";
 
 /**
- * Acceso a Boating Ibiza (v3 §0 y §1).
+ * Acceso a Boating Ibiza (v3 §0 y §1) con el sistema visual "Superyacht Charter":
+ * tarjeta blanca sobre marfil, marca en azul marino y acentos turquesa/champán.
  * Branding de plataforma: IMA Club queda como agencia dentro de los datos.
  */
 export default function LoginPage() {
@@ -50,43 +51,45 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-      <Toaster theme="dark" position="bottom-right" richColors />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+      <Toaster theme="light" position="bottom-right" richColors />
 
       {/* Orbes mediterráneos de fondo */}
-      <div className="pointer-events-none absolute -top-24 -left-16 h-72 w-72 rounded-full bg-ibiza-turquoise/25 blur-3xl float-slow" />
-      <div className="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-ibiza-gold/15 blur-3xl" />
+      <div className="pointer-events-none absolute -left-16 -top-24 h-72 w-72 rounded-full bg-lux-turquoise/12 blur-3xl float-slow" />
+      <div className="pointer-events-none absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-lux-champagne/18 blur-3xl" />
 
       <motion.div
         initial={{ y: 26, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-sm surface p-8 shadow-2xl relative"
+        className="card-luxury relative w-full max-w-sm overflow-hidden p-8"
       >
-        <div className="flex flex-col items-center mb-8 text-center">
-          <div className="w-16 h-16 rounded-2xl flex items-center justify-center text-ibiza-aqua bg-ibiza-turquoise/15 border border-ibiza-turquoise/30 shadow-[0_0_28px_rgba(14,165,233,0.35)] mb-4">
+        <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-turquoise via-lux-champagne to-transparent" />
+
+        <div className="mb-8 flex flex-col items-center text-center">
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-lux-navy to-lux-sea text-white shadow-[0_18px_36px_-18px_rgba(7,26,47,0.9)] ring-1 ring-white/40">
             <Anchor size={30} />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Boating Ibiza</h1>
-          <div className="gold-line w-24 my-3" />
-          <p className="text-[11px] uppercase tracking-[0.22em] font-semibold text-ibiza-gold/80">
-            Plataforma náutica
-          </p>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-lux-ink">
+            Boating Ibiza
+          </h1>
+          <div className="gold-line my-3 w-24" />
+          <p className="lux-eyebrow">Plataforma náutica</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Email
             </label>
             <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
+              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-ibiza-ink/70 text-white pl-10 pr-4 py-3 rounded-xl border border-white/10 outline-none transition-all text-sm focus:border-ibiza-turquoise/70 focus:ring-2 focus:ring-ibiza-turquoise/25"
+                className="w-full rounded-xl border border-slate-900/10 bg-white py-3 pl-10 pr-4 text-sm text-lux-ink outline-none transition-all placeholder:text-slate-400 focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20"
                 placeholder="tu@email.com"
                 autoComplete="email"
               />
@@ -94,17 +97,17 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Contraseña
             </label>
             <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
+              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
               <input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-ibiza-ink/70 text-white pl-10 pr-4 py-3 rounded-xl border border-white/10 outline-none transition-all text-sm focus:border-ibiza-turquoise/70 focus:ring-2 focus:ring-ibiza-turquoise/25"
+                className="w-full rounded-xl border border-slate-900/10 bg-white py-3 pl-10 pr-4 text-sm text-lux-ink outline-none transition-all placeholder:text-slate-400 focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20"
                 placeholder="••••••••"
                 autoComplete="current-password"
               />
@@ -114,7 +117,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="group w-full text-white font-semibold py-3.5 rounded-xl transition-all duration-200 disabled:opacity-50 mt-2 flex items-center justify-center gap-2 bg-gradient-to-r from-ibiza-sea to-ibiza-turquoise hover:shadow-[0_18px_35px_-18px_rgba(14,165,233,0.8)] hover:-translate-y-0.5"
+            className="group mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise py-3.5 font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_22px_44px_-20px_rgba(2,132,199,0.85)] disabled:opacity-50"
           >
             {loading ? (
               <>
@@ -129,9 +132,12 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <p className="text-center text-slate-400 mt-6 text-sm">
+        <p className="mt-6 text-center text-sm text-slate-600">
           ¿No tienes cuenta?{" "}
-          <Link href="/register" className="text-ibiza-aqua hover:text-white font-semibold transition-colors">
+          <Link
+            href="/register"
+            className="font-semibold text-lux-sea transition-colors hover:text-lux-navy"
+          >
             Regístrate aquí
           </Link>
         </p>

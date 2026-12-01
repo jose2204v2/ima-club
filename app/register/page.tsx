@@ -45,8 +45,8 @@ export default function RegisterPage() {
   // PANTALLA DE AVISO DE CORREO
   if (registroExitoso) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-        <Toaster theme="dark" position="bottom-right" richColors />
+      <div className="lux-legacy min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+        <Toaster theme="light" position="bottom-right" richColors />
         <div className="pointer-events-none absolute -top-24 -left-16 h-72 w-72 rounded-full bg-ibiza-turquoise/25 blur-3xl float-slow" />
         <div className="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-ibiza-gold/15 blur-3xl" />
 
@@ -82,8 +82,8 @@ export default function RegisterPage() {
 
   // FORMULARIO DE REGISTRO
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
-      <Toaster theme="dark" position="bottom-right" richColors />
+    <div className="lux-legacy min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+      <Toaster theme="light" position="bottom-right" richColors />
 
       <div className="pointer-events-none absolute -top-24 -left-16 h-72 w-72 rounded-full bg-ibiza-turquoise/25 blur-3xl float-slow" />
       <div className="pointer-events-none absolute bottom-0 right-0 h-80 w-80 rounded-full bg-ibiza-gold/15 blur-3xl" />

@@ -1,97 +1,222 @@
 @import 'tailwindcss';
 
 /* =============================================================================
-   Boating Ibiza — sistema visual (v3 §0 y §1)
-   Paleta mediterránea: azul marino profundo, turquesa/aguamarina de Ibiza y
-   detalles dorados/champán. Modo oscuro limpio y coherente en toda la app.
+   Boating Ibiza — sistema visual "Superyacht Charter" (v3 §0 y §1)
+   Estética luminosa de lujo: marfil/arena mediterránea, tarjetas en blanco puro,
+   azul marino abisal para la marca y acentos turquesa Ibiza + oro champán.
+   Los tokens `ibiza-*` se conservan como alias para no romper componentes
+   existentes (se irán retirando en Fase 4).
    ============================================================================= */
 @theme {
-  --color-ibiza-navy: #0a2540;
-  --color-ibiza-deep: #06182a;
-  --color-ibiza-ink: #04121f;
+  /* Superficies y tinta */
+  --color-lux-ivory: #fbf9f5;
+  --color-lux-mist: #f8fafc;
+  --color-lux-ink: #0f172a;
+  --color-lux-slate: #334155;
+  --color-lux-muted: #64748b;
+
+  /* Marca */
+  --color-lux-navy: #071a2f;
+  --color-lux-navy-soft: #0d2946;
+  --color-lux-turquoise: #0ea5e9;
+  --color-lux-sea: #0284c7;
+  --color-lux-aqua: #7dd3fc;
+  --color-lux-champagne: #c59b27;
+  --color-lux-champagne-soft: #e8d9b0;
+
+  /* Alias heredados */
+  --color-ibiza-navy: #071a2f;
+  --color-ibiza-deep: #04121f;
+  --color-ibiza-ink: #071a2f;
   --color-ibiza-turquoise: #0ea5e9;
   --color-ibiza-sea: #0284c7;
   --color-ibiza-aqua: #7dd3fc;
-  --color-ibiza-sand: #f6f1e7;
-  --color-ibiza-gold: #d9c7a3;
-  --shadow-lift: 0 22px 45px -24px rgba(14, 165, 233, 0.55);
+  --color-ibiza-sand: #fbf9f5;
+  --color-ibiza-gold: #c59b27;
+
+  --shadow-lift: 0 26px 60px -32px rgba(7, 26, 47, 0.38);
+  --shadow-card: 0 12px 34px -24px rgba(7, 26, 47, 0.32);
+  --shadow-glow-sea: 0 18px 40px -22px rgba(2, 132, 199, 0.55);
+  --shadow-glow-gold: 0 18px 40px -24px rgba(197, 155, 39, 0.5);
+
+  /* Tipografía editorial para la marca (sin descargas extra: serif del sistema) */
+  --font-display: 'Cormorant Garamond', 'Playfair Display', ui-serif, Georgia,
+    'Times New Roman', serif;
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
   scroll-behavior: smooth;
 }
 
 body {
-  background-color: #0a2540;
+  background-color: var(--color-lux-mist);
   background-image:
-    radial-gradient(1100px 520px at 12% -10%, rgba(14, 165, 233, 0.22), transparent 60%),
-    radial-gradient(900px 520px at 100% 0%, rgba(217, 199, 163, 0.12), transparent 55%),
-    radial-gradient(800px 600px at 50% 120%, rgba(2, 132, 199, 0.18), transparent 60%);
+    radial-gradient(1200px 620px at 8% -12%, rgba(14, 165, 233, 0.14), transparent 62%),
+    radial-gradient(900px 520px at 100% 0%, rgba(197, 155, 39, 0.1), transparent 58%),
+    radial-gradient(900px 640px at 50% 118%, rgba(2, 132, 199, 0.1), transparent 62%),
+    linear-gradient(180deg, #fbf9f5 0%, #f8fafc 46%, #f4f7fb 100%);
   background-attachment: fixed;
-  color: #e2e8f0;
+  color: var(--color-lux-ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: rgba(14, 165, 233, 0.35);
-  color: #f8fafc;
+  background: rgba(2, 132, 199, 0.18);
+  color: var(--color-lux-navy);
 }
 
-/* Barra de desplazamiento fina y náutica */
+/* Barra de desplazamiento fina y náutica (superficies claras) */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(125, 211, 252, 0.35) transparent;
+  scrollbar-color: rgba(2, 132, 199, 0.35) transparent;
 }
 .custom-scrollbar::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(14, 165, 233, 0.55), rgba(2, 132, 199, 0.45));
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.45), rgba(2, 132, 199, 0.35));
   border-radius: 999px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
 
-/* Superficies de cristal reutilizables */
+/* Variante para el sidebar marino */
+.custom-scrollbar-dark {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(125, 211, 252, 0.3) transparent;
+}
+.custom-scrollbar-dark::-webkit-scrollbar {
+  width: 8px;
+}
+.custom-scrollbar-dark::-webkit-scrollbar-thumb {
+  background: rgba(125, 211, 252, 0.3);
+  border-radius: 999px;
+}
+.custom-scrollbar-dark::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Tarjeta base del sistema: blanco puro, borde de cristal y sombra elevada */
 .surface {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025));
-  border: 1px solid rgba(148, 197, 255, 0.16);
-  border-radius: 1rem;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-card);
 }
 
 .surface-hover {
   transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms ease,
-    border-color 220ms ease,
-    background-color 220ms ease;
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms ease,
+    border-color 240ms ease,
+    background-color 240ms ease;
 }
 .surface-hover:hover {
   transform: translateY(-3px);
-  border-color: rgba(14, 165, 233, 0.45);
+  border-color: rgba(2, 132, 199, 0.28);
   box-shadow: var(--shadow-lift);
 }
 
+/* Tarjeta de lujo reutilizable (elevación sutil + borde turquesa/champán) */
+.card-luxury {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease;
+  will-change: transform;
+}
+
+/* Brillo de borde: degradado turquesa → champán que aparece al pasar el ratón */
+.card-luxury::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.55), rgba(197, 155, 39, 0.45));
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+}
+
+.card-luxury-hover:hover,
+.card-luxury:hover {
+  transform: translateY(-4px);
+  border-color: rgba(2, 132, 199, 0.18);
+  box-shadow: 0 28px 60px -34px rgba(7, 26, 47, 0.42);
+}
+
+.card-luxury-hover:hover::after,
+.card-luxury:hover::after {
+  opacity: 1;
+}
+
+/* Filete de oro champán para separadores y cabeceras de marca */
 .gold-line {
-  background-image: linear-gradient(90deg, transparent, rgba(217, 199, 163, 0.65), transparent);
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    rgba(197, 155, 39, 0.55),
+    rgba(14, 165, 233, 0.35),
+    transparent
+  );
   height: 1px;
 }
 
-/* Micro-animaciones */
+/* Etiqueta superior de sección */
+.lux-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-lux-champagne);
+}
+
+/* Sidebar de marca: azul marino abisal con retícula marina sutil */
+.sidebar-lux {
+  background:
+    radial-gradient(520px 260px at 0% -10%, rgba(14, 165, 233, 0.28), transparent 62%),
+    radial-gradient(420px 260px at 110% 8%, rgba(197, 155, 39, 0.16), transparent 60%),
+    linear-gradient(180deg, #071a2f 0%, #08203a 55%, #04121f 100%);
+}
+
+/* Micro-animaciones y transiciones de estado */
 @keyframes fade-in-up {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -114,12 +239,26 @@ body {
   }
 }
 
+@keyframes sheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-fade-in-up,
 .fade-in-up {
-  animation: fade-in-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-in-up 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-scale-in {
+  animation: scale-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .stagger > * {
-  animation: fade-in-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fade-in-up 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .stagger > *:nth-child(1) { animation-delay: 40ms; }
 .stagger > *:nth-child(2) { animation-delay: 90ms; }
@@ -138,29 +277,184 @@ body {
   background-image: linear-gradient(
     100deg,
     rgba(255, 255, 255, 0) 20%,
-    rgba(125, 211, 252, 0.18) 45%,
+    rgba(125, 211, 252, 0.22) 45%,
     rgba(255, 255, 255, 0) 70%
   );
   background-size: 220% 100%;
   animation: shimmer 3.4s linear infinite;
 }
 
-/* Foco accesible y coherente con la paleta */
-:where(button, a, input, select, textarea):focus-visible {
-  outline: 2px solid rgba(14, 165, 233, 0.7);
+/* Transición fluida de estado para badges y pastillas */
+.lux-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  border-width: 1px;
+  padding: 0.25rem 0.65rem;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+/* Foco accesible y coherente con la paleta luminosa */
+:where(button, a, input, select, textarea, [role='button']):focus-visible {
+  outline: 2px solid rgba(2, 132, 199, 0.75);
   outline-offset: 2px;
+}
+
+/* =============================================================================
+   PUENTE TEMPORAL DE TEMA (se retira en Fase 4)
+   Las pantallas internas del dashboard (flota, clientes, propuestas, reservas,
+   comisiones…) siguen escritas con las utilidades del tema oscuro anterior. Para
+   que se lean con el nuevo fondo marfil sin reescribir 18 páginas en este bloque,
+   se remapean aquí superficie, bordes y texto neutro dentro de `.lux-legacy`.
+   Los paneles y botones de color sólido conservan su texto blanco.
+   ============================================================================= */
+.lux-legacy {
+  color: var(--color-lux-ink);
+}
+
+/* Texto neutro: tinta oscura sobre superficie clara */
+.lux-legacy .text-white {
+  color: var(--color-lux-ink);
+}
+.lux-legacy .text-slate-100,
+.lux-legacy .text-slate-200 {
+  color: #1e293b;
+}
+.lux-legacy .text-slate-300 {
+  color: var(--color-lux-slate);
+}
+.lux-legacy .text-slate-400 {
+  color: #475569;
+}
+.lux-legacy .text-slate-500 {
+  color: var(--color-lux-muted);
+}
+
+/* Acentos de estado con contraste AA sobre blanco */
+.lux-legacy .text-emerald-400,
+.lux-legacy .text-emerald-300 {
+  color: #047857;
+}
+.lux-legacy .text-amber-400,
+.lux-legacy .text-amber-300 {
+  color: #b45309;
+}
+.lux-legacy .text-rose-400,
+.lux-legacy .text-red-400 {
+  color: #be123c;
+}
+.lux-legacy .text-orange-400,
+.lux-legacy .text-orange-300 {
+  color: #c2410c;
+}
+.lux-legacy .text-blue-400,
+.lux-legacy .text-sky-400 {
+  color: #1d4ed8;
+}
+
+/* Superficies de cristal oscuro → tarjeta blanca con borde sutil */
+.lux-legacy .bg-white\/5 {
+  background-color: #ffffff;
+}
+.lux-legacy .bg-white\/10 {
+  background-color: #f1f5f9;
+}
+.lux-legacy .hover\:bg-white\/5:hover {
+  background-color: #f8fafc;
+}
+.lux-legacy .hover\:bg-white\/10:hover {
+  background-color: #eef2f7;
+}
+.lux-legacy .border-white\/5 {
+  border-color: rgba(15, 23, 42, 0.06);
+}
+.lux-legacy .border-white\/10 {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+.lux-legacy .hover\:border-white\/10:hover,
+.lux-legacy .hover\:border-white\/20:hover {
+  border-color: rgba(15, 23, 42, 0.16);
+}
+.lux-legacy .divide-white\/5 > :not([hidden]) ~ :not([hidden]),
+.lux-legacy .divide-white\/10 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(15, 23, 42, 0.07);
+}
+
+/* Paneles con hex oscuro → blanco (inputs, modales, cabeceras de tabla) */
+.lux-legacy .bg-\[\#0f172a\],
+.lux-legacy .bg-\[\#0B1120\],
+.lux-legacy .bg-\[\#111827\] {
+  background-color: #ffffff;
+}
+.lux-legacy .bg-\[\#0f172a\]\/95,
+.lux-legacy .bg-\[\#0f172a\]\/90,
+.lux-legacy .bg-\[\#0f172a\]\/80,
+.lux-legacy .bg-\[\#0f172a\]\/70 {
+  background-color: rgba(255, 255, 255, 0.97);
+}
+.lux-legacy .bg-ibiza-ink\/70,
+.lux-legacy .bg-ibiza-ink\/60,
+.lux-legacy .bg-ibiza-navy\/70,
+.lux-legacy .bg-ibiza-deep\/70 {
+  background-color: #ffffff;
+}
+
+/* Texto blanco legítimo: sobre botones y paneles de color sólido */
+.lux-legacy :is(
+  .bg-blue-700, .bg-blue-600, .bg-blue-500,
+  .bg-emerald-600, .bg-emerald-500,
+  .bg-red-600, .bg-red-500,
+  .bg-rose-600, .bg-rose-500,
+  .bg-amber-600, .bg-amber-500,
+  .bg-orange-600, .bg-orange-500,
+  .bg-green-600, .bg-green-500,
+  .bg-yellow-600, .bg-yellow-500,
+  .bg-slate-900, .bg-slate-800, .bg-slate-700,
+  .bg-gradient-to-r, .bg-gradient-to-br, .bg-gradient-to-b
+) {
+  color: #ffffff;
+}
+.lux-legacy :is(
+  .bg-blue-700, .bg-blue-600, .bg-blue-500,
+  .bg-emerald-600, .bg-emerald-500,
+  .bg-red-600, .bg-red-500,
+  .bg-rose-600, .bg-rose-500,
+  .bg-amber-600, .bg-amber-500,
+  .bg-orange-600, .bg-orange-500,
+  .bg-green-600, .bg-green-500,
+  .bg-yellow-600, .bg-yellow-500,
+  .bg-slate-900, .bg-slate-800, .bg-slate-700,
+  .bg-gradient-to-r, .bg-gradient-to-br, .bg-gradient-to-b
+) :is(.text-white, .text-slate-100, .text-slate-200) {
+  color: #ffffff;
 }
 
 /* Respeta la preferencia de movimiento reducido */
 @media (prefers-reduced-motion: reduce) {
   .fade-in-up,
+  .animate-fade-in-up,
+  .animate-scale-in,
   .stagger > *,
   .float-slow,
   .shimmer {
     animation: none !important;
   }
-  .surface-hover:hover {
+  .surface-hover:hover,
+  .card-luxury:hover,
+  .card-luxury-hover:hover {
     transform: none;
+  }
+  .card-luxury::after {
+    display: none;
   }
   html {
     scroll-behavior: auto;

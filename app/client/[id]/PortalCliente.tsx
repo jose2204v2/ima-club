@@ -15,6 +15,12 @@ import type {
   PortalTbc,
 } from './types';
 
+/**
+ * Portal público del cliente (v3 §5.2 y §6.2) con el sistema visual
+ * "Superyacht Charter": superficie marfil, tarjeta blanca, marca en azul marino
+ * y acentos turquesa/champán. El texto se mantiene en tinta oscura para
+ * garantizar contraste AA sobre fondo claro.
+ */
 export default function PortalCliente({
   propuesta,
   lineas,
@@ -97,110 +103,137 @@ export default function PortalCliente({
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0B1120] via-[#111827] to-[#0B1120] text-white flex flex-col items-center py-8 md:py-12 px-4 selection:bg-blue-500/30">
-      <div className="w-full max-w-3xl space-y-6">
-        <header className="text-center mb-4 md:mb-8">
-          <h1 className="text-4xl md:text-5xl font-bold mb-3 flex items-center justify-center gap-3 tracking-tight">
-            <Anchor className="text-blue-500" size={40} /> {propuesta.agenciaNombre}
+    <div className="relative min-h-screen overflow-hidden text-lux-ink">
+      {/* Orbes mediterráneos suaves */}
+      <div className="pointer-events-none absolute -left-24 top-[-6rem] h-72 w-72 rounded-full bg-lux-turquoise/12 blur-3xl" />
+      <div className="pointer-events-none absolute -right-20 top-40 h-80 w-80 rounded-full bg-lux-champagne/15 blur-3xl" />
+
+      <div className="relative z-10 mx-auto w-full max-w-3xl space-y-6 px-4 py-10 md:py-14">
+        <header className="mb-2 text-center md:mb-6">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-lux-navy to-lux-sea text-white shadow-[0_16px_32px_-18px_rgba(7,26,47,0.9)] ring-1 ring-white/40">
+            <Anchor size={26} />
+          </div>
+          <p className="lux-eyebrow">Boating Ibiza</p>
+          <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-lux-ink md:text-5xl">
+            {propuesta.agenciaNombre}
           </h1>
-          <p className="text-sm md:text-base text-slate-400">Tu propuesta de charter exclusivo</p>
+          <div className="gold-line mx-auto mt-4 w-28" />
+          <p className="mt-3 text-sm text-slate-600 md:text-base">
+            Tu propuesta de charter exclusivo
+          </p>
         </header>
 
-        <section className="bg-white/5 backdrop-blur-2xl p-6 md:p-8 rounded-3xl border border-white/10 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 right-0 -mt-10 -mr-10 w-40 h-40 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8">
+        <section className="card-luxury relative overflow-hidden p-6 md:p-8">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-turquoise via-lux-champagne to-transparent" />
+
+          <div className="mb-8 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
             <div>
-              <p className="text-xs text-slate-400 mb-1 font-bold uppercase tracking-wider">Embarcación</p>
-              <h2 className="text-3xl md:text-4xl font-bold text-white tracking-tight">{propuesta.barcoNombre}</h2>
+              <p className="lux-eyebrow mb-1 text-slate-500">Embarcación</p>
+              <h2 className="font-display text-3xl font-semibold tracking-tight text-lux-ink md:text-4xl">
+                {propuesta.barcoNombre}
+              </h2>
               {propuesta.barcoCapacidad ? (
-                <p className="text-sm text-slate-400 mt-1">Hasta {propuesta.barcoCapacidad} personas</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Hasta {propuesta.barcoCapacidad} personas
+                </p>
               ) : null}
             </div>
-            <div className="text-left sm:text-right w-full sm:w-auto bg-[#0f172a] sm:bg-transparent p-4 sm:p-0 rounded-xl border sm:border-0 border-white/5">
-              <p className="text-xs text-slate-400 mb-1 font-bold uppercase tracking-wider">Total hoy</p>
-              <p className="text-3xl md:text-4xl font-bold text-emerald-400 tracking-tight">{formatearEuros(pagoInicial)}</p>
+            <div className="w-full rounded-2xl border border-lux-champagne/30 bg-lux-champagne/5 p-4 text-left sm:w-auto sm:text-right">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-lux-champagne">
+                Total hoy
+              </p>
+              <p className="font-display text-3xl font-semibold tracking-tight text-lux-navy md:text-4xl">
+                {formatearEuros(pagoInicial)}
+              </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 bg-[#0f172a] p-5 rounded-2xl mb-6 border border-white/5">
+          <div className="mb-6 grid grid-cols-2 gap-4 rounded-2xl border border-slate-900/8 bg-slate-50 p-5">
             <div>
-              <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1 flex items-center gap-1">
+              <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <Calendar size={12} /> Fecha
               </p>
-              <p className="font-medium text-slate-200">{formatearFecha(propuesta.fecha)}</p>
+              <p className="font-medium text-slate-800">{formatearFecha(propuesta.fecha)}</p>
             </div>
             <div>
-              <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1 flex items-center gap-1">
+              <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <Clock size={12} /> Horario
               </p>
-              <p className="font-medium text-slate-200">{propuesta.claveFranja}</p>
+              <p className="font-medium text-slate-800">{propuesta.claveFranja}</p>
             </div>
           </div>
 
           {tbc ? (
-            <div className="mb-6 text-xs font-bold">
+            <div className="mb-6 text-xs font-semibold">
               {tbcVigente ? (
-                <span className="inline-flex items-center gap-1 text-orange-400">
+                <span className="inline-flex items-center gap-1 text-amber-700">
                   <Clock size={12} />{' '}
                   {tbc.expiraEl
                     ? `Franja retenida para ti hasta las ${formatearHora(tbc.expiraEl)}`
                     : 'Franja retenida para ti'}
                 </span>
               ) : tbc.estado === 'reservado' ? (
-                <span className="inline-flex items-center gap-1 text-emerald-400">
+                <span className="inline-flex items-center gap-1 text-emerald-700">
                   <CheckCircle2 size={12} /> Franja reservada
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-amber-400">
+                <span className="inline-flex items-center gap-1 text-amber-700">
                   <Clock size={12} /> La retención de la franja ha caducado
                 </span>
               )}
             </div>
           ) : null}
 
-          <div className="space-y-2 mb-6">
+          <div className="mb-6 space-y-2">
             {lineas.map((linea, index) => (
               <div
                 key={`${linea.tipo}-${index}`}
-                className="flex justify-between items-start gap-4 bg-[#0f172a] p-4 rounded-xl border border-white/5"
+                className="flex items-start justify-between gap-4 rounded-xl border border-slate-900/8 bg-white p-4"
               >
                 <div>
-                  <p className="font-medium text-slate-100">{linea.concepto}</p>
+                  <p className="font-medium text-slate-800">{linea.concepto}</p>
                   <p className="text-xs text-slate-500">Pagado a {linea.destinatario}</p>
                 </div>
-                <p className="font-bold text-emerald-400 whitespace-nowrap">{formatearEuros(linea.importe)}</p>
+                <p className="whitespace-nowrap font-semibold text-lux-navy">
+                  {formatearEuros(linea.importe)}
+                </p>
               </div>
             ))}
           </div>
 
-          <div className="bg-[#0f172a] p-4 rounded-xl border border-white/5 space-y-1 mb-6">
-            <div className="flex justify-between text-sm text-slate-300">
+          <div className="mb-6 space-y-1 rounded-xl border border-slate-900/8 bg-lux-ivory p-4">
+            <div className="flex justify-between text-sm text-slate-600">
               <span>Total hoy</span>
-              <span className="font-bold text-white">{formatearEuros(pagoInicial)}</span>
+              <span className="font-bold text-lux-ink">{formatearEuros(pagoInicial)}</span>
             </div>
-            <div className="flex justify-between text-sm text-slate-400">
+            <div className="flex justify-between text-sm text-slate-500">
               <span>Saldo el día del charter (al armador)</span>
               <span>{formatearEuros(saldoBarco)}</span>
             </div>
           </div>
 
           {error ? (
-            <p className="mb-4 text-sm text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-3">{error}</p>
+            <p
+              role="alert"
+              className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+            >
+              {error}
+            </p>
           ) : null}
 
           {confirmada ? (
             <>
-              <div className="bg-emerald-500/10 border border-emerald-500/30 p-5 rounded-xl text-center">
-                <p className="text-emerald-400 font-bold text-lg flex items-center justify-center gap-2">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-center">
+                <p className="flex items-center justify-center gap-2 text-lg font-bold text-emerald-700">
                   <CheckCircle2 size={20} /> ¡Reserva confirmada!
                 </p>
-                <p className="text-sm text-slate-300 mt-1">
+                <p className="mt-1 text-sm text-emerald-800/80">
                   Hemos recibido el pago de {formatearEuros(pagoInicial)}. Nos vemos a bordo.
                 </p>
               </div>
 
               {qrBoarding && checkinUrl ? (
-                <div className="mt-4 bg-[#0f172a] border border-white/10 rounded-2xl p-5 text-center">
+                <div className="mt-4 rounded-2xl border border-slate-900/8 bg-white p-5 text-center shadow-[var(--shadow-card)]">
                   <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
                     Pase de embarque
                   </p>
@@ -209,17 +242,17 @@ export default function PortalCliente({
                     alt="QR de embarque"
                     width={190}
                     height={190}
-                    className="mx-auto my-3 rounded-lg bg-white p-2"
+                    className="mx-auto my-3 rounded-lg border border-slate-900/8 bg-white p-2"
                   />
                   <a
                     href={checkinUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-xs text-blue-400 hover:text-blue-300 break-all"
+                    className="break-all text-xs text-lux-sea transition-colors hover:text-lux-navy"
                   >
                     {checkinUrl}
                   </a>
-                  <p className="text-xs text-slate-400 mt-2">
+                  <p className="mt-2 text-xs text-slate-500">
                     Muestra este QR al capitán cuando embarquen. Es único para tu reserva.
                   </p>
                 </div>
@@ -237,22 +270,22 @@ export default function PortalCliente({
               <div className="space-y-3">
                 <button
                   onClick={() => setPagoAbierto(true)}
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-4 rounded-xl transition-all duration-300 text-lg shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:shadow-[0_0_30px_rgba(16,185,129,0.55)] flex items-center justify-center gap-2"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise py-4 text-lg font-bold text-white shadow-[var(--shadow-glow-sea)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-22px_rgba(2,132,199,0.85)]"
                 >
                   <CreditCard size={24} /> Pagar {formatearEuros(pagoInicial)} y confirmar
                 </button>
-                <p className="text-center text-xs text-slate-400">
+                <p className="text-center text-xs text-slate-500">
                   La reserva se confirma solo cuando el pago se completa. Todavía no se ha hecho
                   ningún cargo: la tarjeta se introduce en el siguiente paso.
                 </p>
               </div>
             )
           ) : (
-            <div className="bg-amber-500/10 border border-amber-500/30 p-5 rounded-xl text-center">
-              <p className="text-amber-300 font-bold text-lg flex items-center justify-center gap-2">
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-center">
+              <p className="flex items-center justify-center gap-2 text-lg font-bold text-amber-800">
                 <Clock size={20} /> La retención de la franja ha caducado
               </p>
-              <p className="text-sm text-slate-300 mt-1">
+              <p className="mt-1 text-sm text-amber-900/80">
                 No se ha realizado ningún cargo. Pide una nueva propuesta a tu agencia para
                 reservar esta fecha.
               </p>
@@ -260,32 +293,41 @@ export default function PortalCliente({
           )}
         </section>
 
-        <section className="bg-white/5 backdrop-blur-xl rounded-3xl border border-white/10 overflow-hidden flex flex-col h-[420px] shadow-2xl">
-          <div className="p-5 border-b border-white/10 bg-white/5 shrink-0 flex items-center gap-3">
-            <div className="p-2 bg-blue-500/20 text-blue-400 rounded-lg">
+        <section className="card-luxury flex h-[420px] flex-col overflow-hidden">
+          <div className="flex shrink-0 items-center gap-3 border-b border-slate-900/8 bg-white p-5">
+            <div className="rounded-lg bg-lux-turquoise/10 p-2 text-lux-sea">
               <MessageSquare size={18} />
             </div>
             <div>
-              <h3 className="font-bold text-white text-sm md:text-base">Habla con tu agente</h3>
-              <p className="text-[10px] md:text-xs text-slate-400">Resuelve cualquier duda sobre tu reserva.</p>
+              <h3 className="font-display text-base font-semibold text-lux-ink md:text-lg">
+                Habla con tu agente
+              </h3>
+              <p className="text-[10px] text-slate-500 md:text-xs">
+                Resuelve cualquier duda sobre tu reserva.
+              </p>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+          <div className="custom-scrollbar flex-1 space-y-4 overflow-y-auto p-4">
             {chat.length === 0 ? (
-              <p className="text-center text-slate-500 text-sm mt-4">Envía un mensaje para comenzar.</p>
+              <p className="mt-4 text-center text-sm text-slate-500">
+                Envía un mensaje para comenzar.
+              </p>
             ) : (
               chat.map((msg) => (
-                <div key={msg.id} className={`flex ${msg.remitente === 'client' ? 'justify-end' : 'justify-start'}`}>
+                <div
+                  key={msg.id}
+                  className={`flex ${msg.remitente === 'client' ? 'justify-end' : 'justify-start'}`}
+                >
                   <div
-                    className={`max-w-[85%] p-3 md:p-4 rounded-2xl text-sm ${
+                    className={`max-w-[85%] rounded-2xl p-3 text-sm md:p-4 ${
                       msg.remitente === 'client'
-                        ? 'bg-blue-600 text-white rounded-br-none shadow-lg shadow-blue-600/20'
-                        : 'bg-white/10 text-slate-200 rounded-bl-none border border-white/5'
+                        ? 'rounded-br-none bg-lux-navy text-white shadow-[0_12px_26px_-16px_rgba(7,26,47,0.85)]'
+                        : 'rounded-bl-none border border-slate-900/8 bg-slate-100 text-slate-700'
                     }`}
                   >
                     <p>{msg.contenido}</p>
-                    <span className="text-[10px] opacity-70 block mt-1 text-right">
+                    <span className="mt-1 block text-right text-[10px] opacity-70">
                       {formatearHora(msg.creadoEl)}
                     </span>
                   </div>
@@ -294,19 +336,22 @@ export default function PortalCliente({
             )}
           </div>
 
-          <form onSubmit={handleEnviar} className="p-4 border-t border-white/10 bg-white/5 flex gap-3 shrink-0">
+          <form
+            onSubmit={handleEnviar}
+            className="flex shrink-0 gap-3 border-t border-slate-900/8 bg-white p-4"
+          >
             <input
               type="text"
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               placeholder="Escribe tu mensaje..."
               maxLength={2000}
-              className="flex-1 bg-[#0f172a] text-white px-4 py-3 rounded-xl border border-white/10 focus:outline-none focus:border-blue-500 transition-colors text-sm"
+              className="flex-1 rounded-xl border border-slate-900/10 bg-white px-4 py-3 text-sm text-lux-ink transition-colors placeholder:text-slate-400 focus:border-lux-sea focus:outline-none focus:ring-2 focus:ring-lux-turquoise/20"
             />
             <button
               type="submit"
               disabled={enviando || !texto.trim()}
-              className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-3 rounded-xl font-medium transition-colors disabled:opacity-50 flex items-center justify-center shrink-0"
+              className="flex shrink-0 items-center justify-center rounded-xl bg-lux-sea px-5 py-3 font-medium text-white transition-colors hover:bg-lux-turquoise disabled:opacity-50"
             >
               {enviando ? '...' : <Send size={18} />}
             </button>

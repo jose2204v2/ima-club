@@ -5,6 +5,7 @@ import type Stripe from 'stripe';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { getStripe } from '@/utils/stripe';
 import { finalizarReservaSiPagada } from '@/utils/stripe-pagos';
+import { limitar, obtenerIp } from '@/utils/rate-limit';
 
 /**
  * Cobro de la página de pago única (v3 §5.1–§5.2 y §6.1–§6.3).
@@ -204,6 +205,32 @@ export async function POST(req: Request) {
     }
 
     const { propuestaId, paymentMethodId, setupIntentId } = parsed.data;
+
+    // Antiabuso y anti-enumeración del portal público (deuda §6.6): un mismo
+    // cliente no puede martillear el cobro ni probar propuestas ajenas.
+    const ip = obtenerIp(req.headers);
+    const limiteIp = limitar(`stripe:cobrar:ip:${ip}`, 10, 5 * 60_000);
+    if (!limiteIp.permitido) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Demasiados intentos de pago. Espera unos minutos y vuelve a intentarlo.',
+        },
+        { status: 429, headers: { 'Retry-After': String(limiteIp.reintentarEnSegundos) } }
+      );
+    }
+
+    const limitePropuesta = limitar(`stripe:cobrar:propuesta:${propuestaId}`, 5, 10 * 60_000);
+    if (!limitePropuesta.permitido) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Se han hecho demasiados intentos de pago para esta propuesta. Contacta con tu agencia.',
+        },
+        { status: 429, headers: { 'Retry-After': String(limitePropuesta.reintentarEnSegundos) } }
+      );
+    }
+
     const admin = createAdminClient();
 
     let stripe: Stripe;

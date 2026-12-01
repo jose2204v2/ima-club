@@ -1,0 +1,265 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { createClient } from '@/utils/server';
+import { obtenerContextoSesion } from '@/app/actions/sesion';
+import { tieneTipo } from '@/utils/sesion';
+import type { ResultadoAccion } from '@/utils/operacion';
+
+/**
+ * Altas del dashboard con la **empresa activa explícita** (v3 §3.1 y §6.4 #13).
+ *
+ * Hasta ahora los INSERT de `barcos`, `clientes`, `leads` y `propuestas` se
+ * hacían desde el navegador y los defaults de BD (`private.mi_empresa_principal()`)
+ * resolvían el tenant, así que el selector multiempresa no mandaba al crear.
+ * Estas Server Actions resuelven el contexto en servidor y escriben la columna de
+ * tenant (`empresa_id`, `agencia_propietaria_id`, `agencia_id`) con la empresa
+ * activa de la cookie. El RLS sigue siendo la última barrera: se usa el cliente
+ * de servidor con cookies, nunca la service role.
+ *
+ * Los administradores de plataforma sin empresa activa conservan el
+ * comportamiento anterior (default de BD).
+ */
+
+const uuidSchema = z
+  .string()
+  .regex(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    'Identificador inválido'
+  );
+
+const fechaSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe tener formato YYYY-MM-DD');
+
+const emailOpcional = z
+  .string()
+  .trim()
+  .max(160, 'El email es demasiado largo')
+  .refine(
+    (valor) => valor === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor),
+    'El email no tiene un formato válido'
+  );
+
+const barcoSchema = z.object({
+  nombre: z.string().trim().min(2, 'El nombre del barco es obligatorio').max(120),
+  capacidad: z.number().int().min(1, 'La capacidad debe ser mayor que 0').max(500),
+  precioBase: z.number().min(0, 'El precio no puede ser negativo').max(1_000_000),
+  activo: z.boolean(),
+});
+
+const clienteSchema = z.object({
+  nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(120),
+  apellidos: z.string().trim().min(1, 'Los apellidos son obligatorios').max(160),
+  email: emailOpcional,
+  telefono: z.string().trim().max(40).default(''),
+});
+
+const leadSchema = z.object({
+  nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(120),
+  apellidos: z.string().trim().max(160).default(''),
+  email: emailOpcional.default(''),
+  telefono: z.string().trim().max(40).default(''),
+  origen: z.string().trim().max(60).default('manual'),
+  presupuesto: z.number().min(0).max(10_000_000).nullable().default(null),
+  personas: z.string().trim().max(40).default(''),
+  fecha: z.union([fechaSchema, z.literal('')]).nullable().default(null),
+  duracion: z.string().trim().max(60).default(''),
+});
+
+const propuestaSchema = z.object({
+  clienteId: uuidSchema,
+  barcoId: uuidSchema,
+  fecha: fechaSchema,
+  claveFranja: z.string().trim().min(1, 'La franja es obligatoria').max(120),
+  precio: z.number().min(0, 'El precio no puede ser negativo').max(1_000_000),
+});
+
+export type NuevoBarcoInput = z.input<typeof barcoSchema>;
+export type NuevoClienteInput = z.input<typeof clienteSchema>;
+export type NuevoLeadInput = z.input<typeof leadSchema>;
+export type NuevaPropuestaInput = z.input<typeof propuestaSchema>;
+
+function zodMessage(error: z.ZodError): string {
+  return error.issues.map((issue) => issue.message).join(' · ');
+}
+
+/** Texto vacío → `NULL` (evita filas con `''` en columnas opcionales). */
+const textoONull = (valor: string) => {
+  const limpio = valor.trim();
+  return limpio === '' ? null : limpio;
+};
+
+/** Alta de barco en la **empresa armadora activa**. */
+export async function crearBarco(
+  input: NuevoBarcoInput
+): Promise<ResultadoAccion<{ barcoId: string }>> {
+  const parsed = barcoSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa && !contexto.esAdminPlataforma) {
+    return {
+      ok: false,
+      error: 'No hay empresa activa: selecciona una empresa antes de crear el barco.',
+    };
+  }
+  if (empresa && !contexto.esAdminPlataforma && !tieneTipo(empresa, 'armador')) {
+    return { ok: false, error: 'Solo una empresa armadora puede dar de alta barcos.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('barcos')
+    .insert({
+      ...(empresa ? { empresa_id: empresa.empresaId } : {}),
+      nombre: parsed.data.nombre,
+      capacidad: parsed.data.capacidad,
+      precio_base: parsed.data.precioBase,
+      activo: parsed.data.activo,
+    })
+    .select('id')
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'La base de datos no devolvió el barco creado.' };
+
+  revalidatePath('/dashboard/boats');
+  return { ok: true, data: { barcoId: data.id } };
+}
+
+/** Alta de cliente en la **agencia activa** (`agencia_propietaria_id`, v3 §7). */
+export async function crearCliente(
+  input: NuevoClienteInput
+): Promise<ResultadoAccion<{ clienteId: string }>> {
+  const parsed = clienteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa && !contexto.esAdminPlataforma) {
+    return {
+      ok: false,
+      error: 'No hay empresa activa: selecciona una empresa antes de crear el cliente.',
+    };
+  }
+  if (empresa && !contexto.esAdminPlataforma && !tieneTipo(empresa, 'agencia')) {
+    return { ok: false, error: 'Solo una agencia puede dar de alta clientes.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('clientes')
+    .insert({
+      ...(empresa ? { agencia_propietaria_id: empresa.empresaId } : {}),
+      nombre: parsed.data.nombre,
+      apellidos: parsed.data.apellidos,
+      email: textoONull(parsed.data.email),
+      phone: textoONull(parsed.data.telefono),
+    })
+    .select('id')
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'La base de datos no devolvió el cliente creado.' };
+
+  revalidatePath('/dashboard/clients');
+  return { ok: true, data: { clienteId: data.id } };
+}
+
+/** Alta de lead en la **agencia activa** (`leads.agencia_id`). */
+export async function crearLead(
+  input: NuevoLeadInput
+): Promise<ResultadoAccion<{ leadId: string }>> {
+  const parsed = leadSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa && !contexto.esAdminPlataforma) {
+    return {
+      ok: false,
+      error: 'No hay empresa activa: selecciona una empresa antes de crear el lead.',
+    };
+  }
+  if (empresa && !contexto.esAdminPlataforma && !tieneTipo(empresa, 'agencia')) {
+    return { ok: false, error: 'Solo una agencia puede dar de alta leads.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('leads')
+    .insert({
+      ...(empresa ? { agencia_id: empresa.empresaId } : {}),
+      first_name: parsed.data.nombre,
+      last_name: textoONull(parsed.data.apellidos),
+      email: textoONull(parsed.data.email),
+      phone: textoONull(parsed.data.telefono),
+      source: parsed.data.origen,
+      status: 'nuevo',
+      budget: parsed.data.presupuesto,
+      personas: textoONull(parsed.data.personas),
+      fecha: parsed.data.fecha || null,
+      duracion: textoONull(parsed.data.duracion),
+    })
+    .select('id')
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'La base de datos no devolvió el lead creado.' };
+
+  revalidatePath('/dashboard/leads');
+  return { ok: true, data: { leadId: data.id } };
+}
+
+/** Alta de propuesta en la **agencia activa** (`propuestas.agencia_id`). */
+export async function crearPropuesta(
+  input: NuevaPropuestaInput
+): Promise<ResultadoAccion<{ propuestaId: string }>> {
+  const parsed = propuestaSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa && !contexto.esAdminPlataforma) {
+    return {
+      ok: false,
+      error: 'No hay empresa activa: selecciona una empresa antes de crear la propuesta.',
+    };
+  }
+  if (empresa && !contexto.esAdminPlataforma && !tieneTipo(empresa, 'agencia')) {
+    return { ok: false, error: 'Solo una agencia puede crear propuestas.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('propuestas')
+    .insert({
+      ...(empresa ? { agencia_id: empresa.empresaId } : {}),
+      cliente_id: parsed.data.clienteId,
+      barco_id: parsed.data.barcoId,
+      fecha: parsed.data.fecha,
+      clave_franja: parsed.data.claveFranja,
+      base_price: parsed.data.precio,
+      total_price: parsed.data.precio,
+      status: 'borrador',
+    })
+    .select('id')
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'La base de datos no devolvió la propuesta creada.' };
+
+  revalidatePath('/dashboard/proposals');
+  return { ok: true, data: { propuestaId: data.id } };
+}

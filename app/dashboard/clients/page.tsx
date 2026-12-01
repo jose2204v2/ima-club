@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
+import { crearCliente } from "@/app/actions/registros";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { UserPlus, Pencil, Users, X } from "lucide-react";
@@ -80,30 +81,39 @@ export default function ClientsPage() {
     setSaving(true);
     setError(null);
 
-    const clientData = { 
-      nombre: firstName, 
-      apellidos: lastName, 
-      email, 
-      phone 
-    };
+    try {
+      if (editingId) {
+        const { error: updateError } = await supabase
+          .from("clientes")
+          .update({ nombre: firstName, apellidos: lastName, email, phone })
+          .eq("id", editingId);
 
-    let error;
-    if (editingId) {
-      const { error: updateError } = await supabase.from("clientes").update(clientData).eq("id", editingId);
-      error = updateError;
-    } else {
-      const { error: insertError } = await supabase.from("clientes").insert([clientData]);
-      error = insertError;
-    }
+        if (updateError) {
+          toast.error("Error: " + updateError.message);
+          return;
+        }
+        toast.success("Cliente actualizado");
+      } else {
+        // Alta con la agencia activa explícita (§6.4 #13).
+        const resultado = await crearCliente({
+          nombre: firstName,
+          apellidos: lastName,
+          email,
+          telefono: phone,
+        });
 
-    if (error) {
-      toast.error("Error: " + error.message);
-    } else {
+        if (!resultado.ok) {
+          toast.error(resultado.error);
+          return;
+        }
+        toast.success("Cliente creado con éxito");
+      }
+
       setIsModalOpen(false);
       await fetchClients();
-      toast.success(editingId ? "Cliente actualizado" : "Cliente creado con éxito");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
 
   return (

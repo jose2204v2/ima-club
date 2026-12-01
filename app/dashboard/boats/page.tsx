@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
+import { crearBarco } from "@/app/actions/registros";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Pencil, Trash2, Ship, X } from "lucide-react";
@@ -81,30 +82,44 @@ export default function BoatsPage() {
     setSaving(true);
     setError(null);
 
-    const boatData = {
-      nombre: newName,
-      capacidad: Number(newCapacity),
-      precio_base: Number(newPrice),
-      activo: isActive,
-    };
+    try {
+      if (editingId) {
+        const { error: updateError } = await supabase
+          .from("barcos")
+          .update({
+            nombre: newName,
+            capacidad: Number(newCapacity),
+            precio_base: Number(newPrice),
+            activo: isActive,
+          })
+          .eq("id", editingId);
 
-    let error;
-    if (editingId) {
-      const { error: updateError } = await supabase.from("barcos").update(boatData).eq("id", editingId);
-      error = updateError;
-    } else {
-      const { error: insertError } = await supabase.from("barcos").insert([boatData]);
-      error = insertError;
-    }
+        if (updateError) {
+          toast.error("Error: " + updateError.message);
+          return;
+        }
+        toast.success("Barco actualizado");
+      } else {
+        // Alta con la empresa activa explícita (§6.4 #13): manda el selector.
+        const resultado = await crearBarco({
+          nombre: newName,
+          capacidad: Number(newCapacity),
+          precioBase: Number(newPrice),
+          activo: isActive,
+        });
 
-    if (error) {
-      toast.error("Error: " + error.message);
-    } else {
+        if (!resultado.ok) {
+          toast.error(resultado.error);
+          return;
+        }
+        toast.success("Barco creado con éxito");
+      }
+
       setIsModalOpen(false);
       await fetchBoats();
-      toast.success(editingId ? "Barco actualizado" : "Barco creado con éxito");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
 
   const handleDeleteBoat = async (id: string, name: string) => {

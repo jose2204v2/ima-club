@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/utils/client";
+import { crearLead } from "@/app/actions/registros";
 import type { Database } from "@/utils/database.types";
 import { useRouter } from "next/navigation"; 
 import { toast } from "sonner";
@@ -87,19 +88,28 @@ export default function LeadsPage() {
   const handleAddLead = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const { error } = await supabase.from("leads").insert([{
-      first_name: firstName, last_name: lastName, email, phone, source, status: "nuevo",
-      budget: budget ? Number(budget) : null, personas, fecha: fecha || null, duracion
-    }]);
 
-    if (!error) {
+    // Alta con la agencia activa explícita (§6.4 #13): manda el selector.
+    const resultado = await crearLead({
+      nombre: firstName,
+      apellidos: lastName,
+      email,
+      telefono: phone,
+      origen: source,
+      presupuesto: budget ? Number(budget) : null,
+      personas,
+      fecha: fecha || null,
+      duracion,
+    });
+
+    if (resultado.ok) {
       setFirstName(""); setLastName(""); setEmail(""); setPhone("");
       setBudget(""); setPersonas(""); setFecha(""); setDuracion("");
       setIsModalOpen(false);
       await fetchLeads();
       toast.success("Lead creado con éxito"); 
     } else { 
-      toast.error("Error al crear lead: " + error.message); 
+      toast.error("Error al crear lead: " + resultado.error); 
     }
     setSaving(false);
   };

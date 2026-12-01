@@ -6,9 +6,10 @@ import type { Database } from "@/utils/database.types";
 import ChatModal from "./components/ChatModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { toast } from "sonner"; 
-import { Plus, MessageSquare, Link2, CheckCircle2, Trash2, X, Info, Lock, Clock, Unlock } from "lucide-react"; 
+import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock } from "lucide-react"; 
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
+import { crearPropuesta } from "@/app/actions/registros";
 import { crearTbc, liberarTbc, consultarBarcosDisponibles } from "@/app/actions/disponibilidad";
 import { consultarFranjasDisponibles } from "@/app/actions/franjas";
 import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@/utils/franjas";
@@ -265,22 +266,28 @@ export default function ProposalsPage() {
       return;
     }
 
-    const { data: created, error } = await supabase.from("propuestas").insert([{
-      cliente_id: selectedClient, barco_id: selectedBoat, fecha: date, clave_franja: timeSlot,
-      base_price: Number(price), total_price: Number(price), status: "borrador"
-    }]).select("id").single();
+    // Alta con la agencia activa explícita (§6.4 #13): manda el selector.
+    const creada = await crearPropuesta({
+      clienteId: selectedClient,
+      barcoId: selectedBoat,
+      fecha: date,
+      claveFranja: timeSlot,
+      precio: Number(price),
+    });
 
-    if (error || !created) {
-      toast.error("Error al crear propuesta: " + (error?.message ?? "sin respuesta del servidor"));
+    if (!creada.ok) {
+      toast.error("Error al crear propuesta: " + creada.error);
       setSaving(false);
       return;
     }
+
+    const propuestaId = creada.data.propuestaId;
 
     // El TBC se crea en BD (transaccional) y es la barrera real contra dobles reservas.
     const tbc = await crearTbc({ barcoId: selectedBoat, fecha: date, claveFranja: timeSlot });
 
     if (!tbc.ok) {
-      const { error: deleteError } = await supabase.from("propuestas").delete().eq("id", created.id);
+      const { error: deleteError } = await supabase.from("propuestas").delete().eq("id", propuestaId);
       if (deleteError) {
         toast.error(`La franja no se pudo bloquear (${tbc.error}) y la propuesta quedó creada: ${deleteError.message}`);
       } else {
@@ -305,25 +312,6 @@ export default function ProposalsPage() {
         const { error } = await supabase.from("propuestas").delete().eq("id", id);
         if (error) toast.error("Error al borrar: " + error.message);
         else { await fetchData(); toast.success("Propuesta eliminada"); }
-      }
-    });
-    setConfirmOpen(true);
-  };
-
-  const requestConvertToReservation = (p: Proposal) => {
-    setConfirmConfig({
-      title: "Convertir a Reserva",
-      message: `¿Convertir la propuesta de ${p.clientes?.nombre} en una reserva oficial? Se bloqueará el calendario para el barco ${p.barcos?.nombre}.`,
-      action: async () => {
-        const { error: resError } = await supabase.from("reservas").insert([{
-          proposal_id: p.id, cliente_id: p.cliente_id, barco_id: p.barco_id,
-          fecha: p.fecha, clave_franja: p.clave_franja, total_price: p.total_price, status: 'pendiente_pago'
-        }]);
-        if (resError) { toast.error("Error al crear reserva: " + resError.message); return; }
-        await supabase.from("propuestas").update({ status: 'aceptada' }).eq("id", p.id);
-        await supabase.from("disponibilidad").insert([{ barco_id: p.barco_id, fecha: p.fecha, clave_franja: p.clave_franja, estado: 'reservado' }]);
-        toast.success("¡Reserva creada con éxito!");
-        await fetchData();
       }
     });
     setConfirmOpen(true);
@@ -445,8 +433,8 @@ export default function ProposalsPage() {
                             </button>
                           )}
                           {p.status === 'borrador' && (
-                            <button onClick={() => requestConvertToReservation(p)} className="text-white bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white text-sm font-medium px-3 py-2 rounded-md transition-all flex items-center gap-1">
-                              <CheckCircle2 size={16} /> Convertir
+                            <button onClick={() => copyClientLink(p.id)} className="text-white bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white text-sm font-medium px-3 py-2 rounded-md transition-all flex items-center gap-1" title="La reserva se crea sola cuando el cliente paga">
+                              <Link2 size={16} /> Enviar al cliente
                             </button>
                           )}
                           <button onClick={() => requestDeleteProposal(p.id, p.clientes?.nombre || "")} className="text-slate-500 hover:text-red-400 hover:bg-red-500/10 p-2 rounded-md transition-colors" title="Eliminar">

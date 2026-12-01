@@ -1,9 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { z } from 'zod';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { getStripe } from '@/utils/stripe';
+import { limitar, obtenerIp } from '@/utils/rate-limit';
 import type { PortalMensaje } from './types';
 
 /**
@@ -65,6 +67,24 @@ export async function enviarMensajeCliente(input: {
   if (!admin) return { ok: false, error: 'El portal no está configurado en el servidor.' };
 
   const { propuestaId, contenido } = parsed.data;
+
+  // Anti-spam: el chat del portal es público (solo UUID) y no tenía límite.
+  const ip = obtenerIp(await headers());
+  const limiteIp = limitar(`portal:mensaje:ip:${ip}`, 20, 5 * 60_000);
+  if (!limiteIp.permitido) {
+    return {
+      ok: false,
+      error: 'Has enviado demasiados mensajes seguidos. Espera unos minutos.',
+    };
+  }
+
+  const limitePropuesta = limitar(`portal:mensaje:propuesta:${propuestaId}`, 30, 5 * 60_000);
+  if (!limitePropuesta.permitido) {
+    return {
+      ok: false,
+      error: 'Esta conversación ha recibido demasiados mensajes. Inténtalo más tarde.',
+    };
+  }
 
   const { data: propuesta, error: propuestaError } = await admin
     .from('propuestas')
@@ -166,6 +186,25 @@ export async function crearSetupIntentPago(input: {
   }
 
   const { propuestaId } = parsed.data;
+
+  // Anti-enumeración: crear SetupIntent es público y no debe servir para sondear
+  // propuestas ni para generar intentos en masa (deuda §6.6).
+  const ip = obtenerIp(await headers());
+  const limiteIp = limitar(`portal:setup:ip:${ip}`, 10, 10 * 60_000);
+  if (!limiteIp.permitido) {
+    return {
+      ok: false,
+      error: 'Demasiados intentos de pago desde esta conexión. Espera unos minutos.',
+    };
+  }
+
+  const limitePropuesta = limitar(`portal:setup:propuesta:${propuestaId}`, 10, 10 * 60_000);
+  if (!limitePropuesta.permitido) {
+    return {
+      ok: false,
+      error: 'Se han preparado demasiados pagos para esta propuesta. Contacta con tu agencia.',
+    };
+  }
 
   const { data: propuesta } = await admin
     .from('propuestas')

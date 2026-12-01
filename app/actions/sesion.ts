@@ -1,12 +1,15 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/utils/server';
 import {
+  CABECERA_RUTA,
   COOKIE_EMPRESA_ACTIVA,
   ordenarMembresias,
+  resolverAccesoRuta,
   type ContextoSesion,
   type MembresiaEmpresa,
   type TipoEmpresa,
@@ -136,4 +139,47 @@ export async function cambiarEmpresaActiva(
   revalidatePath('/dashboard', 'layout');
 
   return { ok: true, empresaId: membresia.empresaId };
+}
+
+/* =============================================================================
+ * GUARD DE RUTAS POR ROL EN SERVIDOR (v3 §3.2–§3.3)
+ * ============================================================================= */
+
+/**
+ * Verifica si el rol activo puede abrir `ruta` y redirige si no.
+ *
+ * - Sin sesión → `/login`.
+ * - Capitán / tripulación sin permiso financiero → `/dashboard/capitan`.
+ * - Agencia sin flota → fuera de flota, tarifas, trabajadores, acuerdos y capitán.
+ * - Armador sin agencia → fuera de leads, clientes y productos propios.
+ *
+ * Se usa en los `layout.tsx` de los segmentos protegidos y queda disponible para
+ * cualquier página de servidor nueva.
+ */
+export async function verificarAccesoRuta(ruta: string): Promise<void> {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) redirect('/login');
+
+  const acceso = resolverAccesoRuta(contexto, ruta);
+  if (!acceso.permitido) redirect(acceso.destino);
+}
+
+/**
+ * Guard de la ruta **actual**. `proxy.ts` copia `request.nextUrl.pathname` en la
+ * cabecera `x-pathname`, de modo que el layout del dashboard —que no recibe el
+ * pathname— puede bloquear el acceso directo por URL a pantallas de otro rol.
+ *
+ * Devuelve el contexto ya resuelto para no repetir las RPC de sesión.
+ */
+export async function obtenerContextoConGuard(): Promise<ContextoSesion> {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) redirect('/login');
+
+  const ruta = (await headers()).get(CABECERA_RUTA);
+  if (ruta) {
+    const acceso = resolverAccesoRuta(contexto, ruta);
+    if (!acceso.permitido) redirect(acceso.destino);
+  }
+
+  return contexto;
 }

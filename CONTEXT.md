@@ -509,6 +509,49 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   esté vigente. Si la retención ha caducado, se informa de que no se ha hecho
   ningún cargo. Se mantiene el aviso de TBC y la confirmación con QR de embarque.
 
+**Fase 3 — Hardening de seguridad (rutas por rol, rate limiting y cabeceras)**
+
+- **Protección estricta de rutas por rol en servidor** (v3 §3.2–§3.3):
+  - `utils/sesion.ts` centraliza las reglas puras (`resolverAccesoRuta`,
+    `normalizarRuta`, `esRutaVistaCapitan`, `tienePermisoFinanciero`,
+    `esEmpresaDeUnSoloTipo`) y las listas `RUTAS_SOLO_ARMADOR` (capitán, flota,
+    tarifas, trabajadores, acuerdos) y `RUTAS_SOLO_AGENCIA` (leads, clientes,
+    productos). El administrador de plataforma nunca queda restringido.
+  - Reglas: capitán/tripulación **sin** `permisos.ver_comisiones === true` → solo
+    `/dashboard/capitan`; empresa con un único tipo `agencia` → fuera de las rutas
+    de armador; empresa con un único tipo `armador` → fuera de leads, clientes y
+    productos. Destinos: tripulación → `/dashboard/capitan`; agencia/armador sin
+    permiso → `/dashboard`; sin sesión → `/login`.
+  - `app/actions/sesion.ts` expone `verificarAccesoRuta(ruta)` y
+    `obtenerContextoConGuard()`. `proxy.ts` (Next 16 renombró `middleware` a
+    `proxy`) copia `request.nextUrl.pathname` en la cabecera `x-pathname`, y el
+    layout del dashboard —que no recibe el pathname— la lee con `headers()` para
+    bloquear el acceso directo por URL a cualquier pantalla. Los `layout.tsx` de
+    segmento de las 8 rutas sensibles refuerzan el guard al navegar.
+- **Rate limiting en memoria** (`utils/rate-limit.ts`, `server-only`, ventana fija
+  por clave con poda del mapa): `/api/stripe/cobrar` 10 intentos/5 min por IP y
+  5/10 min por propuesta (HTTP 429 + `Retry-After`); `crearSetupIntentPago`
+  10/10 min por IP y por propuesta; `enviarMensajeCliente` 20/5 min por IP y
+  30/5 min por propuesta. Cierra la deuda de §6.6.
+- **Empresa activa explícita en las altas** (`app/actions/registros.ts`, Zod +
+  `ResultadoAccion`): `crearBarco` (`empresa_id`), `crearCliente`
+  (`agencia_propietaria_id`), `crearLead` (`agencia_id`) y `crearPropuesta`
+  (`agencia_id`) resuelven la empresa activa de la cookie en el servidor y las
+  páginas Flota, Clientes, Leads y Propuestas las usan en vez de `insert` desde el
+  navegador. Cierra §6.4 #13.
+- **Retirado el botón manual “Convertir a Reserva”** de `/dashboard/proposals`:
+  creaba una reserva `pendiente_pago` y marcaba la propuesta `aceptada` sin cobro.
+  En su lugar, “Enviar al cliente” copia el enlace del portal, donde
+  `confirmar_pago_propuesta` crea la reserva confirmada tras el pago.
+- **Cabeceras HTTP** (`next.config.ts`, `source: '/:path*'`):
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: strict-origin-when-cross-origin` y `Permissions-Policy`
+  restrictiva (`camera`, `microphone`, `geolocation` y `usb` apagados; `payment`
+  solo `self`). CSP estricta queda para Fase 4 (Stripe necesita nonces).
+- Verificación: 16 casos de la tabla de rutas probados con Node (`tsc`-strip),
+  `tsc --noEmit` y `npm run build` con `EXIT=0` (el build registra
+  `ƒ Proxy (Middleware)`).
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`
@@ -601,12 +644,18 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 12. ⏳ **Probar los reembolsos con Stripe de test**: cancelación del armador
     (`refund_application_fee` para recuperar la tasa de 20 €) y cancelación de
     agencia con reembolso parcial según la política.
-13. ⏳ **La empresa activa de la cookie no cambia los defaults de BD**:
-    `private.mi_empresa_principal()` sigue resolviendo `agencia_propietaria_id`,
-    `agencia_id` y `barcos.empresa_id`; las acciones nuevas (`productos`,
-    `acuerdos`, `comisiones`, `cancelaciones`) validan y envían la empresa activa
-    desde el servidor. Si se quiere que el selector mande también en los INSERT,
-    habrá que pasar la empresa activa por parámetro a las RPC o fijarla en la sesión.
+13. ✅ **Empresa activa explícita en las altas** (`app/actions/registros.ts`):
+    `crearBarco`, `crearCliente`, `crearLead` y `crearPropuesta` resuelven la
+    empresa activa de la cookie en el servidor y escriben `barcos.empresa_id`,
+    `clientes.agencia_propietaria_id`, `leads.agencia_id` y `propuestas.agencia_id`;
+    Flota, Clientes, Leads y Propuestas ya no insertan desde el navegador. El
+    default de BD (`private.mi_empresa_principal()`) queda solo como respaldo para
+    los INSERT que no pasan por estas acciones.
+14. ✅ **Endurecimiento de seguridad previo al lanzamiento**: guard de rutas por rol
+    en servidor (con `proxy.ts` + `x-pathname`), rate limiting por IP/propuesta en
+    el portal y cabeceras HTTP. Detalle en §6.2 «Fase 3 — Hardening de seguridad».
+    Queda para Fase 4: mover el rate limit a un almacén compartido
+    (Redis/Upstash) y añadir CSP con nonces.
 
 ### Pasos de verificación del piloto (Fase 3 — IMA Club + Marc)
 
@@ -739,8 +788,11 @@ conviene no contradecir sin motivo)_
   Fase 2.
 - `app/api/generate-proposal` ya no usa la anon key: exige sesión, valida con Zod
   y crea el TBC; queda cubierto en §6.2.
-- El portal público valida UUID + estado de la propuesta, pero no tiene rate
-  limiting ni token adicional. Añadir límite por IP/propuesta antes del piloto.
+- ✅ El portal público valida UUID + estado de la propuesta y, desde el hardening,
+  tiene **rate limiting en memoria** por IP y por propuesta (`utils/rate-limit.ts`)
+  en `/api/stripe/cobrar`, `crearSetupIntentPago` y `enviarMensajeCliente`. Sigue
+  sin token adicional: quien tenga el enlace ve la propuesta, así que en Fase 4
+  conviene un token efímero por cliente y pasar el límite a un almacén compartido.
 - En el piloto los extras de la propuesta se agregan en una sola línea al armador
   (no hay detalle por extra en `propuestas`); el desglose por proveedor llegará
   cuando la UI permita elegir extras al crear la propuesta.

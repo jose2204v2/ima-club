@@ -1,0 +1,105 @@
+import { redirect } from 'next/navigation';
+import { createAdminClient } from '@/utils/supabase-admin';
+import { obtenerContextoSesion } from '@/app/actions/sesion';
+import PanelAdmin, { type AcuerdoAdmin, type ConfigAdmin, type EmpresaAdmin } from './PanelAdmin';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Panel de administración de la plataforma (Fase 4, v3 §3.1–§3.3 y §4 #1–#5).
+ *
+ * Server Component: lee con service role (empresas, membresías, parámetros y
+ * acuerdos) después de validar que el usuario es administrador. Las mutaciones
+ * van por `app/actions/admin.ts`, que vuelve a exigir el rol.
+ */
+export default async function AdminPage() {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) redirect('/login');
+  if (!contexto.esAdminPlataforma) redirect('/dashboard');
+
+  const admin = createAdminClient();
+
+  const [empresasRes, membresiasRes, usuariosRes, configArmadorRes, politicasRes, acuerdosRes, configRes] =
+    await Promise.all([
+      admin
+        .from('empresas')
+        .select(
+          'id, nombre, tipos, stripe_account_id, razon_social, cif, email_from, cliente_contacto_email, cliente_contacto_telefono, brand_color'
+        )
+        .order('nombre', { ascending: true }),
+      admin.from('membresias').select('id, usuario_id, empresa_id, puesto, activo'),
+      admin.from('usuarios').select('id, first_name, last_name, email'),
+      admin.from('config_armador').select('empresa_id'),
+      admin.from('politicas_cancelacion').select('empresa_id'),
+      admin
+        .from('acuerdos_agencia')
+        .select('id, armador_id, agencia_id, pct_comision, base_comisionable, flota_completa')
+        .order('created_at', { ascending: false }),
+      admin
+        .from('config_plataforma')
+        .select('tasa_reserva, pct_comision_extras, quien_asume_stripe')
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+  const usuariosPorId = new Map(
+    (usuariosRes.data ?? []).map((usuario) => [
+      usuario.id,
+      {
+        nombre: [usuario.first_name, usuario.last_name].filter(Boolean).join(' ') || 'Sin nombre',
+        email: usuario.email,
+      },
+    ])
+  );
+
+  const conConfigArmador = new Set((configArmadorRes.data ?? []).map((fila) => fila.empresa_id));
+  const conPolitica = new Set((politicasRes.data ?? []).map((fila) => fila.empresa_id));
+
+  const empresasBase = empresasRes.data ?? [];
+
+  const empresas: EmpresaAdmin[] = empresasBase.map((empresa) => ({
+    id: empresa.id,
+    nombre: empresa.nombre,
+    tipos: empresa.tipos ?? [],
+    stripeConectado: Boolean(empresa.stripe_account_id),
+    razonSocial: empresa.razon_social,
+    cif: empresa.cif,
+    emailContacto: empresa.cliente_contacto_email ?? empresa.email_from,
+    telefonoContacto: empresa.cliente_contacto_telefono,
+    brandColor: empresa.brand_color,
+    tieneConfigArmador: conConfigArmador.has(empresa.id),
+    tienePolitica: conPolitica.has(empresa.id),
+    miembros: (membresiasRes.data ?? [])
+      .filter((membresia) => membresia.empresa_id === empresa.id)
+      .map((membresia) => {
+        const usuario = usuariosPorId.get(membresia.usuario_id);
+        return {
+          membresiaId: membresia.id,
+          usuarioId: membresia.usuario_id,
+          nombre: usuario?.nombre ?? 'Sin nombre',
+          email: usuario?.email ?? null,
+          puesto: membresia.puesto,
+          activo: membresia.activo,
+        };
+      }),
+  }));
+
+  const nombrePorEmpresa = new Map(empresas.map((empresa) => [empresa.id, empresa.nombre]));
+
+  const acuerdos: AcuerdoAdmin[] = (acuerdosRes.data ?? []).map((acuerdo) => ({
+    id: acuerdo.id,
+    armadorNombre: nombrePorEmpresa.get(acuerdo.armador_id) ?? 'Armador',
+    agenciaNombre: nombrePorEmpresa.get(acuerdo.agencia_id) ?? 'Agencia',
+    pctComision: Number(acuerdo.pct_comision ?? 0),
+    baseComisionable: acuerdo.base_comisionable ?? 'solo_barco',
+    flotaCompleta: Boolean(acuerdo.flota_completa),
+  }));
+
+  const config: ConfigAdmin = {
+    tasaReserva: Number(configRes.data?.tasa_reserva ?? 20),
+    pctComisionExtras: Number(configRes.data?.pct_comision_extras ?? 10),
+    quienAsumeStripe: configRes.data?.quien_asume_stripe ?? 'empresa',
+  };
+
+  return <PanelAdmin empresas={empresas} acuerdos={acuerdos} config={config} />;
+}

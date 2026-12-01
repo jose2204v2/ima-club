@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
-import { tieneTipo } from '@/utils/sesion';
+import { esTripulacion, permisoActivo, tieneTipo } from '@/utils/sesion';
+import { asegurarMembresia, crearOEncontrarUsuario, rolDesdePuesto } from '@/utils/altas';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -371,4 +372,89 @@ export async function eliminarDiasLibres(
   revalidatePath("/dashboard/trabajadores");
 
   return { ok: true, data: { diasLibresId } };
+}
+
+/**
+ * Alta de un colaborador (capitán, marinero/azafata, comercial…) en la empresa
+ * activa, sin pasar por SQL (Fase 4, v3 §3.2).
+ *
+ * El coordinador de cualquier empresa puede invitar a su equipo: se crea el
+ * usuario en Auth con la service role, se asegura su perfil y se vincula la
+ * membresía N:M en **su propia empresa** con puesto y permisos. Si el email ya
+ * existía se reutiliza el usuario y solo se añade la nueva membresía.
+ */
+const colaboradorSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(5, 'El email es obligatorio')
+    .max(160, 'El email es demasiado largo')
+    .refine((valor) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor), 'El email no es válido'),
+  password: z
+    .string()
+    .min(8, 'La contraseña debe tener al menos 8 caracteres')
+    .max(72, 'La contraseña es demasiado larga'),
+  nombre: z.string().trim().min(2, 'El nombre es obligatorio').max(120),
+  apellidos: z.string().trim().max(160).optional().default(''),
+  puesto: z.enum([
+    'capitán',
+    'marinero/azafata',
+    'coordinador de oficina',
+    'comercial',
+    'mantenimiento/limpieza',
+    'personal de servicio',
+  ]),
+  permisos: z.record(z.string(), z.boolean()).optional().default({}),
+});
+
+export type ColaboradorInput = z.input<typeof colaboradorSchema>;
+
+export async function invitarOCrearColaboradorEmpresa(
+  input: ColaboradorInput
+): Promise<ResultadoAccion<{ usuarioId: string; membresiaId: string; creado: boolean }>> {
+  const parsed = colaboradorSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+
+  if (esTripulacion(empresa.puesto)) {
+    return { ok: false, error: 'La tripulación no puede dar de alta personal.' };
+  }
+  if (!permisoActivo(empresa, 'asignar_trabajadores')) {
+    return { ok: false, error: 'Tu usuario no tiene permiso para gestionar trabajadores.' };
+  }
+
+  const usuario = await crearOEncontrarUsuario({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    nombre: parsed.data.nombre,
+    apellidos: parsed.data.apellidos,
+    rol: rolDesdePuesto(parsed.data.puesto),
+  });
+
+  if (!usuario.ok) return { ok: false, error: usuario.error };
+
+  const membresia = await asegurarMembresia({
+    usuarioId: usuario.data.usuarioId,
+    empresaId: empresa.empresaId,
+    puesto: parsed.data.puesto,
+    permisos: parsed.data.permisos,
+  });
+
+  if (!membresia.ok) return { ok: false, error: membresia.error };
+
+  revalidatePath('/dashboard/trabajadores');
+
+  return {
+    ok: true,
+    data: {
+      usuarioId: usuario.data.usuarioId,
+      membresiaId: membresia.data.membresiaId,
+      creado: usuario.data.creado,
+    },
+  };
 }

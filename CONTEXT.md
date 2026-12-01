@@ -53,9 +53,12 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       cobro), hardening de seguridad (protección de rutas por rol en servidor,
       rate limiting por IP/propuesta y cabeceras HTTP) y rediseño visual
       "Superyacht Charter". La verificación E2E del piloto queda descrita en §6.4.
-- [ ] **Fase 4 — Escala** — siguiente etapa: multi-tenant a gran escala, CSP con
-      nonces, rate limiting en almacén compartido y migración del resto de
-      pantallas internas al tema luminoso (ver §6.2 y §6.6).
+- [ ] **Fase 4 — Escala y autoservicio** — **en curso** (2026-12-01): panel admin
+      sin-SQL (empresas, usuarios/membresías, acuerdos y parámetros), alta de
+      colaboradores por el coordinador, guía interactiva por rol y ajuste
+      responsive. Queda pendiente para cerrar la fase: CSP con nonces, rate
+      limiting en almacén compartido y migración del resto de pantallas internas
+      al tema luminoso (ver §6.2 y §6.6).
 
 ### 6.2 Módulos ya implementados
 
@@ -600,6 +603,48 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - **Cierre del piloto**: Fase 3 marcada como **completada** el 2026-12-01; la
   verificación E2E con Stripe de test sigue listada en §6.4 para el arranque del
   piloto real.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
+**Fase 4 — Autoservicio: panel admin, altas y guía por rol**
+
+- **`app/actions/admin.ts`** (Zod + `supabaseAdmin`, reservado a
+  `usuarios.role = 'admin'`):
+  - `crearEmpresaPlataforma`: crea la empresa (nombre, `tipos[]`, datos fiscales,
+    branding y contactos), su `config_armador` si incluye `armador` y una
+    `politicas_cancelacion` inicial (tramos 30/15/7/0 y causas de fuerza mayor,
+    editables después en `/dashboard/config`).
+  - `crearUsuarioYMembresia`: `auth.admin.createUser({ email_confirm: true })`,
+    asegura `public.usuarios` y vincula la membresía N:M con puesto y permisos.
+    Si el email ya existía reutiliza el usuario y solo añade la membresía.
+  - `crearAcuerdoGlobal`: vincula cualquier agencia con cualquier armador
+    (`flota_completa`, `pct_comision`, `base_comisionable`), idempotente por
+    pareja (actualiza si ya existe).
+  - `actualizarConfigPlataforma`: edita `tasa_reserva`,
+    `pct_comision_extras` y `quien_asume_stripe` de `config_plataforma`.
+- **`utils/altas.ts`** (`server-only`): `crearOEncontrarUsuario` (alta en Auth,
+  vinculación con `handle_new_user`, búsqueda paginada en Auth si el email ya
+  existía, elevación de rol **solo** desde `cliente`), `asegurarMembresia`
+  (upsert por `(usuario_id, empresa_id)`) y `rolDesdePuesto` (tripulación →
+  `capitan`, oficina/comercial → `coordinador`).
+- **`app/actions/empresa.ts` → `invitarOCrearColaboradorEmpresa`**: el
+  coordinador de la empresa activa (permiso `asignar_trabajadores`, nunca
+  tripulación) da de alta capitanes, marineros, comerciales o coordinadores
+  desde `/dashboard/trabajadores`, sin SQL.
+- **Panel `/dashboard/admin`**: `layout.tsx` de guardia (redirige a `/dashboard`
+  si `usuarios.role !== 'admin'`) y 3 pestañas en el sistema *Superyacht Charter*:
+  **Empresas** (listado con `tipos[]`, estado de Stripe Connect y miembros, más
+  formulario de alta), **Usuarios y accesos** (formulario de usuario/membresía y
+  accesos por empresa) y **Parámetros y acuerdos** (editor de `config_plataforma`,
+  creador de `acuerdos_agencia` y listado de acuerdos activos). El enlace
+  “Administración” aparece en el sidebar solo si `esAdminPlataforma`.
+- **`TutorialModal`** reescrito: detecta el rol activo (`admin`, `agencia`,
+  `armador`, `capitan`, `proveedor_servicios`), muestra un recorrido paso a paso
+  con enlaces directos a cada pantalla del flujo, progreso turquesa→champán y
+  botón flotante de ayuda para reabrirlo (clave `ima_tutorial_seen:<rol>`).
+- **Responsive**: `globals.css` añade scroll horizontal táctil en tablas,
+  objetivos táctiles ≥44 px con `pointer: coarse` y ajustes de tipografía de
+  tabla en móvil (≤640 px) y tablet (768–1279 px); el panel usa grids que
+  colapsan y tablas con `overflow-x-auto` y `min-w` controlado.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
 **App (Next.js)** — ✅ sincronizada con el esquema v3

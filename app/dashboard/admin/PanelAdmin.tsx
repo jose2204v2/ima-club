@@ -1,0 +1,929 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import {
+  Building2,
+  CircleDollarSign,
+  Handshake,
+  LoaderCircle,
+  Plus,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import {
+  actualizarConfigPlataforma,
+  crearAcuerdoGlobal,
+  crearEmpresaPlataforma,
+  crearUsuarioYMembresia,
+} from '@/app/actions/admin';
+import {
+  BASES_COMISIONABLES,
+  ETIQUETA_TIPO_EMPRESA,
+  PERMISOS_EMPRESA,
+  PUESTOS_EMPRESA,
+  QUIEN_ASUME_STRIPE,
+  TIPOS_EMPRESA,
+  type TipoEmpresaPlataforma,
+} from '@/utils/admin';
+
+/** Datos que llegan del Server Component `/dashboard/admin`. */
+export type MiembroAdmin = {
+  membresiaId: string;
+  usuarioId: string;
+  nombre: string;
+  email: string | null;
+  puesto: string | null;
+  activo: boolean;
+};
+
+export type EmpresaAdmin = {
+  id: string;
+  nombre: string;
+  tipos: string[];
+  stripeConectado: boolean;
+  razonSocial: string | null;
+  cif: string | null;
+  emailContacto: string | null;
+  telefonoContacto: string | null;
+  brandColor: string | null;
+  tieneConfigArmador: boolean;
+  tienePolitica: boolean;
+  miembros: MiembroAdmin[];
+};
+
+export type AcuerdoAdmin = {
+  id: string;
+  armadorNombre: string;
+  agenciaNombre: string;
+  pctComision: number;
+  baseComisionable: string;
+  flotaCompleta: boolean;
+};
+
+export type ConfigAdmin = {
+  tasaReserva: number;
+  pctComisionExtras: number;
+  quienAsumeStripe: string;
+};
+
+type Pestana = 'empresas' | 'usuarios' | 'parametros';
+
+const INPUT =
+  'w-full rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-sm text-lux-ink outline-none transition-colors placeholder:text-slate-400 focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20';
+const LABEL = 'mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500';
+const BOTON_PRIMARIO =
+  'inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-all hover:-translate-y-0.5 disabled:opacity-50';
+
+export default function PanelAdmin({
+  empresas,
+  acuerdos,
+  config,
+}: {
+  empresas: EmpresaAdmin[];
+  acuerdos: AcuerdoAdmin[];
+  config: ConfigAdmin;
+}) {
+  const router = useRouter();
+  const [pestana, setPestana] = useState<Pestana>('empresas');
+  const [guardando, setGuardando] = useState(false);
+
+  // Formulario de empresa
+  const [nombre, setNombre] = useState('');
+  const [tipos, setTipos] = useState<TipoEmpresaPlataforma[]>(['agencia']);
+  const [razonSocial, setRazonSocial] = useState('');
+  const [cif, setCif] = useState('');
+  const [emailContacto, setEmailContacto] = useState('');
+  const [telefonoContacto, setTelefonoContacto] = useState('');
+  const [brandColor, setBrandColor] = useState('#0284C7');
+  const [pctDeposito, setPctDeposito] = useState('30');
+  const [minutosTbc, setMinutosTbc] = useState('60');
+
+  // Formulario de usuario
+  const [usuarioEmail, setUsuarioEmail] = useState('');
+  const [usuarioPassword, setUsuarioPassword] = useState('');
+  const [usuarioNombre, setUsuarioNombre] = useState('');
+  const [usuarioApellidos, setUsuarioApellidos] = useState('');
+  const [usuarioEmpresa, setUsuarioEmpresa] = useState('');
+  const [usuarioPuesto, setUsuarioPuesto] = useState<string>(PUESTOS_EMPRESA[0]);
+  const [usuarioRol, setUsuarioRol] = useState('');
+  const [permisos, setPermisos] = useState<Record<string, boolean>>({
+    ver_comisiones: true,
+    crear_productos: false,
+    asignar_trabajadores: true,
+  });
+
+  // Parámetros de plataforma
+  const [tasaReserva, setTasaReserva] = useState(String(config.tasaReserva));
+  const [pctExtras, setPctExtras] = useState(String(config.pctComisionExtras));
+  const [quienAsume, setQuienAsume] = useState(config.quienAsumeStripe);
+
+  // Acuerdo armador ↔ agencia
+  const [armadorId, setArmadorId] = useState('');
+  const [agenciaId, setAgenciaId] = useState('');
+  const [flotaCompleta, setFlotaCompleta] = useState(true);
+  const [pctComision, setPctComision] = useState('20');
+  const [baseComisionable, setBaseComisionable] = useState<string>('solo_barco');
+
+  const armadores = useMemo(() => empresas.filter((e) => e.tipos.includes('armador')), [empresas]);
+  const agencias = useMemo(() => empresas.filter((e) => e.tipos.includes('agencia')), [empresas]);
+
+  const alternarTipo = (tipo: TipoEmpresaPlataforma) => {
+    setTipos((previo) =>
+      previo.includes(tipo) ? previo.filter((valor) => valor !== tipo) : [...previo, tipo]
+    );
+  };
+
+  const handleEmpresa = async (evento: React.FormEvent) => {
+    evento.preventDefault();
+    setGuardando(true);
+
+    const resultado = await crearEmpresaPlataforma({
+      nombre,
+      tipos,
+      razonSocial,
+      cif,
+      emailContacto,
+      telefonoContacto,
+      brandColor,
+      pctDeposito: Number(pctDeposito),
+      minutosTbc: Number(minutosTbc),
+    });
+
+    setGuardando(false);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success('Empresa creada', {
+      description: 'Configuración, Stripe Connect y política de cancelación listos.',
+    });
+    setNombre('');
+    setRazonSocial('');
+    setCif('');
+    setEmailContacto('');
+    setTelefonoContacto('');
+    setTipos(['agencia']);
+    router.refresh();
+  };
+
+  const handleUsuario = async (evento: React.FormEvent) => {
+    evento.preventDefault();
+    setGuardando(true);
+
+    const resultado = await crearUsuarioYMembresia({
+      email: usuarioEmail,
+      password: usuarioPassword,
+      nombre: usuarioNombre,
+      apellidos: usuarioApellidos,
+      empresaId: usuarioEmpresa,
+      puesto: usuarioPuesto as (typeof PUESTOS_EMPRESA)[number],
+      permisos,
+      rol: usuarioRol,
+    });
+
+    setGuardando(false);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success(resultado.data.creado ? 'Usuario creado y vinculado' : 'Membresía añadida', {
+      description: 'El usuario puede iniciar sesión con la contraseña indicada.',
+    });
+    setUsuarioEmail('');
+    setUsuarioPassword('');
+    setUsuarioNombre('');
+    setUsuarioApellidos('');
+    router.refresh();
+  };
+
+  const handleConfig = async (evento: React.FormEvent) => {
+    evento.preventDefault();
+    setGuardando(true);
+
+    const resultado = await actualizarConfigPlataforma({
+      tasaReserva: Number(tasaReserva),
+      pctComisionExtras: Number(pctExtras),
+      quienAsumeStripe: quienAsume as (typeof QUIEN_ASUME_STRIPE)[number]['valor'],
+    });
+
+    setGuardando(false);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success('Parámetros actualizados');
+    router.refresh();
+  };
+
+  const handleAcuerdo = async (evento: React.FormEvent) => {
+    evento.preventDefault();
+    setGuardando(true);
+
+    const resultado = await crearAcuerdoGlobal({
+      armadorId,
+      agenciaId,
+      flotaCompleta,
+      pctComision: Number(pctComision),
+      baseComisionable: baseComisionable as (typeof BASES_COMISIONABLES)[number]['valor'],
+    });
+
+    setGuardando(false);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success(resultado.data.actualizado ? 'Acuerdo actualizado' : 'Acuerdo creado');
+    router.refresh();
+  };
+
+  const pestanas: { id: Pestana; label: string; icon: typeof Building2 }[] = [
+    { id: 'empresas', label: 'Empresas', icon: Building2 },
+    { id: 'usuarios', label: 'Usuarios y accesos', icon: Users },
+    { id: 'parametros', label: 'Parámetros y acuerdos', icon: CircleDollarSign },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <p className="lux-eyebrow">Administración de plataforma</p>
+        <h1 className="mt-1 flex items-center gap-2 font-display text-3xl font-semibold tracking-tight text-lux-ink">
+          <ShieldCheck className="text-lux-sea" size={26} /> Panel Admin
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Alta de empresas, usuarios y acuerdos, y parámetros globales — todo desde la UI.
+        </p>
+      </header>
+
+      {/* Pestañas */}
+      <div className="flex flex-wrap gap-2">
+        {pestanas.map((item) => {
+          const Icono = item.icon;
+          const activa = pestana === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setPestana(item.id)}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all ${
+                activa
+                  ? 'border-lux-sea/30 bg-white text-lux-sea shadow-[var(--shadow-card)]'
+                  : 'border-slate-900/8 bg-white/60 text-slate-600 hover:border-lux-sea/30 hover:text-lux-ink'
+              }`}
+            >
+              <Icono size={16} /> {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {pestana === 'empresas' && (
+        <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
+          <section className="card-luxury overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-900/8 p-5">
+              <div>
+                <h2 className="font-display text-xl font-semibold text-lux-ink">Empresas</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {empresas.length} empresa(s) · agencias, armadores y proveedores.
+                </p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] border-collapse text-left">
+                <thead>
+                  <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <th className="px-4 py-3 font-semibold">Empresa</th>
+                    <th className="px-4 py-3 font-semibold">Tipos</th>
+                    <th className="px-4 py-3 font-semibold">Stripe</th>
+                    <th className="px-4 py-3 font-semibold">Miembros</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-900/6">
+                  {empresas.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500">
+                        Aún no hay empresas. Crea la primera con el formulario.
+                      </td>
+                    </tr>
+                  ) : (
+                    empresas.map((empresa) => (
+                      <tr key={empresa.id} className="align-top transition-colors hover:bg-slate-50">
+                        <td className="px-4 py-3">
+                          <p className="text-sm font-semibold text-lux-ink">{empresa.nombre}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {empresa.cif ?? 'Sin CIF'} · {empresa.emailContacto ?? 'Sin email'}
+                          </p>
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            {empresa.tieneConfigArmador ? 'Config. armador ✓' : 'Sin config. armador'}{' '}
+                            · {empresa.tienePolitica ? 'Política ✓' : 'Sin política'}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {empresa.tipos.length === 0 ? (
+                              <span className="text-[11px] text-slate-500">—</span>
+                            ) : (
+                              empresa.tipos.map((tipo) => (
+                                <span
+                                  key={tipo}
+                                  className="rounded-full border border-slate-900/10 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600"
+                                >
+                                  {ETIQUETA_TIPO_EMPRESA[tipo as TipoEmpresaPlataforma] ?? tipo}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`lux-pill ${
+                              empresa.stripeConectado
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : 'border-amber-200 bg-amber-50 text-amber-800'
+                            }`}
+                          >
+                            {empresa.stripeConectado ? 'Conectado' : 'Pendiente'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="text-xs font-semibold text-lux-ink">
+                            {empresa.miembros.length} miembro(s)
+                          </p>
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            {empresa.miembros.length === 0
+                              ? 'Sin accesos todavía'
+                              : empresa.miembros
+                                  .map((m) => `${m.nombre}${m.puesto ? ` (${m.puesto})` : ''}`)
+                                  .join(' · ')}
+                          </p>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <form onSubmit={handleEmpresa} className="card-luxury space-y-3 p-5">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink">
+              <Plus size={18} className="text-lux-sea" /> Nueva empresa
+            </h2>
+
+            <div>
+              <label className={LABEL} htmlFor="empresa-nombre">Nombre</label>
+              <input
+                id="empresa-nombre"
+                required
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                className={INPUT}
+                placeholder="Ej. IMA Club"
+              />
+            </div>
+
+            <div>
+              <span className={LABEL}>Tipos</span>
+              <div className="flex flex-wrap gap-2">
+                {TIPOS_EMPRESA.map((tipo) => (
+                  <label
+                    key={tipo}
+                    className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                      tipos.includes(tipo)
+                        ? 'border-lux-sea/40 bg-lux-turquoise/10 text-lux-sea'
+                        : 'border-slate-900/10 bg-white text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={tipos.includes(tipo)}
+                      onChange={() => alternarTipo(tipo)}
+                      className="h-4 w-4 accent-sky-600"
+                    />
+                    {ETIQUETA_TIPO_EMPRESA[tipo]}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL} htmlFor="empresa-cif">CIF</label>
+                <input
+                  id="empresa-cif"
+                  value={cif}
+                  onChange={(e) => setCif(e.target.value)}
+                  className={INPUT}
+                />
+              </div>
+              <div>
+                <label className={LABEL} htmlFor="empresa-color">Color de marca</label>
+                <input
+                  id="empresa-color"
+                  type="color"
+                  value={brandColor}
+                  onChange={(e) => setBrandColor(e.target.value)}
+                  className="h-11 w-full cursor-pointer rounded-xl border border-slate-900/10 bg-white p-1"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL} htmlFor="empresa-razon">Razón social</label>
+              <input
+                id="empresa-razon"
+                value={razonSocial}
+                onChange={(e) => setRazonSocial(e.target.value)}
+                className={INPUT}
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL} htmlFor="empresa-email">Email de contacto</label>
+                <input
+                  id="empresa-email"
+                  type="email"
+                  value={emailContacto}
+                  onChange={(e) => setEmailContacto(e.target.value)}
+                  className={INPUT}
+                  placeholder="hola@empresa.com"
+                />
+              </div>
+              <div>
+                <label className={LABEL} htmlFor="empresa-tel">Teléfono</label>
+                <input
+                  id="empresa-tel"
+                  value={telefonoContacto}
+                  onChange={(e) => setTelefonoContacto(e.target.value)}
+                  className={INPUT}
+                  placeholder="+34 600 000 000"
+                />
+              </div>
+            </div>
+
+            {tipos.includes('armador') && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={LABEL} htmlFor="empresa-deposito">% depósito armador</label>
+                  <input
+                    id="empresa-deposito"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={pctDeposito}
+                    onChange={(e) => setPctDeposito(e.target.value)}
+                    className={INPUT}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL} htmlFor="empresa-tbc">Minutos de TBC</label>
+                  <input
+                    id="empresa-tbc"
+                    type="number"
+                    min={5}
+                    max={1440}
+                    value={minutosTbc}
+                    onChange={(e) => setMinutosTbc(e.target.value)}
+                    className={INPUT}
+                  />
+                </div>
+              </div>
+            )}
+
+            <button type="submit" disabled={guardando} className={`${BOTON_PRIMARIO} w-full`}>
+              {guardando ? <LoaderCircle size={16} className="animate-spin" /> : <Plus size={16} />}
+              Crear empresa
+            </button>
+            <p className="text-[11px] text-slate-500">
+              Se crea también la política de cancelación inicial y, si es armador, su configuración
+              de depósito y TBC. El onboarding de Stripe se completa en Configuración.
+            </p>
+          </form>
+        </div>
+      )}
+
+      {pestana === 'usuarios' && (
+        <div className="grid gap-4 xl:grid-cols-[1fr_1.2fr]">
+          <form onSubmit={handleUsuario} className="card-luxury space-y-3 p-5">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink">
+              <Users size={18} className="text-lux-sea" /> Usuario y membresía
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Si el email ya existe se reutiliza el usuario y solo se añade el acceso a la empresa.
+            </p>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL} htmlFor="usuario-nombre">Nombre</label>
+                <input
+                  id="usuario-nombre"
+                  required
+                  value={usuarioNombre}
+                  onChange={(e) => setUsuarioNombre(e.target.value)}
+                  className={INPUT}
+                />
+              </div>
+              <div>
+                <label className={LABEL} htmlFor="usuario-apellidos">Apellidos</label>
+                <input
+                  id="usuario-apellidos"
+                  value={usuarioApellidos}
+                  onChange={(e) => setUsuarioApellidos(e.target.value)}
+                  className={INPUT}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL} htmlFor="usuario-email">Email</label>
+                <input
+                  id="usuario-email"
+                  type="email"
+                  required
+                  value={usuarioEmail}
+                  onChange={(e) => setUsuarioEmail(e.target.value)}
+                  className={INPUT}
+                  placeholder="persona@empresa.com"
+                />
+              </div>
+              <div>
+                <label className={LABEL} htmlFor="usuario-password">Contraseña temporal</label>
+                <input
+                  id="usuario-password"
+                  type="text"
+                  required
+                  minLength={8}
+                  value={usuarioPassword}
+                  onChange={(e) => setUsuarioPassword(e.target.value)}
+                  className={INPUT}
+                  placeholder="Mínimo 8 caracteres"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL} htmlFor="usuario-empresa">Empresa</label>
+                <select
+                  id="usuario-empresa"
+                  required
+                  value={usuarioEmpresa}
+                  onChange={(e) => setUsuarioEmpresa(e.target.value)}
+                  className={INPUT}
+                >
+                  <option value="">Elige empresa</option>
+                  {empresas.map((empresa) => (
+                    <option key={empresa.id} value={empresa.id}>
+                      {empresa.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={LABEL} htmlFor="usuario-puesto">Puesto</label>
+                <select
+                  id="usuario-puesto"
+                  value={usuarioPuesto}
+                  onChange={(e) => setUsuarioPuesto(e.target.value)}
+                  className={INPUT}
+                >
+                  {PUESTOS_EMPRESA.map((puesto) => (
+                    <option key={puesto} value={puesto}>
+                      {puesto}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL} htmlFor="usuario-rol">Rol de plataforma</label>
+              <select
+                id="usuario-rol"
+                value={usuarioRol}
+                onChange={(e) => setUsuarioRol(e.target.value)}
+                className={INPUT}
+              >
+                <option value="">Automático según el puesto</option>
+                <option value="agencia">Agencia</option>
+                <option value="armador">Armador</option>
+                <option value="coordinador">Coordinador</option>
+                <option value="capitan">Capitán / tripulación</option>
+                <option value="cliente">Cliente</option>
+                <option value="admin">Administrador de plataforma</option>
+              </select>
+            </div>
+
+            <div>
+              <span className={LABEL}>Permisos activables</span>
+              <div className="space-y-2">
+                {PERMISOS_EMPRESA.map((permiso) => (
+                  <label
+                    key={permiso.clave}
+                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-xs font-medium text-slate-600"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(permisos[permiso.clave])}
+                      onChange={(e) =>
+                        setPermisos((previo) => ({ ...previo, [permiso.clave]: e.target.checked }))
+                      }
+                      className="h-4 w-4 accent-sky-600"
+                    />
+                    {permiso.etiqueta}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <button type="submit" disabled={guardando} className={`${BOTON_PRIMARIO} w-full`}>
+              {guardando ? <LoaderCircle size={16} className="animate-spin" /> : <Users size={16} />}
+              Crear usuario y vincular
+            </button>
+          </form>
+
+          <section className="card-luxury overflow-hidden">
+            <div className="border-b border-slate-900/8 p-5">
+              <h2 className="font-display text-xl font-semibold text-lux-ink">Accesos por empresa</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {empresas.reduce((total, empresa) => total + empresa.miembros.length, 0)}{' '}
+                membresía(s) en {empresas.length} empresa(s).
+              </p>
+            </div>
+            <div className="max-h-[520px] overflow-y-auto">
+              {empresas.map((empresa) => (
+                <div key={empresa.id} className="border-b border-slate-900/6 p-4">
+                  <p className="text-sm font-semibold text-lux-ink">{empresa.nombre}</p>
+                  {empresa.miembros.length === 0 ? (
+                    <p className="mt-1 text-[11px] text-slate-500">Sin accesos todavía.</p>
+                  ) : (
+                    <ul className="mt-2 space-y-1">
+                      {empresa.miembros.map((miembro) => (
+                        <li
+                          key={miembro.membresiaId}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2"
+                        >
+                          <span className="text-xs text-slate-700">
+                            {miembro.nombre}
+                            {miembro.email ? (
+                              <span className="text-slate-400"> · {miembro.email}</span>
+                            ) : null}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <span className="rounded-full border border-slate-900/10 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-500">
+                              {miembro.puesto ?? 'sin puesto'}
+                            </span>
+                            {!miembro.activo && (
+                              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800">
+                                inactivo
+                              </span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {pestana === 'parametros' && (
+        <div className="grid gap-4 xl:grid-cols-2">
+          <form onSubmit={handleConfig} className="card-luxury space-y-3 p-5">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink">
+              <CircleDollarSign size={18} className="text-lux-champagne" /> Parámetros globales
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Se leen de la configuración de plataforma en cada cobro: no hay importes fijos en el
+              código.
+            </p>
+
+            <div>
+              <label className={LABEL} htmlFor="config-tasa">Tasa de reserva (€)</label>
+              <input
+                id="config-tasa"
+                type="number"
+                step="0.01"
+                min={0}
+                required
+                value={tasaReserva}
+                onChange={(e) => setTasaReserva(e.target.value)}
+                className={INPUT}
+              />
+            </div>
+
+            <div>
+              <label className={LABEL} htmlFor="config-extras">% comisión de extras</label>
+              <input
+                id="config-extras"
+                type="number"
+                step="0.01"
+                min={0}
+                max={100}
+                required
+                value={pctExtras}
+                onChange={(e) => setPctExtras(e.target.value)}
+                className={INPUT}
+              />
+            </div>
+
+            <div>
+              <label className={LABEL} htmlFor="config-stripe">
+                Quién asume las comisiones de Stripe
+              </label>
+              <select
+                id="config-stripe"
+                value={quienAsume}
+                onChange={(e) => setQuienAsume(e.target.value)}
+                className={INPUT}
+              >
+                {QUIEN_ASUME_STRIPE.map((opcion) => (
+                  <option key={opcion.valor} value={opcion.valor}>
+                    {opcion.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button type="submit" disabled={guardando} className={`${BOTON_PRIMARIO} w-full`}>
+              {guardando ? (
+                <LoaderCircle size={16} className="animate-spin" />
+              ) : (
+                <CircleDollarSign size={16} />
+              )}
+              Guardar parámetros
+            </button>
+          </form>
+
+          <form onSubmit={handleAcuerdo} className="card-luxury space-y-3 p-5">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink">
+              <Handshake size={18} className="text-lux-sea" /> Acuerdo armador ↔ agencia
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              Vincula cualquier agencia con cualquier armador y fija la comisión (v3 §7).
+            </p>
+
+            <div>
+              <label className={LABEL} htmlFor="acuerdo-armador">Armador</label>
+              <select
+                id="acuerdo-armador"
+                required
+                value={armadorId}
+                onChange={(e) => setArmadorId(e.target.value)}
+                className={INPUT}
+              >
+                <option value="">Elige armador</option>
+                {armadores.map((empresa) => (
+                  <option key={empresa.id} value={empresa.id}>
+                    {empresa.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={LABEL} htmlFor="acuerdo-agencia">Agencia</label>
+              <select
+                id="acuerdo-agencia"
+                required
+                value={agenciaId}
+                onChange={(e) => setAgenciaId(e.target.value)}
+                className={INPUT}
+              >
+                <option value="">Elige agencia</option>
+                {agencias.map((empresa) => (
+                  <option key={empresa.id} value={empresa.id}>
+                    {empresa.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={LABEL} htmlFor="acuerdo-pct">% comisión</label>
+                <input
+                  id="acuerdo-pct"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={100}
+                  required
+                  value={pctComision}
+                  onChange={(e) => setPctComision(e.target.value)}
+                  className={INPUT}
+                />
+              </div>
+              <div>
+                <label className={LABEL} htmlFor="acuerdo-base">Base comisionable</label>
+                <select
+                  id="acuerdo-base"
+                  value={baseComisionable}
+                  onChange={(e) => setBaseComisionable(e.target.value)}
+                  className={INPUT}
+                >
+                  {BASES_COMISIONABLES.map((base) => (
+                    <option key={base.valor} value={base.valor}>
+                      {base.etiqueta}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-xs font-medium text-slate-600">
+              <input
+                type="checkbox"
+                checked={flotaCompleta}
+                onChange={(e) => setFlotaCompleta(e.target.checked)}
+                className="h-4 w-4 accent-sky-600"
+              />
+              Acceso a toda la flota del armador
+            </label>
+
+            <button type="submit" disabled={guardando} className={`${BOTON_PRIMARIO} w-full`}>
+              {guardando ? (
+                <LoaderCircle size={16} className="animate-spin" />
+              ) : (
+                <Handshake size={16} />
+              )}
+              Guardar acuerdo
+            </button>
+          </form>
+
+          <section className="card-luxury overflow-hidden xl:col-span-2">
+            <div className="border-b border-slate-900/8 p-5">
+              <h2 className="font-display text-xl font-semibold text-lux-ink">Acuerdos activos</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {acuerdos.length} acuerdo(s) armador ↔ agencia.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] border-collapse text-left">
+                <thead>
+                  <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+                    <th className="px-4 py-3 font-semibold">Armador</th>
+                    <th className="px-4 py-3 font-semibold">Agencia</th>
+                    <th className="px-4 py-3 font-semibold">Comisión</th>
+                    <th className="px-4 py-3 font-semibold">Base</th>
+                    <th className="px-4 py-3 font-semibold">Flota</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-900/6">
+                  {acuerdos.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-sm text-slate-500">
+                        Todavía no hay acuerdos entre armadores y agencias.
+                      </td>
+                    </tr>
+                  ) : (
+                    acuerdos.map((acuerdo) => (
+                      <tr key={acuerdo.id} className="transition-colors hover:bg-slate-50">
+                        <td className="px-4 py-3 text-sm font-semibold text-lux-ink">
+                          {acuerdo.armadorNombre}
+                        </td>
+                        <td className="px-4 py-3 text-sm text-slate-700">{acuerdo.agenciaNombre}</td>
+                        <td className="px-4 py-3 text-sm text-slate-700">{acuerdo.pctComision}%</td>
+                        <td className="px-4 py-3 text-xs text-slate-500">
+                          {acuerdo.baseComisionable === 'solo_barco'
+                            ? 'Solo barco'
+                            : 'Barco + capitán + combustible + IVA'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`lux-pill ${
+                              acuerdo.flotaCompleta
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : 'border-slate-900/10 bg-slate-50 text-slate-600'
+                            }`}
+                          >
+                            {acuerdo.flotaCompleta ? 'Completa' : 'Parcial'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

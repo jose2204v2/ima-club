@@ -13,12 +13,14 @@ import {
   Trash2,
   UserCheck,
   UserCog,
+  UserPlus,
   UserX,
 } from "lucide-react";
 import {
   asignarDiasLibres,
   cambiarActivoMembresia,
   eliminarDiasLibres,
+  invitarOCrearColaboradorEmpresa,
   registrarDocumentoTrabajador,
 } from "@/app/actions/empresa";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
@@ -88,6 +90,13 @@ export default function TrabajadoresPage() {
   const [libreUsuario, setLibreUsuario] = useState("");
   const [libreDesde, setLibreDesde] = useState(() => fechaHoyISO());
   const [libreHasta, setLibreHasta] = useState(() => fechaHoyISO());
+
+  // Alta de colaborador (Fase 4): crea usuario en Auth + membresía en la empresa activa.
+  const [colNombre, setColNombre] = useState("");
+  const [colApellidos, setColApellidos] = useState("");
+  const [colEmail, setColEmail] = useState("");
+  const [colPassword, setColPassword] = useState("");
+  const [colPuesto, setColPuesto] = useState<string>("capitán");
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -243,6 +252,41 @@ export default function TrabajadoresPage() {
     await cargar();
   };
 
+  const handleColaborador = async (evento: React.FormEvent) => {
+    evento.preventDefault();
+    setGuardando(true);
+
+    const resultado = await invitarOCrearColaboradorEmpresa({
+      email: colEmail,
+      password: colPassword,
+      nombre: colNombre,
+      apellidos: colApellidos,
+      puesto: colPuesto as
+        | "capitán"
+        | "marinero/azafata"
+        | "coordinador de oficina"
+        | "comercial"
+        | "mantenimiento/limpieza"
+        | "personal de servicio",
+    });
+
+    setGuardando(false);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success(resultado.data.creado ? "Colaborador creado" : "Acceso añadido", {
+      description: "Ya puede iniciar sesión con la contraseña indicada.",
+    });
+    setColNombre("");
+    setColApellidos("");
+    setColEmail("");
+    setColPassword("");
+    await cargar();
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -260,6 +304,105 @@ export default function TrabajadoresPage() {
           Error: {error}
         </div>
       )}
+
+      <form
+        onSubmit={handleColaborador}
+        className="card-luxury space-y-3 p-5"
+      >
+        <div>
+          <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-lux-ink">
+            <UserPlus size={18} className="text-lux-sea" /> Dar de alta un colaborador
+          </h2>
+          <p className="mt-1 text-[11px] text-slate-500">
+            Crea el acceso de un capitán, marinero, comercial o coordinador en{" "}
+            {contexto?.empresaActiva?.empresaNombre ?? "tu empresa"} sin tocar SQL. Si el email ya
+            existe, solo se añade la membresía.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Nombre
+            </label>
+            <input
+              required
+              value={colNombre}
+              onChange={(e) => setColNombre(e.target.value)}
+              className="w-full rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Apellidos
+            </label>
+            <input
+              value={colApellidos}
+              onChange={(e) => setColApellidos(e.target.value)}
+              className="w-full rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Email
+            </label>
+            <input
+              type="email"
+              required
+              value={colEmail}
+              onChange={(e) => setColEmail(e.target.value)}
+              className="w-full rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20"
+              placeholder="persona@empresa.com"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Contraseña temporal
+            </label>
+            <input
+              type="text"
+              required
+              minLength={8}
+              value={colPassword}
+              onChange={(e) => setColPassword(e.target.value)}
+              className="w-full rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20"
+              placeholder="Mínimo 8 caracteres"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Puesto
+            </label>
+            <select
+              value={colPuesto}
+              onChange={(e) => setColPuesto(e.target.value)}
+              className="w-full rounded-xl border border-slate-900/10 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20"
+            >
+              {[
+                "capitán",
+                "marinero/azafata",
+                "coordinador de oficina",
+                "comercial",
+                "mantenimiento/limpieza",
+                "personal de servicio",
+              ].map((puesto) => (
+                <option key={puesto} value={puesto}>
+                  {puesto}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={guardando}
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+        >
+          {guardando ? <LoaderCircle size={16} className="animate-spin" /> : <UserPlus size={16} />}
+          Crear acceso
+        </button>
+      </form>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <form

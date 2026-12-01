@@ -460,3 +460,42 @@ body {
     scroll-behavior: auto;
   }
 }
+
+/* =============================================================================
+   RESPONSIVE · móvil 360–640 · tablet 768 · escritorio 1280+
+   ============================================================================= */
+
+/* Tablas anchas: scroll horizontal táctil dentro de tarjetas y contenido */
+.lux-legacy .overflow-x-auto,
+.card-luxury .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Objetivos táctiles cómodos (>= 44 px) en pantallas táctiles */
+@media (pointer: coarse) {
+  .lux-legacy button,
+  .lux-legacy [role='button'],
+  .lux-legacy input,
+  .lux-legacy select {
+    min-height: 44px;
+  }
+}
+
+/* Móvil: tablas legibles y sin desbordes horizontales del documento */
+@media (max-width: 640px) {
+  .lux-legacy table {
+    font-size: 0.8125rem;
+  }
+  .lux-legacy table th,
+  .lux-legacy table td {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+/* Tablet: tipografía de tabla un punto más grande */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .lux-legacy table {
+    font-size: 0.875rem;
+  }
+}

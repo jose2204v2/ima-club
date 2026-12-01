@@ -19,6 +19,7 @@ import {
   LayoutDashboard, Target, Ship, Calendar, Users, FileText,
   CheckSquare, Gift, Settings, Bell, LogOut, Menu, X, Anchor, Tags,
   ClipboardCheck, Sailboat, CircleDollarSign, Handshake, UserCog, ChevronDown,
+  ShieldCheck,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -58,7 +59,13 @@ const NAV: NavItem[] = [
 function menuParaContexto(contexto: ContextoSesion): NavItem[] {
   const activa: MembresiaEmpresa | null = contexto.empresaActiva;
 
-  if (contexto.esAdminPlataforma) return NAV;
+  // Administración de plataforma: acceso completo + panel sin-SQL (Fase 4).
+  if (contexto.esAdminPlataforma) {
+    return [
+      ...NAV,
+      { key: "admin", name: "Administración", path: "/dashboard/admin", icon: ShieldCheck },
+    ];
+  }
 
   if (!activa) return NAV.filter((item) => ["inicio", "config"].includes(item.key));
 
@@ -417,7 +424,7 @@ export default function DashboardShell({
         </div>
       </main>
 
-      <TutorialModal />
+      <TutorialModal contexto={contexto} />
     </div>
   );
 }

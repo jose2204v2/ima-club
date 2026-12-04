@@ -3,14 +3,16 @@
 import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/utils/client";
 import { crearLead } from "@/app/actions/registros";
+import { obtenerContextoSesion } from "@/app/actions/sesion";
 import type { Database } from "@/utils/database.types";
-import { useRouter } from "next/navigation"; 
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  Plus, Bot, Sparkles, Trash2, X, 
-  Target, Phone, Mail, Copy 
-} from "lucide-react"; // <-- He eliminado UserPlus
+import {
+  Plus, Sparkles, Trash2, X,
+  Target, Phone, Mail, Copy, Link2, ExternalLink, ArrowRight,
+} from "lucide-react";
+import ConvertirPropuestaDrawer from "./components/ConvertirPropuestaDrawer";
+import type { ContextoSesion } from "@/utils/sesion";
 
 type Lead = Database["public"]["Tables"]["leads"]["Row"];
 
@@ -39,7 +41,8 @@ export default function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
-  const router = useRouter(); 
+  // La captación y la conversión usan Server Actions: no hace falta router aquí.
+
 
   // Modal Crear Lead
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -54,10 +57,10 @@ export default function LeadsPage() {
   const [duracion, setDuracion] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Modal Auto-Propuesta
-  const [isAutoModalOpen, setIsAutoModalOpen] = useState(false);
-  const [autoLoading, setAutoLoading] = useState(false);
-  const [autoResult, setAutoResult] = useState<{ boatName: string; message: string; proposalId: string } | null>(null);
+  // Enlace público de captación + conversión asistida a propuesta
+  const [contexto, setContexto] = useState<ContextoSesion | null>(null);
+  const [origen, setOrigen] = useState("");
+  const [leadAConvertir, setLeadAConvertir] = useState<Lead | null>(null);
 
   // Modal IA Análisis
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
@@ -67,13 +70,22 @@ export default function LeadsPage() {
 
   const supabase = useMemo(() => createClient(), []);
 
+  // El enlace público se arma en cliente para no romper la hidratación.
+  useEffect(() => {
+    setOrigen(window.location.origin);
+  }, []);
+
   useEffect(() => {
     let isMounted = true;
     const loadData = async () => {
-      const { data, error } = await supabase.from("leads").select("*").order("created_at", { ascending: false });
+      const [leadsRes, contextoActual] = await Promise.all([
+        supabase.from("leads").select("*").order("created_at", { ascending: false }),
+        obtenerContextoSesion(),
+      ]);
       if (!isMounted) return;
-      if (error) setError(error.message);
-      else setLeads(data || []);
+      if (leadsRes.error) setError(leadsRes.error.message);
+      else setLeads(leadsRes.data || []);
+      setContexto(contextoActual);
       setLoading(false);
     };
     loadData();
@@ -146,34 +158,20 @@ export default function LeadsPage() {
     } finally { setGeneratingAi(false); }
   };
 
-  const handleAutoProposal = async (lead: Lead) => {
-    setSelectedLead(lead);
-    setIsAutoModalOpen(true);
-    setAutoLoading(true);
-    setAutoResult(null);
-
+  const copyToClipboard = async (text: string, mensaje = "Copiado al portapapeles") => {
     try {
-      const response = await fetch('/api/generate-proposal', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lead })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      
-      setAutoResult(data);
-      await fetchLeads();
-      toast.success("Propuesta creada automáticamente"); 
-    } catch (err) {
-      toast.error("Error: " + (err instanceof Error ? err.message : "Desconocido")); 
-      setIsAutoModalOpen(false);
-    } finally { setAutoLoading(false); }
+      await navigator.clipboard.writeText(text);
+      toast.success(mensaje);
+    } catch {
+      toast.error("No se pudo copiar. Selecciona el texto a mano.");
+    }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success("Mensaje copiado al portapapeles"); 
-  };
+  // Enlace público de captación de la agencia activa (v3 §5.2 paso 1).
+  const enlaceCaptacion =
+    contexto?.empresaActiva && origen
+      ? `${origen}/inquire/${contexto.empresaActiva.empresaId}`
+      : null;
 
   return (
     <div className="space-y-6 relative">
@@ -186,6 +184,52 @@ export default function LeadsPage() {
           <Plus size={18} /> Añadir Lead
         </button>
       </div>
+
+      {/* ENLACE PÚBLICO DE CAPTACIÓN (v3 §5.2 paso 1) */}
+      <section className="card-luxury animate-fade-in-up p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <p className="lux-eyebrow text-lux-champagne">Enlace público de captación</p>
+            <h2 className="mt-1 font-display text-xl font-semibold tracking-tight text-lux-ink">
+              Tu formulario de charter, listo para compartir
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Pégalo en Instagram, tu web o WhatsApp: cada solicitud entra en este CRM y avisa en la
+              campana.
+            </p>
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-900/8 bg-slate-50 px-3 py-2">
+              <Link2 size={14} className="shrink-0 text-lux-sea" />
+              <code className="truncate text-xs text-lux-ink">
+                {enlaceCaptacion ?? "Selecciona una agencia activa para generar el enlace."}
+              </code>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              disabled={!enlaceCaptacion}
+              onClick={() =>
+                enlaceCaptacion &&
+                copyToClipboard(enlaceCaptacion, "Enlace de captación copiado")
+              }
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Copy size={16} /> Copiar enlace
+            </button>
+            {enlaceCaptacion && (
+              <a
+                href={enlaceCaptacion}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-900/12 bg-white px-4 py-2.5 text-sm font-semibold text-lux-ink transition-colors hover:bg-slate-50"
+              >
+                <ExternalLink size={16} /> Abrir
+              </a>
+            )}
+          </div>
+        </div>
+      </section>
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
@@ -248,8 +292,8 @@ export default function LeadsPage() {
                       <td className="px-6 py-4 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
                         {lead.status !== 'convertido' && (
                           <>
-                            <button onClick={() => handleAutoProposal(lead)} className="text-white bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-sm font-bold px-3 py-2 rounded-md transition-all shadow-lg shadow-purple-500/20 inline-flex items-center gap-1">
-                              <Bot size={16}/> Auto-Propuesta
+                            <button onClick={() => setLeadAConvertir(lead)} className="text-white bg-gradient-to-r from-lux-sea to-lux-turquoise hover:-translate-y-0.5 text-sm font-bold px-3 py-2 rounded-md transition-all shadow-lg shadow-sky-500/20 inline-flex items-center gap-1">
+                              <ArrowRight size={16}/> Convertir a Propuesta
                             </button>
                             <button onClick={() => handleGenerateAiMessage(lead)} className="text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 text-sm font-medium px-3 py-2 rounded-md transition-colors inline-flex items-center gap-1">
                               <Sparkles size={16}/> Analizar
@@ -313,48 +357,13 @@ export default function LeadsPage() {
         </div>
       )}
 
-      {/* MODAL AUTO PROPUESTA */}
-      {isAutoModalOpen && selectedLead && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#0f172a]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="flex justify-between items-center p-6 border-b border-white/10 bg-gradient-to-r from-purple-900/50 to-blue-900/50 shrink-0">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2"><Bot size={24} /> Propuesta Automatizada</h2>
-              <button onClick={() => setIsAutoModalOpen(false)} className="text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
-            </div>
-            
-            <div className="p-6 overflow-y-auto custom-scrollbar">
-              {autoLoading ? (
-                <div className="flex flex-col items-center justify-center py-12">
-                  <div className="w-10 h-10 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-                  <p className="text-purple-300 font-medium animate-pulse text-center">Buscando barco, calculando tarifa y redactando...</p>
-                </div>
-              ) : autoResult && (
-                <div className="space-y-4">
-                  <div className="bg-emerald-500/10 border border-emerald-500/30 p-4 rounded-xl text-center">
-                    <p className="text-emerald-400 font-bold text-lg">✅ Propuesta Creada</p>
-                    <p className="text-white mt-1">Barco asignado: <strong>{autoResult.boatName}</strong></p>
-                  </div>
-                  
-                  <div>
-                    <p className="text-sm font-bold text-slate-300 mb-2">Mensaje generado con enlace al portal:</p>
-                    <div className="bg-[#0f172a] p-4 rounded-xl border border-white/10 text-slate-200 text-sm whitespace-pre-wrap max-h-60 overflow-y-auto custom-scrollbar">
-                      {autoResult.message}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                    <button onClick={() => copyToClipboard(autoResult.message)} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2">
-                      <Copy size={16} /> Copiar Mensaje
-                    </button>
-                    <button onClick={() => { router.push('/dashboard/proposals'); }} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-bold py-2.5 rounded-lg transition-colors">
-                      Ver Propuestas
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </div>
+      {/* DRAWER: CONVERTIR LEAD EN PROPUESTA (v3 §5.2 pasos 2–3) */}
+      {leadAConvertir && (
+        <ConvertirPropuestaDrawer
+          lead={leadAConvertir}
+          onClose={() => setLeadAConvertir(null)}
+          onConverted={fetchLeads}
+        />
       )}
 
       {/* MODAL ANÁLISIS IA */}

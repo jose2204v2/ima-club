@@ -745,6 +745,47 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - Tipos regenerados (`npm run db:types`: 38 tablas, 14 funciones), snapshot
   actualizado y `npx tsc --noEmit` + `npm run build` con `EXIT=0`.
 
+**Fase 4 — Embudo público de captación de leads y conversión asistida**
+
+- **Formulario público `/inquire/[agenciaId]`** (v3 §3.3 y §5.2 paso 1):
+  - `app/inquire/[agenciaId]/page.tsx` es un Server Component `force-dynamic` que
+    lee con `supabaseAdmin` **solo** `empresas.nombre`, `brand_logo_url` y
+    `brand_color`, y exige que la empresa sea de tipo `agencia` (`notFound()` en
+    cualquier otro caso). No hay políticas `anon`.
+  - `FormularioCaptacion.tsx` (cliente) pide nombre, email, teléfono/WhatsApp,
+    fecha deseada, nº de invitados, franja preferida (`Full Day`, `Morning`,
+    `Afternoon`, `Sunset`), notas y consentimiento RGPD, con estética
+    *Superyacht Charter*, el color de marca de la agencia y un campo trampa
+    anti-bot.
+  - `actions.ts` → `enviarSolicitudLead` (Zod + `utils/rate-limit.ts`: 5/10 min por
+    IP y 120/h por agencia): inserta en `leads` con `agencia_id` explícito
+    (`source = 'formulario_web'`, estado `nuevo`, franja en `duracion`) y crea una
+    `notificaciones` (`type = 'nuevo_lead'`) por cada miembro activo de la agencia
+    con la service role (la RLS solo permite insertar para uno mismo).
+- **CRM `/dashboard/leads`**:
+  - Tarjeta superior con el **enlace público de captación** de la empresa activa
+    (`/inquire/<empresaActiva.id>`), botón *Copiar enlace* y *Abrir*, pensada para
+    Instagram, web y WhatsApp.
+  - Cada lead abre el drawer **“Convertir a Propuesta”**
+    (`components/ConvertirPropuestaDrawer.tsx`): fecha, franja real del armador
+    (`consultarFranjasDisponibles`), barco disponible (`consultarBarcosDisponibles`,
+    con la flota bajo RLS como respaldo), precio base (tarifa de temporada real vía
+    `utils/pricing`), margen de agencia y mensaje editable.
+  - Botón **“Sugerir con IA”** → `app/actions/leads.ts → sugerirPropuestaParaLead`:
+    **no guarda nada**; elige franja y barco por capacidad/presupuesto, aplica la
+    tarifa real y redacta el mensaje con `OPENAI_API_KEY` (o `DEEPSEEK_API_KEY`) y,
+    si no hay clave, con una plantilla basada en los datos reales.
+  - **“Crear propuesta y bloquear TBC”** → `convertirLeadAPropuesta`: busca o crea
+    el cliente (`crearCliente`, con `consentimiento_rgpd` cuando viene del
+    formulario), crea la propuesta (`crearPropuesta` con `base_price` + margen),
+    llama a `crearTbc` y, si el bloqueo falla, deshace la propuesta; marca el lead
+    `convertido`, lo vincula a `client_id` y devuelve el enlace del portal
+    (`/client/<propuestaId>`) con el mensaje listo para copiar.
+  - `utils/leads.ts` centraliza franjas preferidas, `franjaDePreferencia()` y los
+    tipos `SugerenciaPropuesta` y `ConversionLeadResultado`.
+  - Se retira el botón “Auto-Propuesta”, que creaba la propuesta sin revisión del
+    agente; el endpoint `/api/generate-proposal` queda como legado.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`
@@ -981,6 +1022,14 @@ conviene no contradecir sin motivo)_
   queda `pendiente` hasta la liquidación manual (v3 §7). Se genera dentro de
   `confirmar_pago_propuesta` y `finalizarReservaSiPagada` la respeta
   (`ON CONFLICT (reserva_id) DO NOTHING`) para no duplicarla.
+- `propuestas.base_price` guarda el **precio del barco** (tarifa del armador) y
+  `total_price` la suma con el **margen de agencia**
+  (`crearPropuesta({ margenAgencia })`). Es lo que `private.lineas_propuesta`
+  desglosa como línea `tarifa_agencia` en el pago único.
+- La sugerencia de la conversión de leads usa `OPENAI_API_KEY` si está configurada
+  y, si no, `DEEPSEEK_API_KEY` (proveedor que ya usan los endpoints de IA). Sin
+  ninguna de las dos, el mensaje se compone con los datos reales de barco, fecha,
+  franja y tarifa, sin llamar a servicios externos.
 
 
 ### 6.6 Deuda técnica conocida

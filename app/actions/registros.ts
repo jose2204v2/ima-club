@@ -54,6 +54,9 @@ const clienteSchema = z.object({
   apellidos: z.string().trim().min(1, 'Los apellidos son obligatorios').max(160),
   email: emailOpcional,
   telefono: z.string().trim().max(40).default(''),
+  // Solo se marca a `true` cuando el origen es un formulario con consentimiento
+  // explícito (p. ej. la captación pública `/inquire/[agenciaId]`).
+  consentimientoRgpd: z.boolean().default(false),
 });
 
 const leadSchema = z.object({
@@ -74,6 +77,9 @@ const propuestaSchema = z.object({
   fecha: fechaSchema,
   claveFranja: z.string().trim().min(1, 'La franja es obligatoria').max(120),
   precio: z.number().min(0, 'El precio no puede ser negativo').max(1_000_000),
+  // Margen comercial de la agencia sobre la tarifa del armador: `precio` es el
+  // precio base del barco y el total es `precio + margenAgencia` (v3 §5.2 paso 2).
+  margenAgencia: z.number().min(0, 'El margen no puede ser negativo').max(1_000_000).default(0),
 });
 
 export type NuevoBarcoInput = z.input<typeof barcoSchema>;
@@ -162,6 +168,7 @@ export async function crearCliente(
       apellidos: parsed.data.apellidos,
       email: textoONull(parsed.data.email),
       phone: textoONull(parsed.data.telefono),
+      consentimiento_rgpd: parsed.data.consentimientoRgpd,
     })
     .select('id')
     .single();
@@ -220,7 +227,12 @@ export async function crearLead(
   return { ok: true, data: { leadId: data.id } };
 }
 
-/** Alta de propuesta en la **agencia activa** (`propuestas.agencia_id`). */
+/**
+ * Alta de propuesta en la **agencia activa** (`propuestas.agencia_id`).
+ * `precio` es el **precio base del barco** (tarifa del armador) y
+ * `margenAgencia` la tarifa propia de la agencia: `total_price` guarda la suma,
+ * que es lo que `private.lineas_propuesta` desglosa como línea `tarifa_agencia`.
+ */
 export async function crearPropuesta(
   input: NuevaPropuestaInput
 ): Promise<ResultadoAccion<{ propuestaId: string }>> {
@@ -242,6 +254,9 @@ export async function crearPropuesta(
   }
 
   const supabase = await createClient();
+  const margen = parsed.data.margenAgencia ?? 0;
+  const total = Math.round((parsed.data.precio + margen) * 100) / 100;
+
   const { data, error } = await supabase
     .from('propuestas')
     .insert({
@@ -251,7 +266,7 @@ export async function crearPropuesta(
       fecha: parsed.data.fecha,
       clave_franja: parsed.data.claveFranja,
       base_price: parsed.data.precio,
-      total_price: parsed.data.precio,
+      total_price: total,
       status: 'borrador',
     })
     .select('id')

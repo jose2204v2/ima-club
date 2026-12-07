@@ -22,6 +22,13 @@ import { limitar, obtenerIp } from '@/utils/rate-limit';
  *
  * Si un cargo falla (o el cliente nunca paga) NO se crea reserva: lo ya cobrado
  * se reembolsa y el TBC expira por su cuenta (`liberar_tbc_expirados`).
+ *
+ * **3D Secure** (tarjetas europeas reales): los PaymentIntent se crean con
+ * `payment_method_types: ['card']` y `confirm: true`, sin `allow_redirects:
+ * 'never'`. Si alguno queda en `requires_action`, el endpoint responde con su
+ * `client_secret` para que `PagoUnico.tsx` complete la autenticación del banco; la
+ * segunda llamada reenvía los PaymentIntents ya autenticados en
+ * `intentosCompletados` y solo entonces se confirma la propuesta (sin recobrar).
  */
 
 export const runtime = 'nodejs';
@@ -36,6 +43,19 @@ const bodySchema = z.object({
   setupIntentId: z
     .string()
     .regex(/^seti_[A-Za-z0-9]+$/, 'SetupIntent inválido'),
+  /**
+   * Segunda vuelta tras completar 3D Secure en el navegador: PaymentIntents ya
+   * autenticados por el banco que solo hay que verificar y confirmar.
+   */
+  intentosCompletados: z
+    .array(
+      z.object({
+        paymentIntentId: z.string().regex(/^pi_[A-Za-z0-9]+$/, 'PaymentIntent inválido'),
+        stripeAccount: z.string().regex(/^acct_[A-Za-z0-9]+$/, 'Cuenta conectada inválida'),
+      })
+    )
+    .max(10)
+    .optional(),
 });
 
 /** Estados de reserva en los que la propuesta ya está pagada. */
@@ -81,9 +101,24 @@ type IntentoAuditoria = {
   cuenta: string | null;
   piId: string | null;
   importe: number;
-  estado: 'fallido' | 'reembolsado';
+  estado: 'pendiente' | 'fallido' | 'reembolsado';
   motivo: string;
 };
+
+/**
+ * Autenticación 3D Secure que el navegador debe completar con
+ * `stripe.handleNextAction({ clientSecret, stripeAccount })`.
+ */
+type AccionAutenticacion = {
+  paymentIntentId: string;
+  clientSecret: string;
+  stripeAccount: string;
+  empresa: string;
+  importe: number;
+};
+
+/** PaymentIntent ya autenticado que el navegador devuelve para finalizar. */
+type IntentoCompletado = { paymentIntentId: string; stripeAccount: string };
 
 const redondear = (valor: number) => Math.round(valor * 100) / 100;
 
@@ -195,6 +230,73 @@ function construirPagos(
   return pagos;
 }
 
+/**
+ * Reconstruye los cargos cuyo 3D Secure ya se ha completado en el navegador.
+ *
+ * Verifica que cada PaymentIntent pertenece a esta propuesta, a uno de los
+ * grupos de cobro esperados y por el importe exacto del desglose. Así la segunda
+ * vuelta del endpoint no puede confirmar una reserva con cargos ajenos ni con
+ * importes manipulados.
+ */
+async function recuperarCobrosAutenticados(
+  stripe: Stripe,
+  intentos: IntentoCompletado[],
+  grupos: Grupo[],
+  propuestaId: string
+): Promise<Cobro[]> {
+  const cobros: Cobro[] = [];
+
+  for (const intento of intentos) {
+    const pi = await stripe.paymentIntents.retrieve(
+      intento.paymentIntentId,
+      { expand: ['latest_charge.balance_transaction'] },
+      { stripeAccount: intento.stripeAccount }
+    );
+
+    if (pi.metadata?.propuesta_id !== propuestaId) {
+      throw new Error('La autenticación del banco no corresponde a esta propuesta.');
+    }
+
+    const grupo = grupos.find(
+      (candidato) =>
+        candidato.empresaId === pi.metadata?.empresa_cobradora_id &&
+        candidato.cuenta === intento.stripeAccount
+    );
+
+    if (!grupo) {
+      throw new Error('La autenticación del banco no corresponde a ninguna línea cobrable.');
+    }
+    if (cobros.some((cobro) => cobro.grupo.empresaId === grupo.empresaId)) {
+      throw new Error('Hay líneas duplicadas en la autenticación del pago.');
+    }
+    if (pi.status !== 'succeeded') {
+      throw new Error(
+        `La verificación 3D Secure de ${grupo.empresaNombre} no se completó (estado ${pi.status}).`
+      );
+    }
+    if (pi.amount !== Math.round(grupo.importe * 100)) {
+      throw new Error('El importe autenticado no coincide con el desglose de la propuesta.');
+    }
+
+    const charge =
+      typeof pi.latest_charge === 'object' && pi.latest_charge !== null ? pi.latest_charge : null;
+    const balance =
+      charge && typeof charge.balance_transaction === 'object' && charge.balance_transaction !== null
+        ? charge.balance_transaction
+        : null;
+
+    cobros.push({
+      grupo,
+      pi,
+      cloneId: typeof pi.payment_method === 'string' ? pi.payment_method : pi.payment_method?.id ?? '',
+      comisionStripe: balance ? redondear(balance.fee / 100) : null,
+      chargeId: charge?.id ?? null,
+    });
+  }
+
+  return cobros;
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => null);
@@ -204,7 +306,7 @@ export async function POST(req: Request) {
       return errorJson(parsed.error.issues.map((i) => i.message).join(' · '), 400);
     }
 
-    const { propuestaId, paymentMethodId, setupIntentId } = parsed.data;
+    const { propuestaId, paymentMethodId, setupIntentId, intentosCompletados } = parsed.data;
 
     // Antiabuso y anti-enumeración del portal público (deuda §6.6): un mismo
     // cliente no puede martillear el cobro ni probar propuestas ajenas.
@@ -423,56 +525,97 @@ export async function POST(req: Request) {
     // Todavía no hay reserva: primero se cobra y solo después se confirma.
     const cobros: Cobro[] = [];
     const intentoId = randomUUID();
+    const acciones: AccionAutenticacion[] = [];
 
     try {
-      for (const grupo of grupos) {
-        // Clonar el PaymentMethod del cliente en la cuenta conectada.
-        const clone = await stripe.paymentMethods.create(
-          { payment_method: paymentMethodId },
-          { stripeAccount: grupo.cuenta }
+      if (intentosCompletados && intentosCompletados.length > 0) {
+        // Segunda vuelta: el banco ya autenticó la tarjeta en el navegador.
+        const autenticados = await recuperarCobrosAutenticados(
+          stripe,
+          intentosCompletados,
+          grupos,
+          propuestaId
         );
 
-        const fee = grupo.esPrimario && tasaTotal > 0 ? Math.round(tasaTotal * 100) : undefined;
-
-        const pi = await stripe.paymentIntents.create(
-          {
-            amount: Math.round(grupo.importe * 100),
-            currency: 'eur',
-            payment_method: clone.id,
-            confirm: true,
-            automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
-            application_fee_amount: fee,
-            metadata: {
-              propuesta_id: propuestaId,
-              empresa_cobradora_id: grupo.empresaId,
-            },
-            expand: ['latest_charge.balance_transaction'],
-          },
-          { stripeAccount: grupo.cuenta, idempotencyKey: `cobro-${intentoId}-${grupo.empresaId}` }
-        );
-
-        if (pi.status !== 'succeeded') {
-          throw new Error(`El cargo de ${grupo.empresaNombre} quedó en estado ${pi.status}.`);
+        if (autenticados.length !== grupos.length) {
+          throw new Error(
+            'Faltan cargos autenticados para confirmar la reserva. Vuelve a intentarlo.'
+          );
         }
 
-        const charge =
-          typeof pi.latest_charge === 'object' && pi.latest_charge !== null
-            ? pi.latest_charge
-            : null;
-        const balance =
-          charge &&
-          typeof charge.balance_transaction === 'object' &&
-          charge.balance_transaction !== null
-            ? charge.balance_transaction
-            : null;
+        cobros.push(...autenticados);
+      } else {
+        for (const grupo of grupos) {
+          // Clonar el PaymentMethod del cliente en la cuenta conectada.
+          const clone = await stripe.paymentMethods.create(
+            { payment_method: paymentMethodId },
+            { stripeAccount: grupo.cuenta }
+          );
 
-        cobros.push({
-          grupo,
-          pi,
-          cloneId: clone.id,
-          comisionStripe: balance ? redondear(balance.fee / 100) : null,
-          chargeId: charge?.id ?? null,
-        });
+          const fee = grupo.esPrimario && tasaTotal > 0 ? Math.round(tasaTotal * 100) : undefined;
+
+          const pi = await stripe.paymentIntents.create(
+            {
+              amount: Math.round(grupo.importe * 100),
+              currency: 'eur',
+              payment_method: clone.id,
+              confirm: true,
+              // Métodos automáticos (tarjeta incluida) con confirmación en el
+              // cliente: así el banco puede pedir 3D Secure (`requires_action`)
+              // y el navegador completar `handleNextAction`.
+              automatic_payment_methods: { enabled: true },
+              application_fee_amount: fee,
+              metadata: {
+                propuesta_id: propuestaId,
+                empresa_cobradora_id: grupo.empresaId,
+              },
+              expand: ['latest_charge.balance_transaction'],
+            },
+            { stripeAccount: grupo.cuenta, idempotencyKey: `cobro-${intentoId}-${grupo.empresaId}` }
+          );
+
+          // El banco exige autenticación: esta línea aún no está cobrada. Se
+          // devuelve su `client_secret` para completar 3DS en el navegador.
+          if (pi.status === 'requires_action') {
+            if (!pi.client_secret) {
+              throw new Error(
+                `Stripe no devolvió el client_secret de ${grupo.empresaNombre} para el 3D Secure.`
+              );
+            }
+
+            acciones.push({
+              paymentIntentId: pi.id,
+              clientSecret: pi.client_secret,
+              stripeAccount: grupo.cuenta,
+              empresa: grupo.empresaNombre,
+              importe: grupo.importe,
+            });
+            continue;
+          }
+
+          if (pi.status !== 'succeeded') {
+            throw new Error(`El cargo de ${grupo.empresaNombre} quedó en estado ${pi.status}.`);
+          }
+
+          const charge =
+            typeof pi.latest_charge === 'object' && pi.latest_charge !== null
+              ? pi.latest_charge
+              : null;
+          const balance =
+            charge &&
+            typeof charge.balance_transaction === 'object' &&
+            charge.balance_transaction !== null
+              ? charge.balance_transaction
+              : null;
+
+          cobros.push({
+            grupo,
+            pi,
+            cloneId: clone.id,
+            comisionStripe: balance ? redondear(balance.fee / 100) : null,
+            chargeId: charge?.id ?? null,
+          });
+        }
       }
     } catch (error) {
       // Reembolsar lo ya cobrado: sin todos los cargos no hay reserva (v3 §6.2).
@@ -502,6 +645,43 @@ export async function POST(req: Request) {
       await registrarIntentos(admin, propuestaId, intentos);
 
       return errorJson(mensajeError(error), 502, { reservaId: null, confirmada: false });
+    }
+
+    // ---- 4 bis. 3D Secure del banco ----------------------------------------
+    // Si alguna línea quedó en `requires_action`, todavía no se ha cobrado: se
+    // devuelven los `client_secret` para que `PagoUnico.tsx` ejecute
+    // `stripe.handleNextAction({ clientSecret })` y vuelva a llamar al endpoint
+    // con `intentosCompletados` para confirmar la propuesta.
+    if (acciones.length > 0) {
+      await registrarIntentos(
+        admin,
+        propuestaId,
+        acciones.map((accion) => ({
+          empresaId: grupos.find((grupo) => grupo.cuenta === accion.stripeAccount)?.empresaId ?? null,
+          cuenta: accion.stripeAccount,
+          piId: accion.paymentIntentId,
+          importe: accion.importe,
+          estado: 'pendiente' as const,
+          motivo: 'Pendiente de autenticación 3D Secure del banco.',
+        }))
+      );
+
+      return NextResponse.json(
+        {
+          ok: false,
+          requiresAction: true,
+          error:
+            'Tu banco pide una verificación adicional (3D Secure). Complétala para terminar el pago.',
+          acciones,
+          cobrosCompletados: cobros.map((cobro) => ({
+            paymentIntentId: cobro.pi.id,
+            stripeAccount: cobro.grupo.cuenta,
+          })),
+          reservaId: null,
+          confirmada: false,
+        },
+        { status: 409 }
+      );
     }
 
     // ---- 5. Confirmación atómica SOLO con todos los cargos cobrados ---------

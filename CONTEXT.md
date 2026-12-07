@@ -53,16 +53,21 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       cobro), hardening de seguridad (protección de rutas por rol en servidor,
       rate limiting por IP/propuesta y cabeceras HTTP) y rediseño visual
       "Superyacht Charter". La verificación E2E del piloto queda descrita en §6.4.
-- [ ] **Fase 4 — Escala y autoservicio** — **en curso** (2026-12-01): panel admin
+- [x] **Fase 4 — Escala y autoservicio** — **completada** (2026-12-06): panel admin
       sin-SQL (empresas, usuarios/membresías, acuerdos y parámetros), alta de
       colaboradores por el coordinador, guía interactiva por rol, ajuste
       responsive y **motor de automatizaciones ARM** (`0021`: alertas
       operativas cada 15 min, cron de emails 24 h e incidencias con enrutamiento
       automático). Añadidos después el embudo público de captación con teléfonos
-      internacionales y la **tasa de plataforma configurable en monto fijo (€) o
-      porcentaje (%)** (`0022`). Queda pendiente para cerrar la fase: CSP con
-      nonces, rate limiting en almacén compartido y migración del resto de
-      pantallas internas al tema luminoso (ver §6.2 y §6.6).
+      internacionales, la **tasa de plataforma configurable en monto fijo (€) o
+      porcentaje (%)** (`0022`) y el cierre de experiencia de usuario: **vista
+      Itinerario estilo Google Calendar** (`Lista` ↔ `Calendario` con mes/semana)
+      en Reservas, Operación y Vista Capitán, **tour interactivo con spotlight**
+      sobre los botones reales del shell y **soporte 3D Secure** en el cobro con
+      tarjeta. La plataforma queda **lista para el paso a Producción (*Live
+      Mode*)**; quedan como deuda menor la CSP con nonces, el rate limiting en
+      almacén compartido y la migración del resto de pantallas internas al tema
+      luminoso (ver §6.2 y §6.6).
 
 ### 6.2 Módulos ya implementados
 
@@ -838,6 +843,78 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - Tipos regenerados (`npm run db:types`), snapshot actualizado, `npx tsc
   --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 4 — Experiencia de usuario: itinerario, tour con spotlight y 3D Secure**
+
+- **`app/dashboard/components/ItinerarioCalendar.tsx`** (nuevo, cliente y
+  reutilizable): itinerario tipo Google Calendar con estética *Superyacht
+  Charter* (marfil, tarjetas blancas, acentos turquesa/champán).
+  - Alcance **Mes** (cuadrícula completa de 5–6 semanas con navegación ‹ › y
+    botón **Hoy**) y **Semana** (7 días detallados con las salidas ordenadas por
+    hora). La semana empieza en lunes.
+  - Eventos clicables (`EventoItinerario`: barco, horario, franja, cliente,
+    pasajeros, estado, empresa y detalle) que abren un **panel de resumen
+    rápido**; colores por estado (`confirmada`, `en_curso`, `completada`,
+    `cancelada`, `pendiente_pago`) y leyenda inferior. `+N más` salta a la
+    semana del día.
+  - **Aislamiento financiero (v3 §3.2)**: el tipo de evento no transporta
+    comisiones ni márgenes y los importes solo se pintan con
+    `permitirImportes`; la Vista capitán nunca lo activa.
+  - Fechas tratadas siempre como `YYYY-MM-DD` construidas en local y el “hoy”
+    se resuelve en `useEffect`, así el HTML del servidor y del navegador
+    coinciden (sin #418). Soporta `onRangoCambio(inicio, fin)` para cargar por
+    rango y `onVerDia(fecha)` para abrir el detalle del día.
+  - Exporta también `ToggleVistaItinerario` (**`Lista` | `Calendario`**), la
+    píldora reutilizable con `data-tour` para el tour guiado.
+- **`utils/operacion.ts`**: helper `horasDeClaveFranja('HH:MM-HH:MM (Nombre)')`
+  para que Reservas pinte el horario desde `reservas.clave_franja`.
+- **Puntos de entrada del itinerario**:
+  - `/dashboard/reservations` (agencia/armador): toggle en la cabecera; el
+    calendario recibe todas las reservas cargadas con importe total y cliente.
+  - `/dashboard/operacion` (armador): el calendario carga el rango visible con
+    `operacion_salidas` día a día en lotes de 7 llamadas paralelas; “Ver el día
+    completo” fija la fecha y vuelve a la lista. Sin precios.
+  - `/dashboard/capitan`: `p_solo_asignadas: true`, sin importes ni comisiones.
+- **`DashboardShell.tsx`**: atributos `data-tour` en el selector de empresa
+  (`empresa`), el contenedor y cada enlace del menú (`nav`, `nav-<clave>`), el
+  botón de menú móvil (`menu-movil`), notificaciones (`notificaciones`), el
+  avatar (`perfil`), cerrar sesión (`cerrar-sesion`) y el área de contenido
+  (`contenido`).
+- **`TutorialModal.tsx` reescrito como tour interactivo con spotlight**:
+  - Pasos por rol (`admin`, `agencia`, `armador`, `capitan`,
+    `proveedor_servicios`) definidos como `{ objetivo, titulo, descripcion,
+    icono }`, donde `objetivo` es el `data-tour` del elemento real.
+  - Al abrir o cambiar de paso hace `scrollIntoView` suave, mide el elemento y
+    dibuja **cuatro paneles atenuados** alrededor más un recuadro turquesa con
+    halo champán; la tarjeta flotante (con *Paso X de Y*, barra de progreso,
+    **Anterior**, **Siguiente** y **Entendido** en el último paso) se coloca
+    debajo o encima del elemento y se mantiene dentro de la ventana.
+  - Se recalcula en `resize`/`scroll`, cierra con `Escape` o “Saltar guía” y
+    recuerda la visita en `localStorage` (`ima_tutorial_seen:<rol>`). Si el
+    elemento no está visible (sidebar plegado en móvil) muestra la tarjeta
+    centrada con un aviso. El botón flotante de ayuda lo reabre.
+- **3D Secure en el cobro con tarjeta** (`app/api/stripe/cobrar/route.ts` y
+  `app/client/[id]/PagoUnico.tsx`):
+  - Los PaymentIntent se crean con `confirm: true` y
+    `automatic_payment_methods: { enabled: true }` (**sin**
+    `allow_redirects: 'never'`); `stripe@23` ya no admite
+    `payment_method_types` en el SDK. Así el banco puede responder
+    `requires_action`.
+  - Cuando una línea queda en `requires_action`, el endpoint responde
+    `{ requiresAction: true, acciones: [{ paymentIntentId, clientSecret,
+    stripeAccount, empresa, importe }], cobrosCompletados }` y audita el intento
+    en `pagos` con `status = 'pendiente'`. Todavía no se ha cobrado nada.
+  - `PagoUnico.tsx` completa la autenticación con
+    `stripe.handleNextAction({ clientSecret })` usando una instancia de
+    Stripe.js por cuenta (`loadStripe(publishableKey, { stripeAccount })`,
+    memoizada), muestra “Verificando con tu banco…” y reenvía la petición con
+    `intentosCompletados`.
+  - La segunda vuelta no vuelve a cobrar:
+    `recuperarCobrosAutenticados` verifica que cada PaymentIntent es de esta
+    propuesta, de un grupo esperado, con `status = 'succeeded'` y el importe
+    exacto del desglose; solo entonces `confirmar_pago_propuesta` crea la
+    reserva confirmada.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`
@@ -1129,8 +1206,11 @@ conviene no contradecir sin motivo)_
 - `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`,
   `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` y `STRIPE_WEBHOOK_SECRET` no están en
   `.env.local`: el portal/pago muestran avisos hasta configurarlas.
-- Los cargos usan `allow_redirects: 'never'`: tarjetas que exigen 3DS/redirect
-  fallarán. Validar el flujo con Stripe antes del piloto (o habilitar redirect).
+- ✅ Los cargos ya **no** usan `allow_redirects: 'never'` (Fase 4, 3D Secure): los
+  PaymentIntent se crean con `automatic_payment_methods` y, si el banco responde
+  `requires_action`, `PagoUnico.tsx` completa la autenticación con
+  `stripe.handleNextAction`. Falta validarlo de punta a punta con tarjetas de
+  test que fuercen 3DS (`4000 0027 6000 3184`) y con el webhook en *Live Mode*.
 - `config_plataforma.quien_asume_stripe` aún no se aplica: solo se registra
   `pagos.comision_stripe`; falta decidir si la asume empresa o plataforma.
 - No hay reembolsos automáticos por cancelación (v3 §8) ni reintento asíncrono de

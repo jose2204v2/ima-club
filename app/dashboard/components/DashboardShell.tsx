@@ -241,7 +241,7 @@ export default function DashboardShell({
         </div>
 
         {/* Selector de empresa activa */}
-        <div className="px-3 pt-3">
+        <div className="px-3 pt-3" data-tour="empresa">
           <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/60">
             Empresa activa
           </label>
@@ -271,7 +271,10 @@ export default function DashboardShell({
           </p>
         </div>
 
-        <nav className="custom-scrollbar-dark mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+        <nav
+          data-tour="nav"
+          className="custom-scrollbar-dark mt-4 flex-1 space-y-1 overflow-y-auto px-3 pb-4"
+        >
           {navItems.map((item, index) => {
             const isActive = pathname === item.path;
             const Icon = item.icon;
@@ -280,6 +283,7 @@ export default function DashboardShell({
                 key={item.path}
                 href={item.path}
                 onClick={() => setIsSidebarOpen(false)}
+                data-tour={`nav-${item.key}`}
                 style={{ animationDelay: `${index * 28}ms` }}
                 className={`fade-in-up group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200 ${
                   isActive
@@ -309,6 +313,7 @@ export default function DashboardShell({
           <p className="truncate px-1 text-[11px] text-sky-100/60">{contexto.nombre}</p>
           <button
             onClick={handleLogout}
+            data-tour="cerrar-sesion"
             className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-sky-100/70 transition-colors hover:bg-rose-500/15 hover:text-white"
           >
             <LogOut size={18} />
@@ -323,6 +328,7 @@ export default function DashboardShell({
           <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(true)}
+              data-tour="menu-movil"
               className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-lux-ink md:hidden"
               aria-label="Abrir menú"
             >
@@ -342,6 +348,7 @@ export default function DashboardShell({
             <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
+                data-tour="notificaciones"
                 className="relative rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-lux-ink"
                 aria-label="Notificaciones"
               >
@@ -401,14 +408,20 @@ export default function DashboardShell({
               </AnimatePresence>
             </div>
 
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-lux-navy to-lux-sea text-sm font-bold uppercase text-white shadow-[0_10px_22px_-12px_rgba(7,26,47,0.9)] ring-2 ring-white">
+            <div
+              data-tour="perfil"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-lux-navy to-lux-sea text-sm font-bold uppercase text-white shadow-[0_10px_22px_-12px_rgba(7,26,47,0.9)] ring-2 ring-white"
+            >
               {contexto.nombre.trim().charAt(0) || "U"}
             </div>
           </div>
         </header>
 
         {/* `.lux-legacy` activa el puente de tema para las pantallas internas */}
-        <div className="lux-legacy custom-scrollbar relative flex-1 overflow-y-auto p-4 md:p-8">
+        <div
+          data-tour="contenido"
+          className="lux-legacy custom-scrollbar relative flex-1 overflow-y-auto p-4 md:p-8"
+        >
           <AnimatePresence mode="wait">
             <motion.div
               key={pathname}

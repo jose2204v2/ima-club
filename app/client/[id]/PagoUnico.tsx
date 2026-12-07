@@ -1,28 +1,87 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
+import type { Stripe } from '@stripe/stripe-js';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
-import { CreditCard, Lock } from 'lucide-react';
+import { CreditCard, Lock, ShieldCheck } from 'lucide-react';
 import { crearSetupIntentPago } from './actions';
 import { formatearEuros } from './formato';
+
+/**
+ * Pago único con tarjeta y soporte de **3D Secure** (v3 §5.1–§5.2).
+ *
+ * El cobro real se hace en `/api/stripe/cobrar` con *direct charges* en cada
+ * cuenta Connect. Si el banco emisor exige autenticación, el endpoint devuelve
+ * los `client_secret` en `requires_action` y aquí se completan con
+ * `stripe.handleNextAction({ clientSecret })` usando una instancia de Stripe.js
+ * ligada a la cuenta conectada (`stripeAccount`). Después se reenvían los
+ * PaymentIntents autenticados para que el servidor confirme la propuesta.
+ */
+
+type Accion3DS = {
+  paymentIntentId: string;
+  clientSecret: string;
+  stripeAccount: string;
+  empresa: string;
+  importe: number;
+};
+
+type CobroCompletado = { paymentIntentId: string; stripeAccount: string };
+
+type RespuestaCobro = {
+  ok?: boolean;
+  error?: string;
+  requiresAction?: boolean;
+  acciones?: Accion3DS[];
+  cobrosCompletados?: CobroCompletado[];
+};
+
+async function pedirCobro(cuerpo: Record<string, unknown>): Promise<RespuestaCobro | null> {
+  const response = await fetch('/api/stripe/cobrar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(cuerpo),
+  });
+
+  return (await response.json().catch(() => null)) as RespuestaCobro | null;
+}
 
 function FormularioPago({
   propuestaId,
   total,
+  publishableKey,
   onPagado,
 }: {
   propuestaId: string;
   total: number;
+  publishableKey: string;
   onPagado: () => void;
 }) {
   const stripe = useStripe();
   const elements = useElements();
   const router = useRouter();
   const [procesando, setProcesando] = useState(false);
+  const [autenticando, setAutenticando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+
+  // Cada cuenta conectada necesita su propia instancia de Stripe.js para
+  // completar la autenticación del banco sobre su PaymentIntent.
+  const stripesPorCuenta = useMemo(() => new Map<string, Promise<Stripe | null>>(), []);
+
+  const stripeDeCuenta = useCallback(
+    (stripeAccount: string) => {
+      const existente = stripesPorCuenta.get(stripeAccount);
+      if (existente) return existente;
+
+      const instancia = loadStripe(publishableKey, { stripeAccount });
+      stripesPorCuenta.set(stripeAccount, instancia);
+      return instancia;
+    },
+    [publishableKey, stripesPorCuenta]
+  );
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     // Sin `preventDefault` el formulario se envía al servidor y la página se
@@ -75,15 +134,71 @@ function FormularioPago({
         return;
       }
 
-      const response = await fetch('/api/stripe/cobrar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ propuestaId, paymentMethodId, setupIntentId: setupIntent.id }),
-      });
-      const data = await response.json().catch(() => null);
+      const cuerpoBase = { propuestaId, paymentMethodId, setupIntentId: setupIntent.id };
+      let data = await pedirCobro(cuerpoBase);
 
-      if (!response.ok || !data?.ok) {
-        setError(data?.error ?? 'El cobro no se pudo completar. Inténtalo de nuevo.');
+      if (!data) {
+        setError('No se pudo contactar con el servidor de pagos. Inténtalo de nuevo.');
+        return;
+      }
+
+      // El banco exige autenticación 3D Secure: se completa aquí mismo con la
+      // instancia de Stripe.js de la cuenta conectada que emitió el cargo.
+      if (data.requiresAction) {
+        setAutenticando(true);
+        const completados: CobroCompletado[] = [...(data.cobrosCompletados ?? [])];
+
+        for (const accion of data.acciones ?? []) {
+          const stripeCuenta = await stripeDeCuenta(accion.stripeAccount);
+
+          if (!stripeCuenta) {
+            setError('No se pudo preparar la verificación del banco. Recarga la página.');
+            return;
+          }
+
+          const resultado = await stripeCuenta.handleNextAction({
+            clientSecret: accion.clientSecret,
+          });
+
+          if (resultado.error) {
+            setError(
+              resultado.error.message ??
+                `El banco no ha confirmado la autenticación de ${accion.empresa}.`
+            );
+            return;
+          }
+
+          const intento = resultado.paymentIntent;
+          if (!intento || intento.status !== 'succeeded') {
+            setError(
+              `La verificación de ${accion.empresa} no se completó (${
+                intento?.status ?? 'desconocido'
+              }). No se ha realizado ningún cargo.`
+            );
+            return;
+          }
+
+          completados.push({
+            paymentIntentId: intento.id,
+            stripeAccount: accion.stripeAccount,
+          });
+        }
+
+        // Reconfirma con los cargos ya autenticados: el servidor verifica que
+        // siguen cuadrando con el desglose y crea la reserva confirmada.
+        data = await pedirCobro({ ...cuerpoBase, intentosCompletados: completados });
+
+        if (!data) {
+          setError(
+            'No se pudo confirmar el pago tras la verificación del banco. Contacta con tu agencia.'
+          );
+          return;
+        }
+        setAutenticando(false);
+      }
+
+      if (!data.ok) {
+        setError(data.error ?? 'El cobro no se pudo completar. Inténtalo de nuevo.');
         return;
       }
 
@@ -99,6 +214,7 @@ function FormularioPago({
       );
     } finally {
       setProcesando(false);
+      setAutenticando(false);
     }
   };
 
@@ -134,8 +250,16 @@ function FormularioPago({
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise py-4 text-lg font-bold text-white shadow-[var(--shadow-glow-sea)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-22px_rgba(2,132,199,0.85)] disabled:opacity-50"
       >
         <CreditCard size={22} />
-        {procesando ? 'Procesando pago...' : `Pagar ${formatearEuros(total)}`}
+        {procesando
+          ? autenticando
+            ? 'Verificando con tu banco…'
+            : 'Procesando pago...'
+          : `Pagar ${formatearEuros(total)}`}
       </button>
+
+      <p className="flex items-center justify-center gap-1 text-[11px] text-slate-500">
+        <ShieldCheck size={11} /> Tu banco puede pedir una verificación adicional (3D Secure).
+      </p>
     </form>
   );
 }
@@ -220,7 +344,12 @@ export default function PagoUnico({
           appearance: { theme: 'stripe', labels: 'floating' },
         }}
       >
-        <FormularioPago propuestaId={propuestaId} total={total} onPagado={onPagado} />
+        <FormularioPago
+          propuestaId={propuestaId}
+          total={total}
+          publishableKey={publishableKey}
+          onPagado={onPagado}
+        />
       </Elements>
 
       <p className="text-[11px] text-slate-500 flex items-center justify-center gap-1">

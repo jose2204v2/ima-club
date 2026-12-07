@@ -1,223 +1,237 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { CSSProperties } from "react";
 import {
   Anchor,
+  ArrowLeft,
   ArrowRight,
+  Bell,
   Building2,
   CalendarCheck,
+  Check,
   CheckSquare,
   CircleDollarSign,
   FileText,
   Gift,
   HelpCircle,
-  LayoutDashboard,
   Ship,
   Target,
   UserCog,
-  Users,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { esTripulacion, type ContextoSesion } from "@/utils/sesion";
 
 /**
- * Guía interactiva por rol (Fase 4).
+ * Tour interactivo guiado con *spotlight* (Fase 4, experiencia de usuario).
  *
- * Detecta el rol activo (`admin`, `agencia`, `armador`, `capitan`,
- * `proveedor_servicios`) y muestra un recorrido paso a paso con enlaces directos
- * a cada pantalla del flujo. Se abre sola la primera vez de cada rol y se puede
- * reabrir con el botón de ayuda flotante.
+ * Cada paso apunta a un elemento real del DOM marcado con `data-tour` en
+ * `DashboardShell` (selector de empresa, enlaces de navegación del rol activo,
+ * botón de notificaciones, avatar…). Al avanzar:
+ *   1. se hace scroll suave hasta el elemento,
+ *   2. se dibuja un recuadro de enfoque turquesa → champán con el resto de la
+ *      pantalla atenuada,
+ *   3. se coloca una tarjeta flotante con la explicación y los botones
+ *      *Anterior*, *Siguiente* y *Entendido* (en el último paso).
+ *
+ * Los pasos se adaptan al rol activo (`admin`, `agencia`, `armador`,
+ * `capitan`, `proveedor_servicios`).
  */
 
 type RolGuia = "admin" | "agencia" | "armador" | "capitan" | "proveedor_servicios";
 
 type Paso = {
+  /** Valor de `data-tour` del elemento real a enfocar. */
+  objetivo: string;
   titulo: string;
   descripcion: string;
   icono: LucideIcon;
-  href: string;
-  enlace: string;
 };
 
 const PASOS: Record<RolGuia, Paso[]> = {
   admin: [
     {
-      titulo: "Panel de administración",
+      objetivo: "empresa",
+      titulo: "Empresa activa",
       descripcion:
-        "Desde Administración das de alta empresas, usuarios, acuerdos entre armadores y agencias, y los parámetros globales (tasa de reserva y % de extras) sin tocar SQL.",
+        "Cambia de empresa cuando perteneces a varias. Todo el panel (menú, datos y permisos) se adapta a la empresa seleccionada.",
       icono: Building2,
-      href: "/dashboard/admin",
-      enlace: "Abrir Administración",
     },
     {
-      titulo: "Empresas y Stripe Connect",
+      objetivo: "nav-admin",
+      titulo: "Administración de plataforma",
       descripcion:
-        "Crea agencias, armadores, proveedores o empresas mixtas. Cada empresa conecta su propia cuenta de Stripe desde Configuración para poder cobrar.",
-      icono: Anchor,
-      href: "/dashboard/config",
-      enlace: "Ir a Configuración",
+        "Da de alta empresas, usuarios y acuerdos, y ajusta la tasa de reserva (fija o en %) sin tocar SQL.",
+      icono: Building2,
     },
     {
-      titulo: "Usuarios y accesos",
+      objetivo: "nav-operacion",
+      titulo: "Operación y automatizaciones",
       descripcion:
-        "Invita a coordinadores, capitanes o comerciales y asígnales puesto y permisos. Un mismo usuario puede pertenecer a varias empresas.",
-      icono: Users,
-      href: "/dashboard/admin",
-      enlace: "Gestionar usuarios",
+        "Revisa las salidas del día, las alertas ARM y las incidencias enrutadas a agencia y armador.",
+      icono: CheckSquare,
     },
     {
-      titulo: "Operación y comisiones",
-      descripcion:
-        "Revisa la operación diaria, las comisiones pendientes de liquidar y los parámetros con los que se calcula cada cobro.",
+      objetivo: "nav-comisiones",
+      titulo: "Comisiones de la plataforma",
+      descripcion: "Controla las comisiones pendientes de liquidar y su estado en dos pasos.",
       icono: CircleDollarSign,
-      href: "/dashboard/comisiones",
-      enlace: "Ver comisiones",
+    },
+    {
+      objetivo: "notificaciones",
+      titulo: "Notificaciones",
+      descripcion:
+        "Aquí llegan los avisos de TBC, incidencias, documentación y nuevos leads en tiempo real.",
+      icono: Bell,
     },
   ],
   agencia: [
     {
-      titulo: "Bienvenido a Boating Ibiza",
+      objetivo: "empresa",
+      titulo: "Empresa activa",
       descripcion:
-        "Tu panel reúne leads, propuestas, reservas y comisiones de la agencia activa. Cambia de empresa con el selector del menú si perteneces a varias.",
-      icono: LayoutDashboard,
-      href: "/dashboard",
-      enlace: "Ir al inicio",
+        "Si trabajas con varias agencias, cambia aquí. El menú y los datos cambian al instante.",
+      icono: Building2,
     },
     {
-      titulo: "Leads y agente IA",
+      objetivo: "nav-leads",
+      titulo: "Leads (CRM)",
       descripcion:
-        "Registra a los interesados en Leads (CRM) y usa el botón de auto-propuesta para que la IA asigne barco, cree la propuesta y redacte el mensaje.",
+        "Recibe solicitudes desde tu enlace público de captación y conviértelas en propuesta con un clic.",
       icono: Target,
-      href: "/dashboard/leads",
-      enlace: "Abrir Leads",
     },
     {
-      titulo: "Propuestas y portal del cliente",
+      objetivo: "nav-proposals",
+      titulo: "Propuestas",
       descripcion:
-        "Crea la propuesta y envía el enlace del portal: el cliente ve el desglose con la tasa de plataforma y paga con tarjeta en una sola pantalla.",
+        "Crea la propuesta con el desglose real y envía el portal al cliente para que pague con tarjeta.",
       icono: FileText,
-      href: "/dashboard/proposals",
-      enlace: "Ver propuestas",
     },
     {
-      titulo: "Reservas y comisiones",
+      objetivo: "nav-reservations",
+      titulo: "Reservas con vista Lista y Calendario",
       descripcion:
-        "La reserva nace confirmada cuando el pago se completa. Liquida las comisiones con el armador en dos pasos.",
+        "Alterna entre la lista y el itinerario tipo Google Calendar (mes o semana) y abre cada salida para ver su resumen.",
       icono: CheckSquare,
-      href: "/dashboard/reservations",
-      enlace: "Ver reservas",
     },
     {
+      objetivo: "nav-productos",
       titulo: "Productos propios",
       descripcion:
         "Añade villas, packs y servicios de la agencia para combinarlos con el barco en la misma propuesta.",
       icono: Gift,
-      href: "/dashboard/productos",
-      enlace: "Mis productos",
+    },
+    {
+      objetivo: "notificaciones",
+      titulo: "Notificaciones",
+      descripcion:
+        "Los avisos de TBC expirado, pagos confirmados e incidencias aparecen aquí al momento.",
+      icono: Bell,
     },
   ],
   armador: [
     {
-      titulo: "Tu flota, en un vistazo",
+      objetivo: "empresa",
+      titulo: "Empresa activa",
       descripcion:
-        "El panel del armador muestra barcos activos, reservas de tu flota, salidas de hoy y comisiones a liquidar.",
-      icono: LayoutDashboard,
-      href: "/dashboard",
-      enlace: "Ir al inicio",
+        "Cambia de empresa si gestionas varias. El panel se adapta a la flota y los permisos de cada una.",
+      icono: Building2,
     },
     {
-      titulo: "Flota y tarifas",
+      objetivo: "nav-boats",
+      titulo: "Flota",
       descripcion:
-        "Da de alta barcos, define tarifas por temporada y duración, y publica las franjas horarias reales de cada puerto.",
+        "Da de alta tus barcos, su capacidad y su ficha, y controla qué unidades están activas.",
       icono: Ship,
-      href: "/dashboard/boats",
-      enlace: "Gestionar flota",
     },
     {
+      objetivo: "nav-rates",
+      titulo: "Tarifas y franjas",
+      descripcion:
+        "Define precios por temporada y duración, y publica las franjas horarias reales de cada puerto.",
+      icono: CalendarCheck,
+    },
+    {
+      objetivo: "nav-calendar",
       titulo: "Calendario y TBC",
       descripcion:
-        "El TBC bloquea la franja mientras la propuesta está viva. Puedes liberarlo a mano o esperar a que expire automáticamente.",
+        "El TBC bloquea la franja mientras la propuesta está viva. Puedes liberarlo a mano o dejar que expire.",
       icono: CalendarCheck,
-      href: "/dashboard/calendar",
-      enlace: "Abrir calendario",
     },
     {
-      titulo: "Operación del día",
+      objetivo: "nav-operacion",
+      titulo: "Operación diaria",
       descripcion:
-        "Asigna tripulación sin solapes, haz el check-in con QR y cobra el saldo pendiente en efectivo o TPV.",
+        "Salidas del día con tripulación, check-in y saldo pendiente. También con vista Calendario mes/semana.",
       icono: CheckSquare,
-      href: "/dashboard/operacion",
-      enlace: "Operación diaria",
     },
     {
-      titulo: "Trabajadores y acuerdos",
+      objetivo: "notificaciones",
+      titulo: "Notificaciones",
       descripcion:
-        "Gestiona documentación con caducidad, días libres y las condiciones de cada agencia con la que trabajas.",
-      icono: UserCog,
-      href: "/dashboard/trabajadores",
-      enlace: "Trabajadores",
+        "Avisos de salidas sin capitán, documentación caducada, TBC e incidencias de la flota.",
+      icono: Bell,
     },
   ],
   capitan: [
     {
+      objetivo: "nav-capitan",
       titulo: "Tu vista de capitán",
       descripcion:
-        "Solo ves tus salidas asignadas, el pendiente de cobro del cliente, el check-in con QR y tu propina privada.",
+        "Aquí solo ves tus salidas asignadas: check-in con QR, pendiente de cobro y tu propina privada. Nunca precios ni comisiones.",
       icono: Anchor,
-      href: "/dashboard/capitan",
-      enlace: "Abrir mi vista",
     },
     {
-      titulo: "Check-in y contrato",
+      objetivo: "empresa",
+      titulo: "Empresa activa",
       descripcion:
-        "Al embarcar, registra los pasajeros y la firma del contrato. La reserva pasa a EN CURSO.",
-      icono: CheckSquare,
-      href: "/dashboard/capitan",
-      enlace: "Hacer check-in",
+        "Indica la empresa con la que trabajas hoy si colaboras con varias. Tus salidas se filtran por ella.",
+      icono: Building2,
     },
     {
-      titulo: "Cobro del saldo",
+      objetivo: "notificaciones",
+      titulo: "Notificaciones",
       descripcion:
-        "Registra el saldo pendiente en efectivo o TPV desde la propia salida. Nunca verás precios, comisiones ni márgenes.",
-      icono: CircleDollarSign,
-      href: "/dashboard/capitan",
-      enlace: "Ver salidas",
+        "Recibirás un aviso cuando te asignen una salida o cambie el estado de una reserva.",
+      icono: Bell,
     },
     {
-      titulo: "Propinas con QR",
+      objetivo: "perfil",
+      titulo: "Tu cuenta",
       descripcion:
-        "Configura tu método de cobro para que el cliente pueda dejarte propina escaneando tu QR. Solo tú la ves.",
-      icono: Gift,
-      href: "/dashboard/capitan",
-      enlace: "Mi propina",
+        "Desde aquí cierras sesión. La guía se puede reabrir en cualquier momento con el botón de ayuda.",
+      icono: UserCog,
     },
   ],
   proveedor_servicios: [
     {
-      titulo: "Tus extras y servicios",
+      objetivo: "empresa",
+      titulo: "Empresa activa",
       descripcion:
-        "Publica los extras de tu empresa (transporte, catering, material…) con su precio y comisión de plataforma.",
-      icono: Gift,
-      href: "/dashboard/extras",
-      enlace: "Mis extras",
+        "Cambia de empresa si prestas servicios para varias. El menú se ajusta a la empresa seleccionada.",
+      icono: Building2,
     },
     {
+      objetivo: "nav-extras",
+      titulo: "Mis extras y servicios",
+      descripcion:
+        "Publica tus extras (transporte, catering, material…) con su precio y su comisión de plataforma.",
+      icono: Gift,
+    },
+    {
+      objetivo: "nav-operacion",
       titulo: "Servicios asignados",
       descripcion:
-        "Consulta las salidas y reservas donde participas y coordina la entrega con el armador o la agencia.",
+        "Consulta las salidas donde participas y coordina la entrega con el armador o la agencia.",
       icono: CheckSquare,
-      href: "/dashboard/operacion",
-      enlace: "Ver operación",
     },
     {
-      titulo: "Configuración de empresa",
+      objetivo: "notificaciones",
+      titulo: "Notificaciones",
       descripcion:
-        "Completa tus datos fiscales, branding y contactos para que aparezcan en las confirmaciones al cliente.",
-      icono: Building2,
-      href: "/dashboard/config",
-      enlace: "Configuración",
+        "Aquí llegan las asignaciones y los cambios de las salidas en las que participas.",
+      icono: Bell,
     },
   ],
 };
@@ -243,6 +257,12 @@ export function rolDeContexto(contexto?: ContextoSesion | null): RolGuia {
   return "agencia";
 }
 
+const ANCHO_TARJETA = 352;
+const ALTO_TARJETA = 246;
+const MARGEN = 12;
+
+type Caja = { top: number; left: number; width: number; height: number; bottom: number; right: number };
+
 export default function TutorialModal({ contexto }: { contexto?: ContextoSesion | null }) {
   const rol = useMemo(() => rolDeContexto(contexto), [contexto]);
   const pasos = PASOS[rol];
@@ -250,54 +270,199 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
 
   const [abierto, setAbierto] = useState(false);
   const [paso, setPaso] = useState(0);
+  const [caja, setCaja] = useState<Caja | null>(null);
+  const [sinObjetivo, setSinObjetivo] = useState(false);
 
-  // Primera visita de este rol: se abre solo una vez.
+  // Primera visita de este rol: el tour se abre solo una vez.
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.localStorage.getItem(claveVisto)) return;
 
-    const temporizador = setTimeout(() => setAbierto(true), 1200);
-    return () => clearTimeout(temporizador);
+    const temporizador = window.setTimeout(() => setAbierto(true), 1200);
+    return () => window.clearTimeout(temporizador);
   }, [claveVisto]);
 
   useEffect(() => {
     setPaso(0);
   }, [rol]);
 
-  const cerrar = () => {
+  const actual = pasos[Math.min(paso, pasos.length - 1)];
+  const esUltimo = paso >= pasos.length - 1;
+
+  /** Mide el elemento real del paso y decide si se puede enfocar. */
+  const medir = useCallback(() => {
+    if (typeof window === "undefined") return;
+
+    const elemento = document.querySelector<HTMLElement>(`[data-tour="${actual.objetivo}"]`);
+    if (!elemento) {
+      setCaja(null);
+      setSinObjetivo(true);
+      return;
+    }
+
+    const rect = elemento.getBoundingClientRect();
+    const visible =
+      rect.width > 4 &&
+      rect.height > 4 &&
+      rect.right > 0 &&
+      rect.bottom > 0 &&
+      rect.left < window.innerWidth &&
+      rect.top < window.innerHeight;
+
+    if (!visible) {
+      // En móvil el sidebar está plegado: se muestra la tarjeta centrada.
+      setCaja(null);
+      setSinObjetivo(true);
+      return;
+    }
+
+    setSinObjetivo(false);
+    setCaja({
+      top: rect.top,
+      left: rect.left,
+      width: rect.width,
+      height: rect.height,
+      bottom: rect.bottom,
+      right: rect.right,
+    });
+  }, [actual.objetivo]);
+
+  // Al abrir o cambiar de paso: scroll suave + medición.
+  useEffect(() => {
+    if (!abierto) return;
+
+    const elemento = document.querySelector<HTMLElement>(`[data-tour="${actual.objetivo}"]`);
+    elemento?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+
+    medir();
+    const temporizador = window.setTimeout(medir, 340);
+    return () => window.clearTimeout(temporizador);
+  }, [abierto, actual.objetivo, medir]);
+
+  // Mantiene el recuadro pegado al elemento al redimensionar o hacer scroll.
+  useEffect(() => {
+    if (!abierto) return;
+
+    const alCambiar = () => medir();
+    window.addEventListener("resize", alCambiar);
+    window.addEventListener("scroll", alCambiar, true);
+    return () => {
+      window.removeEventListener("resize", alCambiar);
+      window.removeEventListener("scroll", alCambiar, true);
+    };
+  }, [abierto, medir]);
+
+  const cerrar = useCallback(() => {
     if (typeof window !== "undefined") window.localStorage.setItem(claveVisto, "true");
     setAbierto(false);
+  }, [claveVisto]);
+
+  // Escape cierra el tour (y guarda que ya se ha visto).
+  useEffect(() => {
+    if (!abierto) return;
+    const alPulsar = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") cerrar();
+    };
+    window.addEventListener("keydown", alPulsar);
+    return () => window.removeEventListener("keydown", alPulsar);
+  }, [abierto, cerrar]);
+
+  const reabrir = () => {
+    setPaso(0);
+    setAbierto(true);
   };
 
-  const actual = pasos[paso] ?? pasos[0];
+  const posicion = useMemo(() => {
+    if (typeof window === "undefined" || !caja) {
+      return { centrada: true, estilo: {} as CSSProperties };
+    }
+
+    const ancho = Math.min(ANCHO_TARJETA, window.innerWidth - MARGEN * 2);
+
+    let top = caja.bottom + MARGEN;
+    if (top + ALTO_TARJETA > window.innerHeight - MARGEN) {
+      top = Math.max(MARGEN, caja.top - ALTO_TARJETA - MARGEN);
+    }
+
+    let left = caja.left + caja.width / 2 - ancho / 2;
+    left = Math.min(Math.max(MARGEN, left), Math.max(MARGEN, window.innerWidth - ancho - MARGEN));
+
+    return { centrada: false, estilo: { top, left, width: ancho } as CSSProperties };
+  }, [caja]);
+
   const Icono = actual.icono;
-  const esUltimo = paso === pasos.length - 1;
 
   return (
     <>
-      {/* Botón flotante para reabrir la guía del rol activo */}
+      {/* Botón flotante para reabrir el tour del rol activo */}
       <button
         type="button"
-        onClick={() => {
-          setPaso(0);
-          setAbierto(true);
-        }}
-        aria-label="Abrir guía rápida"
-        title="Guía rápida"
+        onClick={reabrir}
+        aria-label="Abrir guía interactiva"
+        title="Guía interactiva"
+        data-tour="ayuda"
         className="fixed bottom-5 left-4 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-900/10 bg-white text-lux-sea shadow-[var(--shadow-card)] transition-transform hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)] md:left-6"
       >
         <HelpCircle size={20} />
       </button>
 
       {abierto && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Guía de ${ETIQUETA_ROL[rol]}`}
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-lux-navy/45 p-4 backdrop-blur-sm"
-        >
-          <div className="card-luxury animate-scale-in relative w-full max-w-lg overflow-hidden">
-            <div className="flex gap-1 bg-slate-50 p-4">
+        <div className="pointer-events-none fixed inset-0 z-[120]">
+          {/* Fondo atenuado en cuatro paneles para dejar libre el elemento */}
+          {caja ? (
+            <>
+              <div
+                className="pointer-events-auto fixed left-0 right-0 top-0 bg-lux-navy/60 backdrop-blur-[1px]"
+                style={{ height: Math.max(caja.top, 0) }}
+              />
+              <div
+                className="pointer-events-auto fixed bottom-0 left-0 right-0 bg-lux-navy/60 backdrop-blur-[1px]"
+                style={{ top: caja.bottom }}
+              />
+              <div
+                className="pointer-events-auto fixed bg-lux-navy/60"
+                style={{ top: caja.top, height: caja.height, left: 0, width: Math.max(caja.left, 0) }}
+              />
+              <div
+                className="pointer-events-auto fixed bg-lux-navy/60"
+                style={{
+                  top: caja.top,
+                  height: caja.height,
+                  left: caja.right,
+                  right: 0,
+                }}
+              />
+
+              {/* Recuadro de enfoque turquesa → champán */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none fixed rounded-xl border-2 border-lux-turquoise/90 shadow-[0_0_0_3px_rgba(197,155,39,0.55),0_0_38px_rgba(14,165,233,0.45)] transition-all duration-200"
+                style={{
+                  top: caja.top - 6,
+                  left: caja.left - 6,
+                  width: caja.width + 12,
+                  height: caja.height + 12,
+                }}
+              />
+            </>
+          ) : (
+            <div className="pointer-events-auto fixed inset-0 bg-lux-navy/60 backdrop-blur-sm" />
+          )}
+
+          {/* Tarjeta flotante del paso */}
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-live="polite"
+            aria-label={`Guía de ${ETIQUETA_ROL[rol]}`}
+            style={posicion.estilo}
+            className={`pointer-events-auto fixed animate-scale-in overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-[0_34px_70px_-30px_rgba(7,26,47,0.65)] ${
+              posicion.centrada
+                ? "left-1/2 top-1/2 w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2"
+                : ""
+            }`}
+          >
+            <div className="flex gap-1 bg-slate-50 p-3">
               {pasos.map((_, indice) => (
                 <div
                   key={indice}
@@ -314,55 +479,65 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
               type="button"
               onClick={cerrar}
               aria-label="Cerrar guía"
-              className="absolute right-3 top-3 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-lux-ink"
+              className="absolute right-2.5 top-5 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-lux-ink"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
 
-            <div className="flex flex-col items-center px-6 py-8 text-center">
-              <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-lux-turquoise/10 text-lux-sea ring-1 ring-lux-turquoise/20">
-                <Icono size={26} />
-              </div>
+            <div className="px-5 pb-4 pt-4">
               <p className="lux-eyebrow">
                 {ETIQUETA_ROL[rol]} · Paso {paso + 1} de {pasos.length}
               </p>
-              <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-lux-ink">
+              <h2 className="mt-1.5 flex items-center gap-2 font-display text-lg font-semibold leading-tight tracking-tight text-lux-ink">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-lux-turquoise/10 text-lux-sea ring-1 ring-lux-turquoise/20">
+                  <Icono size={16} />
+                </span>
                 {actual.titulo}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">{actual.descripcion}</p>
 
-              <Link
-                href={actual.href}
-                onClick={cerrar}
-                className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5"
-              >
-                {actual.enlace} <ArrowRight size={16} />
-              </Link>
+              {sinObjetivo && (
+                <p className="mt-3 rounded-lg border border-lux-champagne/30 bg-lux-champagne/5 p-2.5 text-[11px] leading-snug text-slate-600">
+                  Este elemento está en el menú lateral. En pantallas pequeñas ábrelo con el botón ☰ y
+                  el tour lo enfocará de nuevo.
+                </p>
+              )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-slate-900/8 bg-slate-50 p-4">
+            <div className="flex items-center justify-between gap-2 border-t border-slate-900/8 bg-slate-50 p-3">
               <button
                 type="button"
                 onClick={cerrar}
-                className="text-xs font-medium text-slate-500 transition-colors hover:text-lux-ink"
+                className="text-[11px] font-medium text-slate-500 transition-colors hover:text-lux-ink"
               >
                 Saltar guía
               </button>
+
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setPaso((previo) => Math.max(previo - 1, 0))}
                   disabled={paso === 0}
-                  className="min-h-11 rounded-xl border border-slate-900/10 bg-white px-3 text-sm font-medium text-slate-600 transition-colors hover:border-lux-sea/30 disabled:opacity-40"
+                  className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-900/10 bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:border-lux-sea/30 disabled:opacity-40"
                 >
+                  <ArrowLeft size={13} />
                   Anterior
                 </button>
+
                 <button
                   type="button"
                   onClick={() => (esUltimo ? cerrar() : setPaso((previo) => previo + 1))}
-                  className="min-h-11 rounded-xl bg-lux-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-lux-navy-soft"
+                  className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-3.5 text-xs font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5"
                 >
-                  {esUltimo ? "Empezar" : "Siguiente"}
+                  {esUltimo ? (
+                    <>
+                      Entendido <Check size={13} />
+                    </>
+                  ) : (
+                    <>
+                      Siguiente <ArrowRight size={13} />
+                    </>
+                  )}
                 </button>
               </div>
             </div>
@@ -372,3 +547,4 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
     </>
   );
 }
+

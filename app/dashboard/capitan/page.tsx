@@ -30,6 +30,11 @@ import {
 import CheckInModal from "@/app/dashboard/components/CheckInModal";
 import ReportarIncidenciaModal from "@/app/dashboard/components/ReportarIncidenciaModal";
 import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
+import ItinerarioCalendar, {
+  ToggleVistaItinerario,
+  type EventoItinerario,
+  type VistaItinerario,
+} from "@/app/dashboard/components/ItinerarioCalendar";
 import {
   METODOS_COBRO_SALDO,
   desplazarFechaISO,
@@ -77,6 +82,11 @@ export default function CapitanPage() {
   const [checkIn, setCheckIn] = useState<SalidaOperacion | null>(null);
   const [incidenciaPara, setIncidenciaPara] = useState<SalidaOperacion | null>(null);
 
+  // Vista del itinerario: lista del día o calendario mes/semana (Fase 4).
+  const [vista, setVista] = useState<VistaItinerario>("lista");
+  const [salidasCalendario, setSalidasCalendario] = useState<SalidaOperacion[]>([]);
+  const [cargandoCalendario, setCargandoCalendario] = useState(false);
+
   const [propinaPara, setPropinaPara] = useState<SalidaOperacion | null>(null);
   const [importePropina, setImportePropina] = useState("");
   const [notasPropina, setNotasPropina] = useState("");
@@ -108,6 +118,64 @@ export default function CapitanPage() {
   useEffect(() => {
     void cargarSalidas();
   }, [cargarSalidas]);
+
+  /**
+   * Salidas asignadas en todo el rango visible del calendario (mes o semana).
+   * Se pide `operacion_salidas` día a día en lotes de 7 llamadas en paralelo.
+   */
+  const cargarRangoCalendario = useCallback(
+    async (inicio: string, fin: string) => {
+      setCargandoCalendario(true);
+
+      const fechas: string[] = [];
+      let cursor = inicio;
+      while (cursor <= fin && fechas.length < 62) {
+        fechas.push(cursor);
+        cursor = desplazarFechaISO(cursor, 1);
+      }
+
+      const acumuladas: SalidaOperacion[] = [];
+      try {
+        for (let indice = 0; indice < fechas.length; indice += 7) {
+          const lote = fechas.slice(indice, indice + 7);
+          const respuestas = await Promise.all(
+            lote.map((dia) =>
+              supabase.rpc('operacion_salidas', { p_fecha: dia, p_solo_asignadas: true })
+            )
+          );
+
+          for (const respuesta of respuestas) {
+            if (!respuesta.error && respuesta.data) acumuladas.push(...respuesta.data);
+          }
+        }
+
+        setSalidasCalendario(acumuladas);
+      } finally {
+        setCargandoCalendario(false);
+      }
+    },
+    [supabase]
+  );
+
+  // Itinerario del capitán: sin precios, comisiones ni márgenes (v3 §3.2).
+  const eventosItinerario: EventoItinerario[] = useMemo(
+    () =>
+      salidasCalendario.map((salida) => ({
+        id: `${salida.reserva_id}-${salida.fecha}`,
+        fecha: salida.fecha,
+        horaInicio: salida.hora_inicio ? salida.hora_inicio.slice(0, 5) : null,
+        horaFin: salida.hora_fin ? salida.hora_fin.slice(0, 5) : null,
+        franja: salida.clave_franja,
+        barco: salida.barco_nombre ?? 'Barco',
+        cliente: salida.titular ?? null,
+        pasajeros: salida.pasajeros ?? null,
+        estado: salida.estado ?? 'confirmada',
+        empresa: null,
+        detalle: null,
+        importe: null,
+      })),
+    [salidasCalendario]
+  );
 
   useEffect(() => {
     const cargarMetodos = async () => {
@@ -276,6 +344,13 @@ export default function CapitanPage() {
         </button>
       </div>
 
+      <div className="flex items-center justify-between gap-2">
+        <ToggleVistaItinerario vista={vista} onCambiar={setVista} tourId="capitan-toggle-vista" />
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Mi itinerario
+        </p>
+      </div>
+
       {error && (
         <div className="bg-red-500/10 border border-red-500 text-red-400 p-3 rounded-xl text-sm">
           Error: {error}
@@ -292,7 +367,19 @@ export default function CapitanPage() {
 
       <EscanerQrEmbarque onValidado={() => void cargarSalidas()} />
 
-      {cargando ? (
+      {vista === "calendario" ? (
+        <ItinerarioCalendar
+          eventos={eventosItinerario}
+          cargando={cargandoCalendario}
+          onRangoCambio={(inicio, fin) => void cargarRangoCalendario(inicio, fin)}
+          onVerDia={(dia) => {
+            setFecha(dia);
+            setVista("lista");
+          }}
+          tourId="itinerario-capitan"
+          vacio="No tienes salidas en este mes o semana."
+        />
+      ) : cargando ? (
         <div className="bg-white/5 border border-white/10 rounded-2xl p-6 text-center text-slate-400 text-sm">
           <LoaderCircle className="animate-spin mx-auto mb-2" size={20} /> Cargando tus salidas...
         </div>

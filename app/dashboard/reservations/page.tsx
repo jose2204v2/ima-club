@@ -18,6 +18,12 @@ import {
   type MotivoCancelacion,
   type PlanCancelacion,
 } from "@/app/actions/cancelaciones";
+import ItinerarioCalendar, {
+  ToggleVistaItinerario,
+  type EventoItinerario,
+  type VistaItinerario,
+} from "../components/ItinerarioCalendar";
+import { horasDeClaveFranja } from "@/utils/operacion";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
@@ -90,7 +96,38 @@ export default function ReservationsPage() {
   const [calculandoCancelacion, setCalculandoCancelacion] = useState(false);
   const [cancelando, setCancelando] = useState(false);
 
+  // Vista del itinerario: lista (tabla) o calendario mes/semana (Fase 4).
+  const [vista, setVista] = useState<VistaItinerario>("lista");
+
   const supabase = useMemo(() => createClient(), []);
+
+  // Eventos del itinerario con lo que puede ver la agencia o el armador.
+  const eventosItinerario: EventoItinerario[] = useMemo(
+    () =>
+      reservations.map((reserva) => {
+        const horas = horasDeClaveFranja(reserva.clave_franja);
+        const cliente = [reserva.clientes?.nombre, reserva.clientes?.apellidos]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+
+        return {
+          id: reserva.id,
+          fecha: reserva.fecha,
+          horaInicio: horas.inicio,
+          horaFin: horas.fin,
+          franja: reserva.clave_franja,
+          barco: reserva.barcos?.nombre ?? "Barco",
+          cliente: cliente.length > 0 ? cliente : null,
+          pasajeros: null,
+          estado: reserva.status ?? "pendiente_pago",
+          empresa: null,
+          detalle: null,
+          importe: Number(reserva.total_price) || null,
+        } satisfies EventoItinerario;
+      }),
+    [reservations]
+  );
 
   const fetchData = useCallback(async () => {
     try {
@@ -348,12 +385,14 @@ export default function ReservationsPage() {
           <h1 className="text-3xl font-bold text-white tracking-tight">Reservas</h1>
           <p className="text-slate-400 mt-1">Controla las salidas confirmadas y pendientes.</p>
         </div>
+        <ToggleVistaItinerario vista={vista} onCambiar={setVista} tourId="reservas-toggle-vista" />
       </div>
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden shadow-2xl">
-        <div className="overflow-x-auto">
+      {vista === "lista" ? (
+        <div className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden shadow-2xl">
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse whitespace-nowrap">
             <thead>
               <tr className="bg-white/5 text-slate-300 text-sm border-b border-white/10">
@@ -435,6 +474,15 @@ export default function ReservationsPage() {
           </table>
         </div>
       </div>
+      ) : (
+        <ItinerarioCalendar
+          eventos={eventosItinerario}
+          permitirImportes
+          cargando={loading}
+          tourId="itinerario-reservas"
+          vacio="No hay reservas en este mes o semana."
+        />
+      )}
 
       {isModalOpen && selectedRes && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">

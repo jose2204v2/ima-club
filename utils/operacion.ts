@@ -69,6 +69,23 @@ export function formatearFranja(salida: Pick<SalidaOperacion, 'hora_inicio' | 'h
   return `${formatearHora(salida.hora_inicio)}–${formatearHora(salida.hora_fin)}`;
 }
 
+/**
+ * Extrae las horas de una clave de franja `HH:MM-HH:MM (Nombre)`.
+ * La usan las pantallas que solo tienen `reservas.clave_franja` (Reservas) para
+ * pintar el horario en el itinerario tipo calendario.
+ */
+export function horasDeClaveFranja(clave: string | null | undefined): {
+  inicio: string | null;
+  fin: string | null;
+} {
+  if (!clave) return { inicio: null, fin: null };
+
+  const coincidencia = clave.match(/^(\d{2}:\d{2})\s*[-–]\s*(\d{2}:\d{2})/);
+  if (!coincidencia) return { inicio: null, fin: null };
+
+  return { inicio: coincidencia[1], fin: coincidencia[2] };
+}
+
 /** Importe en euros con dos decimales. */
 export function formatearEuros(importe: number | null): string {
   return `${Number(importe ?? 0).toFixed(2)} €`;

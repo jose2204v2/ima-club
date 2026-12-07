@@ -6,8 +6,12 @@ import { useRouter } from 'next/navigation';
 import { Anchor, Calendar, Clock, CheckCircle2, CreditCard, MessageSquare, Send } from 'lucide-react';
 import { enviarMensajeCliente } from './actions';
 import PagoUnico from './PagoUnico';
+import CarruselBarcoLujo from './CarruselBarcoLujo';
 import { formatearEuros, formatearFecha, formatearHora } from './formato';
 import type {
+  PortalAsesor,
+  PortalExperiencia,
+  PortalGaleria,
   PortalLinea,
   PortalMensaje,
   PortalPropuesta,
@@ -31,6 +35,9 @@ export default function PortalCliente({
   mensajes,
   publishableKey,
   checkinUrl,
+  galeria = [],
+  experiencias = [],
+  asesor = null,
 }: {
   propuesta: PortalPropuesta;
   lineas: PortalLinea[];
@@ -41,6 +48,9 @@ export default function PortalCliente({
   mensajes: PortalMensaje[];
   publishableKey: string | null;
   checkinUrl: string | null;
+  galeria?: PortalGaleria;
+  experiencias?: PortalExperiencia[];
+  asesor?: PortalAsesor;
 }) {
   const router = useRouter();
   const [chat, setChat] = useState<PortalMensaje[]>(mensajes);
@@ -122,6 +132,45 @@ export default function PortalCliente({
             Tu propuesta de charter exclusivo
           </p>
         </header>
+
+        {/* Superyacht Concierge: asesor real que firma la propuesta (Fase 5) */}
+        {asesor ? (
+          <div className="card-luxury flex items-center gap-4 p-4 md:p-5">
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-[3px] border-lux-champagne/70 bg-lux-ivory shadow-[var(--shadow-card)] ring-4 ring-white">
+              {asesor.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={asesor.avatarUrl}
+                  alt={`Foto de ${asesor.nombre}`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-lux-navy to-lux-sea font-display text-2xl font-semibold text-white">
+                  {asesor.nombre.trim().charAt(0).toUpperCase() || "A"}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="lux-eyebrow text-lux-champagne">Superyacht Concierge</p>
+              <p className="mt-1 text-sm leading-relaxed text-slate-700 md:text-base">
+                Propuesta diseñada especialmente para ti por nuestro asesor{" "}
+                <span className="font-display text-base font-semibold text-lux-navy md:text-lg">
+                  {asesor.nombre}
+                </span>
+                .
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {/* Carrusel automático del barco + experiencias a bordo (Fase 5) */}
+        {galeria.length > 0 || experiencias.length > 0 ? (
+          <CarruselBarcoLujo
+            nombreBarco={propuesta.barcoNombre}
+            fotos={galeria}
+            experiencias={experiencias}
+          />
+        ) : null}
 
         <section className="card-luxury relative overflow-hidden p-6 md:p-8">
           <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-turquoise via-lux-champagne to-transparent" />

@@ -12,6 +12,7 @@ import {
 } from "@/app/actions/stripe-connect";
 import PoliticaCancelacion from "./PoliticaCancelacion";
 import FranjasHorarias from "./FranjasHorarias";
+import PerfilFoto from "./PerfilFoto";
 
 export default function ConfigPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -131,6 +132,8 @@ export default function ConfigPage() {
         <h1 className="text-2xl md:text-3xl font-bold text-white">Configuración</h1>
         <p className="text-slate-400 mt-1 text-sm md:text-base">Gestiona tu perfil y seguridad de acceso.</p>
       </div>
+
+      <PerfilFoto />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         

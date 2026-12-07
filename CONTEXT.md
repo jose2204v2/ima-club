@@ -68,6 +68,16 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       Mode*)**; quedan como deuda menor la CSP con nonces, el rate limiting en
       almacén compartido y la migración del resto de pantallas internas al tema
       luminoso (ver §6.2 y §6.6).
+- [x] **Fase 5 — Multimedia profesional, avatares y propuesta personalizada** —
+      **completada** (2026-12-07): migración `0023` con Storage `barcos-media` y
+      `avatares` (lectura pública y escritura/borrado por carpeta propia),
+      `usuarios.avatar_url`, galería `barcos.imagenes` en `text[]` y
+      `barcos.experiencias` jsonb; tarjeta «Mi Perfil y Foto» en Configuración con
+      avatar real en el shell y en Trabajadores; gestor *drag & drop* de fotos
+      (portada, orden, borrado) y experiencias a bordo en Flota; carrusel
+      automático con *crossfade* (4,5 s, pausa al pasar el ratón, controles y
+      miniaturas) más la tarjeta editorial del asesor en el portal del cliente y
+      la foto del barco en el pase de embarque. Detalle en §6.2.
 
 ### 6.2 Módulos ya implementados
 
@@ -913,6 +923,62 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
     propuesta, de un grupo esperado, con `status = 'succeeded'` y el importe
     exacto del desglose; solo entonces `confirmar_pago_propuesta` crea la
     reserva confirmada.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
+**Fase 5 — Multimedia profesional, avatares y propuesta personalizada (`0023`)**
+
+- **`0023_fase5_storage_y_perfiles_foto.sql`** (idempotente):
+  - `usuarios.avatar_url text` para la foto de perfil profesional.
+  - `barcos.imagenes` pasa de `jsonb` a **`text[] NOT NULL DEFAULT '{}'`**
+    conservando datos (la galería estaba vacía); el **primer elemento es la
+    portada principal**. Nuevo `barcos.experiencias jsonb NOT NULL DEFAULT
+    '[]'::jsonb` con `{ titulo, descripcion, imagen_url }`.
+  - Buckets de Storage **`barcos-media`** y **`avatares`** (`public = true`,
+    límite 5 MB, `image/jpeg`, `image/png`, `image/webp`, `image/avif`) y
+    políticas en `storage.objects`: **lectura pública** (`SELECT`) y
+    `INSERT`/`UPDATE`/`DELETE` solo para `authenticated` en su propia carpeta
+    (la primera carpeta de la ruta es `auth.uid()`).
+  - Tipos regenerados con `npm run db:types` (`barcos.imagenes: string[]`,
+    `barcos.experiencias: Json`, `usuarios.avatar_url: string | null`) y
+    `scripts/schema-snapshot.txt` actualizado.
+- **`app/actions/empresa.ts → actualizarAvatarPerfil`** (Zod): guarda
+  `usuarios.avatar_url` y el nombre (`first_name`/`last_name`) del usuario
+  autenticado con el cliente de servidor (el RLS de `usuarios` ya permite editar
+  la fila propia) y revalida el layout. `ContextoSesion` incorpora `avatarUrl`,
+  así que `DashboardShell` pinta la **foto real** en la cabecera.
+- **`/dashboard/config` → `PerfilFoto.tsx`**: tarjeta superior «Mi Perfil y Foto»
+  con estética *Superyacht Charter* (previsualización circular con borde champán
+  y botón de cámara, subida al bucket `avatares`, barra de progreso y estado,
+  edición de nombre/apellidos y borrado de la foto).
+- **`/dashboard/trabajadores`**: cada persona del equipo se muestra con su avatar
+  circular (inicial de respaldo).
+- **`/dashboard/boats` → `GestorMultimedia.tsx`** (armador): zona **drag & drop**
+  con borde discontinuo turquesa/champán, subida **múltiple** a `barcos-media`
+  con previsualización inmediata y contador de progreso, etiqueta «Portada
+  principal» en la primera foto, reordenación (`←`/`→`), «marcar como portada»,
+  borrado y sección de **experiencias a bordo** (`titulo`, `descripcion` y foto
+  opcional). Persistencia con `app/actions/registros.ts →
+  guardarMultimediaBarco` (Zod + RLS de `barcos`); la lista de flota muestra la
+  miniatura de portada y el número de fotos/experiencias.
+- **Miniaturas reales** en el selector de barco de `/dashboard/proposals` y en el
+  drawer de conversión de `/dashboard/leads` (tiras de portadas clicables).
+- **Portal `/client/[id]`**:
+  - Tarjeta editorial ***Superyacht Concierge*** en la cabecera con la foto
+    circular enmarcada en champán y el mensaje «Propuesta diseñada especialmente
+    para ti por nuestro asesor [Nombre]». El asesor se resuelve con service role
+    (primer coordinador/comercial activo de la agencia de la propuesta; `propuestas`
+    no guarda creador) y solo se envían nombre y avatar.
+  - **`CarruselBarcoLujo.tsx`**: carrusel automático de `barcos.imagenes` con
+    *crossfade* + micro-zoom cada **4,5 s**, pausa al pasar el ratón o tocar,
+    controles discretos `‹` `›`, indicadores y tira de miniaturas clicables,
+    respetando `prefers-reduced-motion`; debajo, las tarjetas de
+    `barcos.experiencias`. Nunca expone tarifas del armador ni comisiones
+    (v3 §3.3).
+- **`/checkin/[token]`**: la cabecera del pase de embarque usa la **foto principal
+  del barco** como fondo con degradado sobre el color de marca.
+- **`TutorialModal`**: nuevos pasos «Tu foto de perfil» (Configuración) para
+  admin, agencia y armador, y descripción de Flota actualizada a galería
+  multimedia y experiencias.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
 **App (Next.js)** — ✅ sincronizada con el esquema v3

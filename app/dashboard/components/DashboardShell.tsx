@@ -410,9 +410,19 @@ export default function DashboardShell({
 
             <div
               data-tour="perfil"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-lux-navy to-lux-sea text-sm font-bold uppercase text-white shadow-[0_10px_22px_-12px_rgba(7,26,47,0.9)] ring-2 ring-white"
+              title={contexto.nombre}
+              className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-tr from-lux-navy to-lux-sea text-sm font-bold uppercase text-white shadow-[0_10px_22px_-12px_rgba(7,26,47,0.9)] ring-2 ring-white"
             >
-              {contexto.nombre.trim().charAt(0) || "U"}
+              {contexto.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={contexto.avatarUrl}
+                  alt={contexto.nombre}
+                  className="h-full w-full object-cover ring-1 ring-lux-champagne/70"
+                />
+              ) : (
+                contexto.nombre.trim().charAt(0) || "U"
+              )}
             </div>
           </div>
         </header>

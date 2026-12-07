@@ -3,6 +3,9 @@ import { headers } from 'next/headers';
 import { createAdminClient } from '@/utils/supabase-admin';
 import PortalCliente from './PortalCliente';
 import type {
+  PortalAsesor,
+  PortalExperiencia,
+  PortalGaleria,
   PortalLinea,
   PortalMensaje,
   PortalPropuesta,
@@ -52,7 +55,7 @@ export default async function ClientPortalPage({
   const { data: propuesta, error: propuestaError } = await admin
     .from('propuestas')
     .select(
-      'id, fecha, clave_franja, status, base_price, total_price, barco_id, agencia_id, barcos (nombre, capacidad), empresas (nombre)'
+      'id, fecha, clave_franja, status, base_price, total_price, barco_id, agencia_id, barcos (nombre, capacidad, imagenes, experiencias), empresas (nombre)'
     )
     .eq('id', id)
     .maybeSingle();
@@ -76,8 +79,22 @@ export default async function ClientPortalPage({
     );
   }
 
-  const barco = propuesta.barcos as { nombre?: string; capacidad?: number } | null;
+  const barco = propuesta.barcos as {
+    nombre?: string;
+    capacidad?: number;
+    imagenes?: string[] | null;
+    experiencias?: unknown;
+  } | null;
   const agencia = propuesta.empresas as { nombre?: string } | null;
+
+  // Fase 5: galería del barco, experiencias a bordo y asesor que firma la
+  // propuesta. Todo son datos públicos del charter: nunca tarifas del armador ni
+  // comisiones (v3 §3.3).
+  const galeria: PortalGaleria = (barco?.imagenes ?? []).filter(
+    (url): url is string => typeof url === 'string' && url.trim().length > 0
+  );
+  const experiencias: PortalExperiencia[] = leerExperienciasPortal(barco?.experiencias);
+  const asesor: PortalAsesor = await cargarAsesorPropuesta(admin, propuesta.agencia_id);
 
   const { data: desglose } = await admin.rpc('desglose_propuesta', {
     p_propuesta_id: id,
@@ -182,6 +199,81 @@ export default async function ClientPortalPage({
       mensajes={mensajes}
       publishableKey={publishableKey}
       checkinUrl={checkinUrl}
+      galeria={galeria}
+      experiencias={experiencias}
+      asesor={asesor}
     />
   );
+}
+
+/**
+ * Asesor que firma la propuesta (Fase 5).
+ *
+ * `propuestas` no guarda el usuario creador, así que se usa el primer
+ * coordinador o comercial **activo** de la agencia de la propuesta y, si no hay,
+ * cualquier miembro activo. Solo se devuelven nombre y foto: nunca datos
+ * internos.
+ */
+async function cargarAsesorPropuesta(
+  admin: ReturnType<typeof createAdminClient>,
+  agenciaId: string | null
+): Promise<PortalAsesor> {
+  if (!agenciaId) return null;
+
+  const { data: miembros } = await admin
+    .from('membresias')
+    .select('usuario_id, puesto')
+    .eq('empresa_id', agenciaId)
+    .eq('activo', true)
+    .order('created_at', { ascending: true });
+
+  const lista = miembros ?? [];
+  if (lista.length === 0) return null;
+
+  const puesto = (valor: string | null) => (valor ?? '').toLowerCase();
+  const elegido =
+    lista.find(
+      (miembro) =>
+        puesto(miembro.puesto).includes('coordinador') ||
+        puesto(miembro.puesto).includes('comercial') ||
+        puesto(miembro.puesto).includes('agencia')
+    ) ?? lista[0];
+
+  const { data: perfil } = await admin
+    .from('usuarios')
+    .select('first_name, last_name, email, avatar_url')
+    .eq('id', elegido.usuario_id)
+    .maybeSingle();
+
+  const nombre = [perfil?.first_name, perfil?.last_name]
+    .filter((parte): parte is string => Boolean(parte && parte.trim()))
+    .join(' ')
+    .trim();
+
+  if (!nombre && !perfil?.avatar_url) return null;
+
+  return {
+    nombre: nombre || perfil?.email || 'tu asesor',
+    avatarUrl: perfil?.avatar_url ?? null,
+  };
+}
+
+/** Normaliza el jsonb `barcos.experiencias` a las tarjetas del portal. */
+function leerExperienciasPortal(valor: unknown): PortalExperiencia[] {
+  if (!Array.isArray(valor)) return [];
+
+  return valor.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const registro = item as Record<string, unknown>;
+    const titulo = typeof registro.titulo === 'string' ? registro.titulo : '';
+    if (!titulo.trim()) return [];
+
+    return [
+      {
+        titulo,
+        descripcion: typeof registro.descripcion === 'string' ? registro.descripcion : '',
+        imagenUrl: typeof registro.imagen_url === 'string' ? registro.imagen_url : null,
+      },
+    ];
+  });
 }

@@ -5,7 +5,8 @@ import { createClient } from "@/utils/client";
 import { crearBarco } from "@/app/actions/registros";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Pencil, Trash2, Ship, X } from "lucide-react";
+import { Plus, Pencil, Trash2, Ship, X, ImagePlus, Images } from "lucide-react";
+import GestorMultimedia, { leerExperiencias, type ExperienciaBarco } from "./GestorMultimedia";
 
 type Boat = {
   id: string;
@@ -13,6 +14,9 @@ type Boat = {
   capacidad: number;
   precio_base: number;
   activo: boolean | null;
+  descripcion: string | null;
+  imagenes: string[] | null;
+  experiencias: unknown;
 };
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA
@@ -39,6 +43,7 @@ export default function BoatsPage() {
   const [newPrice, setNewPrice] = useState("");
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [gestorBarco, setGestorBarco] = useState<Boat | null>(null);
 
   const supabase = useMemo(() => createClient(), []);
 
@@ -139,7 +144,9 @@ export default function BoatsPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-white tracking-tight">Flota de Barcos</h1>
-          <p className="text-slate-400 mt-1">Gestiona los barcos disponibles en la plataforma.</p>
+          <p className="text-slate-400 mt-1">
+            Gestiona tus barcos, la galería de fotos y las experiencias a bordo.
+          </p>
         </div>
         <button onClick={openCreateModal} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg font-medium transition-all duration-200 shadow-[0_0_15px_rgba(37,99,235,0.4)] hover:shadow-[0_0_25px_rgba(37,99,235,0.6)] w-full sm:w-auto flex items-center justify-center gap-2">
           <Plus size={18} /> Añadir Barco
@@ -154,6 +161,7 @@ export default function BoatsPage() {
             <thead>
               <tr className="bg-white/5 text-slate-300 text-sm border-b border-white/10">
                 <th className="px-6 py-4 font-medium">Nombre del Barco</th>
+                <th className="px-6 py-4 font-medium">Galería</th>
                 <th className="px-6 py-4 font-medium">Capacidad</th>
                 <th className="px-6 py-4 font-medium">Precio Base</th>
                 <th className="px-6 py-4 font-medium">Estado</th>
@@ -168,9 +176,9 @@ export default function BoatsPage() {
               className="divide-y divide-white/5"
             >
               {loading ? (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-400">Cargando barcos...</td></tr>
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">Cargando barcos...</td></tr>
               ) : boats.length === 0 ? (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-400">No hay barcos registrados.</td></tr>
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">No hay barcos registrados.</td></tr>
               ) : (
                 <AnimatePresence>
                   {boats.map((boat) => (
@@ -179,8 +187,34 @@ export default function BoatsPage() {
                       variants={item}
                       className="hover:bg-white/5 transition-colors group"
                     >
-                      <td className="px-6 py-4 font-medium text-white flex items-center gap-2">
-                        <Ship size={16} className="text-blue-400" /> {boat.nombre}
+                      <td className="px-6 py-4 font-medium text-white">
+                        <div className="flex items-center gap-3">
+                          <div className="h-11 w-16 shrink-0 overflow-hidden rounded-lg border border-white/15 bg-white/5">
+                            {boat.imagenes?.[0] ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={boat.imagenes[0]}
+                                alt={`Portada de ${boat.nombre}`}
+                                className="h-full w-full object-cover"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <span className="flex h-full w-full items-center justify-center text-slate-500">
+                                <Ship size={16} />
+                              </span>
+                            )}
+                          </div>
+                          <span>{boat.nombre}</span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-slate-300">
+                        <span className="inline-flex items-center gap-1 text-xs font-medium">
+                          <Images size={13} className="text-slate-400" />
+                          {boat.imagenes?.length ?? 0} foto(s)
+                        </span>
+                        <span className="mt-0.5 block text-[11px] text-slate-500">
+                          {leerExperiencias(boat.experiencias).length} experiencia(s)
+                        </span>
                       </td>
                       <td className="px-6 py-4 text-slate-300">{boat.capacidad} personas</td>
                       <td className="px-6 py-4 text-slate-300">{boat.precio_base} €</td>
@@ -192,6 +226,9 @@ export default function BoatsPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                        <button onClick={() => setGestorBarco(boat)} className="text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors" title="Fotos y experiencias">
+                          <ImagePlus size={16} />
+                        </button>
                         <button onClick={() => openEditModal(boat)} className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors" title="Editar">
                           <Pencil size={16} />
                         </button>
@@ -244,6 +281,20 @@ export default function BoatsPage() {
             </form>
           </motion.div>
         </div>
+      )}
+
+      {/* GESTOR MULTIMEDIA (galería + experiencias del armador) */}
+      {gestorBarco && (
+        <GestorMultimedia
+          barco={{
+            id: gestorBarco.id,
+            nombre: gestorBarco.nombre,
+            imagenes: gestorBarco.imagenes ?? [],
+            experiencias: leerExperiencias(gestorBarco.experiencias),
+          }}
+          onClose={() => setGestorBarco(null)}
+          onSaved={fetchBoats}
+        />
       )}
     </div>
   );

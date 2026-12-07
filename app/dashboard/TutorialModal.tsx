@@ -9,12 +9,15 @@ import {
   Bell,
   Building2,
   CalendarCheck,
+  Camera,
   Check,
   CheckSquare,
   CircleDollarSign,
   FileText,
   Gift,
   HelpCircle,
+  ImagePlus,
+  Settings,
   Ship,
   Target,
   UserCog,
@@ -79,6 +82,13 @@ const PASOS: Record<RolGuia, Paso[]> = {
       icono: CircleDollarSign,
     },
     {
+      objetivo: "nav-config",
+      titulo: "Perfil y parámetros",
+      descripcion:
+        "Sube tu foto de perfil profesional y ajusta Stripe, políticas de cancelación y franjas horarias desde Configuración.",
+      icono: Settings,
+    },
+    {
       objetivo: "notificaciones",
       titulo: "Notificaciones",
       descripcion:
@@ -123,6 +133,13 @@ const PASOS: Record<RolGuia, Paso[]> = {
       icono: Gift,
     },
     {
+      objetivo: "nav-config",
+      titulo: "Tu foto de perfil",
+      descripcion:
+        "En «Mi Perfil y Foto» sube tu foto profesional: tu cliente la verá en la portada de la propuesta como su asesor personal.",
+      icono: Camera,
+    },
+    {
       objetivo: "notificaciones",
       titulo: "Notificaciones",
       descripcion:
@@ -140,10 +157,10 @@ const PASOS: Record<RolGuia, Paso[]> = {
     },
     {
       objetivo: "nav-boats",
-      titulo: "Flota",
+      titulo: "Flota y multimedia",
       descripcion:
-        "Da de alta tus barcos, su capacidad y su ficha, y controla qué unidades están activas.",
-      icono: Ship,
+        "Da de alta tus barcos y abre «Fotos y experiencias»: arrastra varias fotos a la vez, marca la portada principal y crea las experiencias que verá el cliente en su propuesta.",
+      icono: ImagePlus,
     },
     {
       objetivo: "nav-rates",
@@ -165,6 +182,13 @@ const PASOS: Record<RolGuia, Paso[]> = {
       descripcion:
         "Salidas del día con tripulación, check-in y saldo pendiente. También con vista Calendario mes/semana.",
       icono: CheckSquare,
+    },
+    {
+      objetivo: "nav-config",
+      titulo: "Tu foto de perfil",
+      descripcion:
+        "En «Mi Perfil y Foto» sube tu foto profesional y tus datos: aparece en el panel, en el equipo y en las propuestas que diseñas al cliente.",
+      icono: Camera,
     },
     {
       objetivo: "notificaciones",

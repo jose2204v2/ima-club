@@ -47,6 +47,7 @@ type Fila = {
   nombre: string;
   puesto: string | null;
   activo: boolean;
+  avatarUrl: string | null;
   documentos: Documento[];
   diasLibres: DiaLibre[];
 };
@@ -134,7 +135,10 @@ export default function TrabajadoresPage() {
     }
 
     const [usuariosRes, documentosRes, diasRes] = await Promise.all([
-      supabase.from("usuarios").select("id, first_name, last_name, email").in("id", usuarioIds),
+      supabase
+        .from("usuarios")
+        .select("id, first_name, last_name, email, avatar_url")
+        .in("id", usuarioIds),
       supabase
         .from("documentos_trabajador")
         .select("id, usuario_id, tipo, caduca_el")
@@ -161,6 +165,7 @@ export default function TrabajadoresPage() {
             "Trabajador",
           puesto: membresia.puesto,
           activo: membresia.activo,
+          avatarUrl: usuario?.avatar_url ?? null,
           documentos: documentos.filter((d) => d.usuario_id === membresia.usuario_id),
           diasLibres: dias.filter((d) => d.usuario_id === membresia.usuario_id),
         };
@@ -531,22 +536,38 @@ export default function TrabajadoresPage() {
               className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div>
-                  <p className="text-white font-semibold flex items-center gap-2">
-                    <UserCheck
-                      size={15}
-                      className={fila.activo ? "text-emerald-400" : "text-slate-500"}
-                    />
-                    {fila.nombre}
-                  </p>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {fila.puesto ?? "Sin puesto"} ·{" "}
-                    {fila.activo ? (
-                      <span className="text-emerald-400">activo</span>
+                <div className="flex items-center gap-3">
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 border-lux-champagne/60 bg-white ring-2 ring-white">
+                    {fila.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={fila.avatarUrl}
+                        alt={fila.nombre}
+                        className="h-full w-full object-cover"
+                      />
                     ) : (
-                      <span className="text-slate-500">inactivo</span>
+                      <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-lux-navy to-lux-sea font-display text-base font-semibold text-white">
+                        {fila.nombre.trim().charAt(0).toUpperCase() || "T"}
+                      </span>
                     )}
-                  </p>
+                  </div>
+                  <div>
+                    <p className="text-white font-semibold flex items-center gap-2">
+                      <UserCheck
+                        size={15}
+                        className={fila.activo ? "text-emerald-400" : "text-slate-500"}
+                      />
+                      {fila.nombre}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {fila.puesto ?? "Sin puesto"} ·{" "}
+                      {fila.activo ? (
+                        <span className="text-emerald-400">activo</span>
+                      ) : (
+                        <span className="text-slate-500">inactivo</span>
+                      )}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"

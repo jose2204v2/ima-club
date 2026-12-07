@@ -42,7 +42,11 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
   const [{ data: barco }, { data: propuesta }, { data: cliente }, { data: franja }] =
     await Promise.all([
       reserva.barco_id
-        ? admin.from('barcos').select('nombre, capacidad').eq('id', reserva.barco_id).maybeSingle()
+        ? admin
+            .from('barcos')
+            .select('nombre, capacidad, imagenes')
+            .eq('id', reserva.barco_id)
+            .maybeSingle()
         : Promise.resolve({ data: null }),
       reserva.proposal_id
         ? admin
@@ -96,7 +100,12 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
       : reserva.clave_franja;
 
   return (
-    <Contenedor titulo={agencia?.nombre ?? 'Boarding pass'} color={agencia?.brand_color ?? '#0284C7'}>
+    <Contenedor
+      titulo={agencia?.nombre ?? 'Boarding pass'}
+      color={agencia?.brand_color ?? '#0284C7'}
+      foto={barco?.imagenes?.[0] ?? null}
+      subtitulo={barco?.nombre ?? null}
+    >
       <div
         className={`mb-4 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold ${
           valido
@@ -150,10 +159,14 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
 function Contenedor({
   titulo,
   color = '#0284C7',
+  foto = null,
+  subtitulo = null,
   children,
 }: {
   titulo: string;
   color?: string;
+  foto?: string | null;
+  subtitulo?: string | null;
   children: React.ReactNode;
 }) {
   return (
@@ -161,9 +174,33 @@ function Contenedor({
       <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full bg-lux-turquoise/12 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-lux-champagne/18 blur-3xl" />
       <div className="card-luxury relative w-full max-w-sm overflow-hidden">
-        <div className="p-5 text-center text-white" style={{ backgroundColor: color }}>
-          <Anchor size={24} className="mx-auto mb-2" />
-          <h1 className="font-display text-lg font-semibold tracking-tight">{titulo}</h1>
+        <div
+          className="relative overflow-hidden p-5 text-center text-white"
+          style={{ backgroundColor: color }}
+        >
+          {foto ? (
+            <>
+              {/* Foto principal del barco (galería del armador, Fase 5) */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={foto}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 h-full w-full object-cover"
+                loading="eager"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/45 to-black/25" />
+            </>
+          ) : null}
+          <div className="relative">
+            <Anchor size={24} className="mx-auto mb-2" />
+            <h1 className="font-display text-lg font-semibold tracking-tight">{titulo}</h1>
+            {subtitulo ? (
+              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-white/85">
+                {subtitulo}
+              </p>
+            ) : null}
+          </div>
         </div>
         <div className="p-5">{children}</div>
       </div>

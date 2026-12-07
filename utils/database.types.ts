@@ -154,7 +154,8 @@ export type Database = {
           capacidad: number
           precio_base: number
           descripcion: string | null
-          imagenes: Json | null
+          imagenes: string[]
+          experiencias: Json
           activo: boolean | null
           created_at: string | null
         }
@@ -165,7 +166,8 @@ export type Database = {
           capacidad: number
           precio_base: number
           descripcion?: string | null
-          imagenes?: Json | null
+          imagenes?: string[]
+          experiencias?: Json
           activo?: boolean | null
           created_at?: string | null
         }
@@ -176,7 +178,8 @@ export type Database = {
           capacidad?: number
           precio_base?: number
           descripcion?: string | null
-          imagenes?: Json | null
+          imagenes?: string[]
+          experiencias?: Json
           activo?: boolean | null
           created_at?: string | null
         }
@@ -1796,6 +1799,7 @@ export type Database = {
           email: string | null
           locale: string
           updated_at: string
+          avatar_url: string | null
         }
         Insert: {
           id?: string
@@ -1808,6 +1812,7 @@ export type Database = {
           email?: string | null
           locale?: string
           updated_at?: string
+          avatar_url?: string | null
         }
         Update: {
           id?: string
@@ -1820,6 +1825,7 @@ export type Database = {
           email?: string | null
           locale?: string
           updated_at?: string
+          avatar_url?: string | null
         }
         Relationships: []
       }

@@ -62,7 +62,7 @@ export async function obtenerContextoSesion(): Promise<ContextoSesion | null> {
 
   const { data: perfil } = await supabase
     .from('usuarios')
-    .select('id, first_name, last_name, email, role')
+    .select('id, first_name, last_name, email, role, avatar_url')
     .eq('id', usuarioId)
     .maybeSingle();
 
@@ -102,6 +102,7 @@ export async function obtenerContextoSesion(): Promise<ContextoSesion | null> {
     email: perfil?.email ?? user.email ?? null,
     rol: perfil?.role ?? 'cliente',
     esAdminPlataforma: perfil?.role === 'admin',
+    avatarUrl: perfil?.avatar_url ?? null,
     membresias: ordenadas,
     empresaActivaId: empresaActiva?.empresaId ?? null,
     empresaActiva,

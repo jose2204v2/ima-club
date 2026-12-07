@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Bot, Copy, LoaderCircle, Sparkles, Wand2, X } from 'lucide-react';
+import { Bot, Copy, LoaderCircle, Ship, Sparkles, Wand2, X } from 'lucide-react';
 import { createClient } from '@/utils/client';
 import { consultarBarcosDisponibles } from '@/app/actions/disponibilidad';
 import { consultarFranjasDisponibles } from '@/app/actions/franjas';
@@ -52,6 +52,8 @@ export default function ConvertirPropuestaDrawer({
 
   const [franjas, setFranjas] = useState<FranjaHoraria[]>(FRANJAS_POR_DEFECTO);
   const [barcos, setBarcos] = useState<BarcoOpcion[]>([]);
+  // Portadas reales de la flota (bucket `barcos-media`) para el selector visual.
+  const [portadas, setPortadas] = useState<Record<string, string | null>>({});
   const [tarifas, setTarifas] = useState<Rate[]>([]);
   const [cargandoBarcos, setCargandoBarcos] = useState(false);
   const [sugiriendo, setSugiriendo] = useState(false);
@@ -70,6 +72,24 @@ export default function ConvertirPropuestaDrawer({
   useEffect(() => {
     cargarTarifas();
   }, [cargarTarifas]);
+
+  // Portada de cada barco visible bajo RLS (galería del armador, Fase 5).
+  useEffect(() => {
+    let activo = true;
+    const cargarPortadas = async () => {
+      const { data } = await supabase.from("barcos").select("id, imagenes");
+      if (!activo || !data) return;
+      const mapa: Record<string, string | null> = {};
+      data.forEach((barco) => {
+        mapa[barco.id] = barco.imagenes?.[0] ?? null;
+      });
+      setPortadas(mapa);
+    };
+    cargarPortadas();
+    return () => {
+      activo = false;
+    };
+  }, [supabase]);
 
   // Flota autorizada por los acuerdos y libre en esa fecha + franja.
   useEffect(() => {
@@ -455,6 +475,45 @@ export default function ConvertirPropuestaDrawer({
                   </option>
                 ))}
               </select>
+
+              {barcos.length > 0 && (
+                <div className="custom-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
+                  {barcos.map((barco) => {
+                    const foto = portadas[barco.id];
+                    const activo = barcoId === barco.id;
+                    return (
+                      <button
+                        key={barco.id}
+                        type="button"
+                        onClick={() => elegirBarco(barco.id)}
+                        title={barco.nombre}
+                        className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
+                          activo
+                            ? "border-lux-turquoise ring-2 ring-lux-turquoise/30"
+                            : "border-slate-900/10 hover:border-lux-champagne/70"
+                        }`}
+                      >
+                        {foto ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={foto}
+                            alt={`Portada de ${barco.nombre}`}
+                            className="h-full w-full object-cover"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-400">
+                            <Ship size={16} />
+                          </span>
+                        )}
+                        <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-[9px] font-semibold text-white">
+                          {barco.nombre}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

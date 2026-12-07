@@ -38,3 +38,22 @@ export type PortalReserva = {
   estado: string;
   total: number;
 } | null;
+
+/** Foto de la galería del barco (bucket `barcos-media`) — Fase 5. */
+export type PortalGaleria = string[];
+
+/** Experiencia a bordo (`barcos.experiencias`) que el armador quiere mostrar. */
+export type PortalExperiencia = {
+  titulo: string;
+  descripcion: string;
+  imagenUrl: string | null;
+};
+
+/**
+ * Asesor que firma la propuesta: la foto editorial «diseñada para ti» de la
+ * cabecera. Nunca incluye datos internos (comisiones, tarifas del armador).
+ */
+export type PortalAsesor = {
+  nombre: string;
+  avatarUrl: string | null;
+} | null;

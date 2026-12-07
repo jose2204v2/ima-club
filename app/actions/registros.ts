@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/utils/server';
+import type { Json } from '@/utils/database.types';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { tieneTipo } from '@/utils/sesion';
 import { esTelefonoInternacionalValido, limpiarTelefono } from '@/utils/telefonos';
@@ -242,6 +243,84 @@ export async function crearLead(
 
   revalidatePath('/dashboard/leads');
   return { ok: true, data: { leadId: data.id } };
+}
+
+/** Experiencia a bordo editable desde Flota (Fase 5, `barcos.experiencias`). */
+const experienciaSchema = z.object({
+  titulo: z.string().trim().min(2, 'Cada experiencia necesita un título').max(120),
+  descripcion: z.string().trim().max(600, 'La descripción es demasiado larga').default(''),
+  imagenUrl: z
+    .string()
+    .trim()
+    .max(1024, 'La URL de la imagen es demasiado larga')
+    .nullable()
+    .default(null),
+});
+
+const multimediaSchema = z.object({
+  barcoId: uuidSchema,
+  imagenes: z
+    .array(z.string().trim().min(1).max(1024))
+    .max(20, 'Máximo 20 fotos por barco')
+    .default([]),
+  experiencias: z.array(experienciaSchema).max(12, 'Máximo 12 experiencias').default([]),
+});
+
+export type ExperienciaBarcoInput = z.input<typeof experienciaSchema>;
+export type MultimediaBarcoInput = z.input<typeof multimediaSchema>;
+
+/**
+ * Guarda la galería y las experiencias del barco (Fase 5, v3 §4 #7).
+ *
+ * El armador sube las fotos desde el navegador al bucket `barcos-media` (la
+ * política RLS de Storage le deja escribir solo en su carpeta); esta acción
+ * valida con Zod y persiste las URLs **ya ordenadas** en `barcos.imagenes`
+ * (`text[]`, el primer elemento es la portada) y las experiencias en
+ * `barcos.experiencias`. Se usa el cliente de servidor con cookies: el RLS de
+ * `barcos` limita la escritura a los miembros de la empresa armadora.
+ */
+export async function guardarMultimediaBarco(
+  input: MultimediaBarcoInput
+): Promise<ResultadoAccion<{ barcoId: string; imagenes: string[] }>> {
+  const parsed = multimediaSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const supabase = await createClient();
+
+  const { data: barco, error: barcoError } = await supabase
+    .from('barcos')
+    .select('id, empresa_id')
+    .eq('id', parsed.data.barcoId)
+    .maybeSingle();
+
+  if (barcoError) return { ok: false, error: barcoError.message };
+  if (!barco) return { ok: false, error: 'No tienes acceso a este barco.' };
+
+  const esDeMiEmpresa = contexto.membresias.some((m) => m.empresaId === barco.empresa_id);
+  if (!esDeMiEmpresa && !contexto.esAdminPlataforma) {
+    return { ok: false, error: 'Solo el armador puede editar la multimedia de su flota.' };
+  }
+
+  const experiencias: Json = parsed.data.experiencias.map((experiencia) => ({
+    titulo: experiencia.titulo,
+    descripcion: experiencia.descripcion ?? '',
+    imagen_url: experiencia.imagenUrl ?? null,
+  }));
+
+  const { error } = await supabase
+    .from('barcos')
+    .update({ imagenes: parsed.data.imagenes, experiencias })
+    .eq('id', parsed.data.barcoId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/boats');
+  revalidatePath('/dashboard/proposals');
+
+  return { ok: true, data: { barcoId: parsed.data.barcoId, imagenes: parsed.data.imagenes } };
 }
 
 /**

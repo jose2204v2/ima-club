@@ -6,7 +6,7 @@ import type { Database } from "@/utils/database.types";
 import ChatModal from "./components/ChatModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { toast } from "sonner"; 
-import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock } from "lucide-react"; 
+import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock, Ship } from "lucide-react"; 
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
 import { crearPropuesta } from "@/app/actions/registros";
@@ -17,7 +17,7 @@ import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
 type Client = Pick<Row<"clientes">, "id" | "nombre" | "apellidos">;
-type Boat = Pick<Row<"barcos">, "id" | "nombre">;
+type Boat = Pick<Row<"barcos">, "id" | "nombre"> & { imagenes?: string[] | null };
 type Proposal = Row<"propuestas"> & {
   clientes: { nombre: string; apellidos: string } | null;
   barcos: { nombre: string } | null;
@@ -110,7 +110,7 @@ export default function ProposalsPage() {
     const [propRes, cliRes, boatRes, ratesRes, tbcRes] = await Promise.all([
       supabase.from("propuestas").select(`*, clientes (nombre, apellidos), barcos (nombre)`).order("created_at", { ascending: false }),
       supabase.from("clientes").select("id, nombre, apellidos"),
-      supabase.from("barcos").select("id, nombre"),
+      supabase.from("barcos").select("id, nombre, imagenes"),
       supabase.from("tarifas").select(`*, temporadas (name, start_date, end_date)`),
       supabase
         .from("disponibilidad")
@@ -485,6 +485,45 @@ export default function ProposalsPage() {
                     <p className="mt-1 text-[11px] text-slate-500">
                       {availableBoatIds.size} barco(s) de tus acuerdos libres para {timeSlot}.
                     </p>
+                  )}
+                  {boats.length > 0 && (
+                    <div className="custom-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
+                      {boats.map((b) => {
+                        const ocupado = availableBoatIds !== null && !availableBoatIds.has(b.id);
+                        const activo = selectedBoat === b.id;
+                        return (
+                          <button
+                            key={b.id}
+                            type="button"
+                            disabled={ocupado}
+                            onClick={() => setSelectedBoat(b.id)}
+                            title={ocupado ? `${b.nombre} (ocupado)` : b.nombre}
+                            className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
+                              activo
+                                ? "border-lux-turquoise ring-2 ring-lux-turquoise/30"
+                                : "border-white/15 hover:border-lux-champagne/60"
+                            } ${ocupado ? "opacity-40" : ""}`}
+                          >
+                            {b.imagenes?.[0] ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={b.imagenes[0]}
+                                alt={`Portada de ${b.nombre}`}
+                                className="h-full w-full object-cover"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <span className="flex h-full w-full items-center justify-center bg-white/5 text-slate-400">
+                                <Ship size={16} />
+                              </span>
+                            )}
+                            <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-1 py-0.5 text-[9px] font-semibold text-white">
+                              {b.nombre}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
                 <div>

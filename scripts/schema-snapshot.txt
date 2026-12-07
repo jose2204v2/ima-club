@@ -18,7 +18,7 @@
 acuerdos_agencia|id:uuid:=,armador_id:uuid:!,agencia_id:uuid:!,barcos:arr:uuid:?,flota_completa:bool:=,pct_comision:numeric:?,base_comisionable:text:?,conceptos_excluidos:arr:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
 asignaciones|id:uuid:=,reserva_id:uuid:!,usuario_id:uuid:!,puesto:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
 automatizaciones_log|id:uuid:=,tipo_evento:text:!,entidad_tipo:text:!,entidad_id:uuid:!,destinatario_email:text:?,estado:text:=,detalle:Json:=,ejecutado_el:timestamptz:=
-barcos|id:uuid:=,empresa_id:uuid:?,nombre:text:!,capacidad:int4:!,precio_base:numeric:!,descripcion:text:?,imagenes:Json:?,activo:bool:?,created_at:timestamptz:?
+barcos|id:uuid:=,empresa_id:uuid:?,nombre:text:!,capacidad:int4:!,precio_base:numeric:!,descripcion:text:?,imagenes:arr:text:=,experiencias:Json:=,activo:bool:?,created_at:timestamptz:?
 cambios_operativos|id:uuid:=,reserva_id:uuid:?,descripcion:text:!,solicitado_por:uuid:?,aprobado_por:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=
 clientes|id:uuid:=,nombre:text:!,apellidos:text:!,email:text:?,phone:text:?,nationality:text:?,documento:text:?,consentimiento_rgpd:bool:?,created_at:timestamptz:?,agencia_propietaria_id:uuid:?
 comisiones|id:uuid:=,reserva_id:uuid:?,agency_id:uuid:?,owner_id:uuid:?,porcentaje:numeric:?,base_amount:numeric:?,commission_amount:numeric:?,created_at:timestamptz:?,estado:text:=,pagada_el:timestamptz:?,referencia:text:?,pagada_por:uuid:?,confirmada_el:timestamptz:?
@@ -52,7 +52,7 @@ reservas|id:uuid:=,proposal_id:uuid:?,cliente_id:uuid:?,barco_id:uuid:?,fecha:da
 tareas|id:uuid:=,reservation_id:uuid:?,usuario_id:uuid:?,description:text:?,due_date:timestamptz:?,status:enum:task_status:?,created_at:timestamptz:?
 tarifas|id:uuid:=,barco_id:uuid:?,temporada_id:uuid:?,duracion_horas:numeric:!,price:numeric:!,discount_pct:numeric:?,created_at:timestamptz:?,route:text:=
 temporadas|id:uuid:=,name:text:!,start_date:date:?,end_date:date:?,created_at:timestamptz:?
-usuarios|id:uuid:=,auth_id:uuid:?,role:enum:user_role:!,first_name:text:?,last_name:text:?,phone:text:?,created_at:timestamptz:?,email:text:?,locale:text:=,updated_at:timestamptz:=
+usuarios|id:uuid:=,auth_id:uuid:?,role:enum:user_role:!,first_name:text:?,last_name:text:?,phone:text:?,created_at:timestamptz:?,email:text:?,locale:text:=,updated_at:timestamptz:=,avatar_url:text:?
 
 [ENUMS]
 boat_status|disponible,reservado,tbc,bloqueado

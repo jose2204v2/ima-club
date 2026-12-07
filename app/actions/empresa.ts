@@ -168,6 +168,69 @@ export async function cambiarActivoMembresia(
   return { ok: true, data: { membresiaId, activo } };
 }
 
+const urlFotoSchema = z
+  .string()
+  .trim()
+  .max(1024, 'La URL de la foto es demasiado larga')
+  .refine(
+    (valor) => valor === '' || /^https?:\/\//i.test(valor),
+    'La foto debe ser una URL válida del almacenamiento'
+  )
+  .nullable();
+
+const perfilFotoSchema = z.object({
+  avatarUrl: urlFotoSchema,
+  nombre: z.string().trim().max(80, 'El nombre es demasiado largo').optional(),
+  apellidos: z.string().trim().max(120, 'Los apellidos son demasiado largos').optional(),
+});
+
+export type PerfilFotoInput = z.input<typeof perfilFotoSchema>;
+
+/**
+ * Foto de perfil profesional del usuario autenticado (Fase 5, v3 §3.2–§3.3).
+ *
+ * Guarda `usuarios.avatar_url` (URL pública del bucket `avatares`) y, si llegan,
+ * el nombre y los apellidos del perfil (`first_name` / `last_name`, las columnas
+ * de nombre completo de `usuarios`). El RLS de `usuarios` solo permite editar la
+ * fila propia, así que basta el cliente de servidor con cookies: no se usa la
+ * service role. `revalidatePath` del layout refresca el avatar del shell.
+ */
+export async function actualizarAvatarPerfil(
+  input: PerfilFotoInput
+): Promise<ResultadoAccion<{ avatarUrl: string | null }>> {
+  const parsed = perfilFotoSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const avatarUrl =
+    parsed.data.avatarUrl && parsed.data.avatarUrl !== '' ? parsed.data.avatarUrl : null;
+
+  const cambios: { avatar_url: string | null; first_name?: string; last_name?: string | null } = {
+    avatar_url: avatarUrl,
+  };
+
+  if (parsed.data.nombre) cambios.first_name = parsed.data.nombre;
+  if (typeof parsed.data.apellidos === 'string') {
+    cambios.last_name = parsed.data.apellidos === '' ? null : parsed.data.apellidos;
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('usuarios')
+    .update(cambios)
+    .eq('id', contexto.usuarioId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard', 'layout');
+  revalidatePath('/dashboard/config');
+  revalidatePath('/dashboard/trabajadores');
+
+  return { ok: true, data: { avatarUrl } };
+}
+
 const tramoSchema = z.object({
   diasAntes: z.number().int().min(0, 'Los días no pueden ser negativos').max(365),
   porcentaje: z.number().min(0).max(100),

@@ -27,6 +27,8 @@ export type ContextoSesion = {
   email: string | null;
   rol: Database['public']['Enums']['user_role'];
   esAdminPlataforma: boolean;
+  /** Foto de perfil profesional del usuario (`usuarios.avatar_url`, Fase 5). */
+  avatarUrl: string | null;
   membresias: MembresiaEmpresa[];
   empresaActivaId: string | null;
   empresaActiva: MembresiaEmpresa | null;

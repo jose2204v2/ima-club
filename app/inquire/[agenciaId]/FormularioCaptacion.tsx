@@ -4,6 +4,12 @@ import { useEffect, useState } from 'react';
 import { Anchor, CheckCircle2, LoaderCircle, Send } from 'lucide-react';
 import { enviarSolicitudLead } from './actions';
 import { FRANJAS_PREFERIDAS } from '@/utils/leads';
+import {
+  PREFIJOS_TELEFONO,
+  PREFIJO_TELEFONO_POR_DEFECTO,
+  componerTelefono,
+  type PrefijoTelefono,
+} from '@/utils/telefonos';
 
 /**
  * Formulario público de captación (v3 §5.2 paso 1).
@@ -13,6 +19,9 @@ import { FRANJAS_PREFERIDAS } from '@/utils/leads';
 const LABEL = 'mb-1.5 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500';
 const CAMPO =
   'w-full rounded-xl border border-slate-900/12 bg-white px-4 py-3 text-sm text-lux-ink outline-none transition-colors placeholder:text-slate-400 focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20';
+/** Igual que `CAMPO` pero con ancho fijo: no lleva `w-full` para no competir. */
+const CAMPO_PREFIJO =
+  'w-[7.5rem] shrink-0 rounded-xl border border-slate-900/12 bg-white px-3 py-3 text-sm font-semibold text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20';
 
 export default function FormularioCaptacion({
   agenciaId,
@@ -25,6 +34,10 @@ export default function FormularioCaptacion({
 }) {
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
+  // Teléfono internacional: el cliente elige su prefijo y escribe el número.
+  const [prefijoTelefono, setPrefijoTelefono] = useState<PrefijoTelefono>(
+    PREFIJO_TELEFONO_POR_DEFECTO
+  );
   const [telefono, setTelefono] = useState('');
   const [fecha, setFecha] = useState('');
   const [personas, setPersonas] = useState('2');
@@ -54,7 +67,7 @@ export default function FormularioCaptacion({
       agenciaId,
       nombre,
       email,
-      telefono,
+      telefono: componerTelefono(prefijoTelefono, telefono),
       fecha,
       personas: Number(personas) || 1,
       franja: franja as (typeof FRANJAS_PREFERIDAS)[number]['valor'],
@@ -129,16 +142,35 @@ export default function FormularioCaptacion({
           <label className={LABEL} htmlFor="telefono">
             Teléfono / WhatsApp
           </label>
-          <input
-            id="telefono"
-            type="tel"
-            required
-            autoComplete="tel"
-            value={telefono}
-            onChange={(e) => setTelefono(e.target.value)}
-            placeholder="+34 600 000 000"
-            className={CAMPO}
-          />
+          <div className="flex gap-2">
+            <select
+              id="prefijo-telefono"
+              aria-label="Prefijo internacional"
+              value={prefijoTelefono}
+              onChange={(e) => setPrefijoTelefono(e.target.value as PrefijoTelefono)}
+              className={CAMPO_PREFIJO}
+            >
+              {PREFIJOS_TELEFONO.map((opcion) => (
+                <option key={opcion.valor} value={opcion.valor}>
+                  {opcion.etiqueta}
+                </option>
+              ))}
+            </select>
+            <input
+              id="telefono"
+              type="tel"
+              required
+              autoComplete="tel"
+              inputMode="tel"
+              value={telefono}
+              onChange={(e) => setTelefono(e.target.value)}
+              placeholder={prefijoTelefono === 'otro' ? '+44 7700 900123' : '600 000 000'}
+              className={CAMPO}
+            />
+          </div>
+          <p className="mt-1 text-[11px] text-slate-500">
+            Elige tu país y escribe el número: te escribimos por WhatsApp.
+          </p>
         </div>
       </div>
 

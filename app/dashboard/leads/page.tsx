@@ -13,6 +13,12 @@ import {
 } from "lucide-react";
 import ConvertirPropuestaDrawer from "./components/ConvertirPropuestaDrawer";
 import type { ContextoSesion } from "@/utils/sesion";
+import {
+  PREFIJOS_TELEFONO,
+  PREFIJO_TELEFONO_POR_DEFECTO,
+  componerTelefono,
+  type PrefijoTelefono,
+} from "@/utils/telefonos";
 
 type Lead = Database["public"]["Tables"]["leads"]["Row"];
 
@@ -49,6 +55,8 @@ export default function LeadsPage() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  // Teléfono internacional: prefijo elegido + número nacional (Fase 4).
+  const [phonePrefijo, setPhonePrefijo] = useState<PrefijoTelefono>(PREFIJO_TELEFONO_POR_DEFECTO);
   const [phone, setPhone] = useState("");
   const [source, setSource] = useState("Instagram");
   const [budget, setBudget] = useState("");
@@ -106,7 +114,7 @@ export default function LeadsPage() {
       nombre: firstName,
       apellidos: lastName,
       email,
-      telefono: phone,
+      telefono: componerTelefono(phonePrefijo, phone),
       origen: source,
       presupuesto: budget ? Number(budget) : null,
       personas,
@@ -116,6 +124,7 @@ export default function LeadsPage() {
 
     if (resultado.ok) {
       setFirstName(""); setLastName(""); setEmail(""); setPhone("");
+      setPhonePrefijo(PREFIJO_TELEFONO_POR_DEFECTO);
       setBudget(""); setPersonas(""); setFecha(""); setDuracion("");
       setIsModalOpen(false);
       await fetchLeads();
@@ -328,7 +337,28 @@ export default function LeadsPage() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
-                <input type="tel" placeholder="Teléfono" value={phone} onChange={e => setPhone(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
+                <div className="flex gap-2">
+                  <select
+                    aria-label="Prefijo internacional"
+                    value={phonePrefijo}
+                    onChange={e => setPhonePrefijo(e.target.value as PrefijoTelefono)}
+                    className="w-[7.5rem] shrink-0 bg-white/5 text-white px-3 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none"
+                  >
+                    {PREFIJOS_TELEFONO.map((opcion) => (
+                      <option key={opcion.valor} value={opcion.valor} className="bg-slate-800">
+                        {opcion.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    placeholder={phonePrefijo === 'otro' ? '+44 7700 900123' : '600 000 000'}
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <input type="text" placeholder="Nº Personas" value={personas} onChange={e => setPersonas(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />

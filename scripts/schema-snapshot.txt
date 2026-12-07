@@ -23,7 +23,7 @@ cambios_operativos|id:uuid:=,reserva_id:uuid:?,descripcion:text:!,solicitado_por
 clientes|id:uuid:=,nombre:text:!,apellidos:text:!,email:text:?,phone:text:?,nationality:text:?,documento:text:?,consentimiento_rgpd:bool:?,created_at:timestamptz:?,agencia_propietaria_id:uuid:?
 comisiones|id:uuid:=,reserva_id:uuid:?,agency_id:uuid:?,owner_id:uuid:?,porcentaje:numeric:?,base_amount:numeric:?,commission_amount:numeric:?,created_at:timestamptz:?,estado:text:=,pagada_el:timestamptz:?,referencia:text:?,pagada_por:uuid:?,confirmada_el:timestamptz:?
 config_armador|id:uuid:=,empresa_id:uuid:!,pct_deposito:numeric:=,minutos_tbc:int4:=,politica_cancelacion_id:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=
-config_plataforma|id:int2:=,tasa_reserva:numeric:=,pct_comision_extras:numeric:?,quien_asume_stripe:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
+config_plataforma|id:int2:=,tasa_reserva:numeric:=,pct_comision_extras:numeric:?,quien_asume_stripe:text:?,tipo_tasa_reserva:text:=,pct_tasa_reserva:numeric:=,created_at:timestamptz:=,updated_at:timestamptz:=
 contratos|id:uuid:=,reservation_id:uuid:?,document_url:text:?,signed_at:timestamptz:?,version:text:?,created_at:timestamptz:?,status:text:?,signed_by:text:?
 conversaciones|id:uuid:=,propuesta_id:uuid:?,client_id:uuid:?,channel:text:?,created_at:timestamptz:?,agent_last_read_at:timestamptz:?
 dias_libres|id:uuid:=,usuario_id:uuid:!,empresa_id:uuid:!,fecha_desde:date:!,fecha_hasta:date:!,created_at:timestamptz:=,updated_at:timestamptz:=

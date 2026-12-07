@@ -410,6 +410,8 @@ export type Database = {
           tasa_reserva: number
           pct_comision_extras: number | null
           quien_asume_stripe: string | null
+          tipo_tasa_reserva: string
+          pct_tasa_reserva: number
           created_at: string
           updated_at: string
         }
@@ -418,6 +420,8 @@ export type Database = {
           tasa_reserva?: number
           pct_comision_extras?: number | null
           quien_asume_stripe?: string | null
+          tipo_tasa_reserva?: string
+          pct_tasa_reserva?: number
           created_at?: string
           updated_at?: string
         }
@@ -426,6 +430,8 @@ export type Database = {
           tasa_reserva?: number
           pct_comision_extras?: number | null
           quien_asume_stripe?: string | null
+          tipo_tasa_reserva?: string
+          pct_tasa_reserva?: number
           created_at?: string
           updated_at?: string
         }

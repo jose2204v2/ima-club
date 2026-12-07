@@ -39,6 +39,18 @@ export const QUIEN_ASUME_STRIPE = [
 ] as const;
 export type QuienAsumeStripe = (typeof QUIEN_ASUME_STRIPE)[number]['valor'];
 
+/**
+ * Cómo se cobra la tasa de plataforma por reserva (v3 §4 #33, §6.2–§6.3):
+ * importe fijo en euros o porcentaje de (precio base del barco + margen de
+ * agencia). Nunca se fija en el código: se guarda en `config_plataforma`.
+ */
+export const TIPOS_TASA_RESERVA = [
+  { valor: 'fijo', etiqueta: 'Monto fijo (€)' },
+  { valor: 'porcentaje', etiqueta: 'Porcentaje (%)' },
+] as const;
+export const TIPOS_TASA_RESERVA_VALORES = ['fijo', 'porcentaje'] as const;
+export type TipoTasaReserva = (typeof TIPOS_TASA_RESERVA)[number]['valor'];
+
 /** Permisos activables por persona (v3 §3.3). */
 export const PERMISOS_EMPRESA = [
   { clave: 'ver_comisiones', etiqueta: 'Ver comisiones y liquidaciones' },

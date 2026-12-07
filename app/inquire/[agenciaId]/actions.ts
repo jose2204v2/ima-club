@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { limitar, obtenerIp } from '@/utils/rate-limit';
 import { FRANJAS_PREFERIDAS_VALORES, dividirNombreCompleto } from '@/utils/leads';
+import { esTelefonoInternacionalValido, limpiarTelefono } from '@/utils/telefonos';
 
 /**
  * Formulario público de captación de leads por agencia (v3 §5.2 paso 1).
@@ -41,15 +42,21 @@ const emailSchema = z
     'El email no tiene un formato válido'
   );
 
+const telefonoSchema = z
+  .string()
+  .trim()
+  .min(7, 'Necesitamos un teléfono o WhatsApp de contacto con prefijo internacional')
+  .max(40, 'El teléfono es demasiado largo')
+  .refine(
+    esTelefonoInternacionalValido,
+    'Escribe el teléfono con prefijo internacional (7 a 20 caracteres, p. ej. +34 600 000 000)'
+  );
+
 const solicitudSchema = z.object({
   agenciaId: uuidSchema,
   nombre: z.string().trim().min(2, 'Dinos tu nombre').max(120, 'El nombre es demasiado largo'),
   email: emailSchema,
-  telefono: z
-    .string()
-    .trim()
-    .min(6, 'Necesitamos un teléfono o WhatsApp de contacto')
-    .max(40, 'El teléfono es demasiado largo'),
+  telefono: telefonoSchema,
   fecha: z.union([fechaSchema, z.literal('')]).optional().default(''),
   personas: z.coerce
     .number()
@@ -78,6 +85,9 @@ export async function enviarSolicitudLead(
 
   const { agenciaId, nombre, email, telefono, fecha, personas, franja, notas, trampa } =
     parsed.data;
+
+  // Se guarda siempre en formato internacional `+<prefijo><dígitos>`.
+  const telefonoLimpio = limpiarTelefono(telefono);
 
   // Bot: respondemos como si se hubiera enviado para no dar pistas.
   if (trampa) {
@@ -137,7 +147,7 @@ export async function enviarSolicitudLead(
       first_name: pila,
       last_name: apellidos || null,
       email,
-      phone: telefono,
+      phone: telefonoLimpio,
       source: 'formulario_web',
       status: 'nuevo',
       personas: String(personas),
@@ -165,7 +175,7 @@ export async function enviarSolicitudLead(
       `${personas} pax`,
       franja,
       fecha ? `para el ${fecha}` : 'sin fecha cerrada',
-      telefono,
+      telefonoLimpio,
     ].join(' · ');
 
     const { error: avisoError } = await admin.from('notificaciones').insert(

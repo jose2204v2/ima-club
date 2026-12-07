@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { tieneTipo } from '@/utils/sesion';
+import { esTelefonoInternacionalValido, limpiarTelefono } from '@/utils/telefonos';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -42,6 +43,22 @@ const emailOpcional = z
     'El email no tiene un formato válido'
   );
 
+/**
+ * Teléfono internacional opcional (Fase 4): vacío o `+<prefijo><dígitos>` con
+ * 7–20 caracteres. Lo usan clientes y leads del CRM; la captación pública
+ * (`/inquire/[agenciaId]`) usa el mismo criterio con el campo obligatorio.
+ */
+const telefonoOpcional = z
+  .string()
+  .trim()
+  .max(40, 'El teléfono es demasiado largo')
+  .refine(
+    (valor) => valor === '' || esTelefonoInternacionalValido(valor),
+    'Escribe el teléfono con prefijo internacional (7 a 20 caracteres, p. ej. +34 600 000 000)'
+  )
+  .optional()
+  .default('');
+
 const barcoSchema = z.object({
   nombre: z.string().trim().min(2, 'El nombre del barco es obligatorio').max(120),
   capacidad: z.number().int().min(1, 'La capacidad debe ser mayor que 0').max(500),
@@ -53,7 +70,7 @@ const clienteSchema = z.object({
   nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(120),
   apellidos: z.string().trim().min(1, 'Los apellidos son obligatorios').max(160),
   email: emailOpcional,
-  telefono: z.string().trim().max(40).default(''),
+  telefono: telefonoOpcional,
   // Solo se marca a `true` cuando el origen es un formulario con consentimiento
   // explícito (p. ej. la captación pública `/inquire/[agenciaId]`).
   consentimientoRgpd: z.boolean().default(false),
@@ -63,7 +80,7 @@ const leadSchema = z.object({
   nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(120),
   apellidos: z.string().trim().max(160).default(''),
   email: emailOpcional.default(''),
-  telefono: z.string().trim().max(40).default(''),
+  telefono: telefonoOpcional,
   origen: z.string().trim().max(60).default('manual'),
   presupuesto: z.number().min(0).max(10_000_000).nullable().default(null),
   personas: z.string().trim().max(40).default(''),
@@ -167,7 +184,7 @@ export async function crearCliente(
       nombre: parsed.data.nombre,
       apellidos: parsed.data.apellidos,
       email: textoONull(parsed.data.email),
-      phone: textoONull(parsed.data.telefono),
+      phone: textoONull(limpiarTelefono(parsed.data.telefono)),
       consentimiento_rgpd: parsed.data.consentimientoRgpd,
     })
     .select('id')
@@ -209,7 +226,7 @@ export async function crearLead(
       first_name: parsed.data.nombre,
       last_name: textoONull(parsed.data.apellidos),
       email: textoONull(parsed.data.email),
-      phone: textoONull(parsed.data.telefono),
+      phone: textoONull(limpiarTelefono(parsed.data.telefono)),
       source: parsed.data.origen,
       status: 'nuevo',
       budget: parsed.data.presupuesto,

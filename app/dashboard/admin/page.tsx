@@ -42,7 +42,7 @@ export default async function AdminPage() {
         .order('created_at', { ascending: false }),
       admin
         .from('config_plataforma')
-        .select('tasa_reserva, pct_comision_extras, quien_asume_stripe')
+        .select('tasa_reserva, pct_comision_extras, quien_asume_stripe, tipo_tasa_reserva, pct_tasa_reserva')
         .limit(1)
         .maybeSingle(),
       admin
@@ -111,6 +111,8 @@ export default async function AdminPage() {
     tasaReserva: Number(configRes.data?.tasa_reserva ?? 20),
     pctComisionExtras: Number(configRes.data?.pct_comision_extras ?? 10),
     quienAsumeStripe: configRes.data?.quien_asume_stripe ?? 'empresa',
+    tipoTasaReserva: configRes.data?.tipo_tasa_reserva ?? 'fijo',
+    pctTasaReserva: Number(configRes.data?.pct_tasa_reserva ?? 0),
   };
 
   const eventos: EventoArm[] = (eventosRes.data ?? []).map((evento) => ({

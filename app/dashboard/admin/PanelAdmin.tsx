@@ -29,6 +29,7 @@ import {
   PUESTOS_EMPRESA,
   QUIEN_ASUME_STRIPE,
   TIPOS_EMPRESA,
+  TIPOS_TASA_RESERVA,
   type TipoEmpresaPlataforma,
 } from '@/utils/admin';
 
@@ -70,6 +71,9 @@ export type ConfigAdmin = {
   tasaReserva: number;
   pctComisionExtras: number;
   quienAsumeStripe: string;
+  /** `fijo` (importe en €) o `porcentaje` (sobre precio del barco + margen). */
+  tipoTasaReserva: string;
+  pctTasaReserva: number;
 };
 
 /** Evento ejecutado por el motor ARM (`automatizaciones_log`). */
@@ -187,7 +191,9 @@ export default function PanelAdmin({
   });
 
   // Parámetros de plataforma
+  const [tipoTasa, setTipoTasa] = useState<string>(config.tipoTasaReserva);
   const [tasaReserva, setTasaReserva] = useState(String(config.tasaReserva));
+  const [pctTasa, setPctTasa] = useState(String(config.pctTasaReserva));
   const [pctExtras, setPctExtras] = useState(String(config.pctComisionExtras));
   const [quienAsume, setQuienAsume] = useState(config.quienAsumeStripe);
 
@@ -200,6 +206,16 @@ export default function PanelAdmin({
 
   const armadores = useMemo(() => empresas.filter((e) => e.tipos.includes('armador')), [empresas]);
   const agencias = useMemo(() => empresas.filter((e) => e.tipos.includes('agencia')), [empresas]);
+
+  /**
+   * Previsualización en vivo de la tasa de plataforma con el ejemplo de v3 §6.3
+   * (barco de 1.000 € + 50 € de margen de agencia).
+   */
+  const tasaEjemplo = useMemo(() => {
+    const pct = Number(pctTasa) || 0;
+    const valor = tipoTasa === 'porcentaje' ? (1050 * pct) / 100 : Number(tasaReserva) || 0;
+    return (Math.round(valor * 100) / 100).toFixed(2).replace('.', ',');
+  }, [tipoTasa, pctTasa, tasaReserva]);
 
   const alternarTipo = (tipo: TipoEmpresaPlataforma) => {
     setTipos((previo) =>
@@ -282,6 +298,8 @@ export default function PanelAdmin({
       tasaReserva: Number(tasaReserva),
       pctComisionExtras: Number(pctExtras),
       quienAsumeStripe: quienAsume as (typeof QUIEN_ASUME_STRIPE)[number]['valor'],
+      tipoTasaReserva: tipoTasa as (typeof TIPOS_TASA_RESERVA)[number]['valor'],
+      pctTasaReserva: Number(pctTasa),
     });
 
     setGuardando(false);
@@ -787,17 +805,65 @@ export default function PanelAdmin({
             </p>
 
             <div>
-              <label className={LABEL} htmlFor="config-tasa">Tasa de reserva (€)</label>
-              <input
-                id="config-tasa"
-                type="number"
-                step="0.01"
-                min={0}
-                required
-                value={tasaReserva}
-                onChange={(e) => setTasaReserva(e.target.value)}
+              <label className={LABEL} htmlFor="config-tasa-tipo">
+                Tasa de plataforma
+              </label>
+              <select
+                id="config-tasa-tipo"
+                value={tipoTasa}
+                onChange={(e) => setTipoTasa(e.target.value)}
                 className={INPUT}
-              />
+              >
+                {TIPOS_TASA_RESERVA.map((opcion) => (
+                  <option key={opcion.valor} value={opcion.valor}>
+                    {opcion.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={LABEL} htmlFor="config-tasa">
+                {tipoTasa === 'porcentaje' ? 'Porcentaje de la tasa (%)' : 'Monto fijo por reserva (€)'}
+              </label>
+              {tipoTasa === 'porcentaje' ? (
+                <input
+                  id="config-tasa"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  max={100}
+                  required
+                  value={pctTasa}
+                  onChange={(e) => setPctTasa(e.target.value)}
+                  className={INPUT}
+                />
+              ) : (
+                <input
+                  id="config-tasa"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  required
+                  value={tasaReserva}
+                  onChange={(e) => setTasaReserva(e.target.value)}
+                  className={INPUT}
+                />
+              )}
+              <div className="mt-2 rounded-xl border border-slate-900/8 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+                {tipoTasa === 'porcentaje' ? (
+                  <>
+                    Se aplica sobre <strong>precio del barco + margen de agencia</strong>. Ejemplo
+                    (1.000 € + 50 €): <strong className="text-lux-ink">{tasaEjemplo} €</strong> de
+                    tasa en el pago del cliente.
+                  </>
+                ) : (
+                  <>
+                    Se suma el mismo importe en cada reserva, sin importar el precio del barco:{' '}
+                    <strong className="text-lux-ink">{tasaEjemplo} €</strong> por reserva.
+                  </>
+                )}
+              </div>
             </div>
 
             <div>

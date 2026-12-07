@@ -58,9 +58,11 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       colaboradores por el coordinador, guía interactiva por rol, ajuste
       responsive y **motor de automatizaciones ARM** (`0021`: alertas
       operativas cada 15 min, cron de emails 24 h e incidencias con enrutamiento
-      automático). Queda pendiente para cerrar la fase: CSP con nonces, rate
-      limiting en almacén compartido y migración del resto de pantallas internas
-      al tema luminoso (ver §6.2 y §6.6).
+      automático). Añadidos después el embudo público de captación con teléfonos
+      internacionales y la **tasa de plataforma configurable en monto fijo (€) o
+      porcentaje (%)** (`0022`). Queda pendiente para cerrar la fase: CSP con
+      nonces, rate limiting en almacén compartido y migración del resto de
+      pantallas internas al tema luminoso (ver §6.2 y §6.6).
 
 ### 6.2 Módulos ya implementados
 
@@ -786,6 +788,56 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   - Se retira el botón “Auto-Propuesta”, que creaba la propuesta sin revisión del
     agente; el endpoint `/api/generate-proposal` queda como legado.
 
+**Fase 4 — Teléfonos internacionales en captación y CRM**
+
+- `utils/telefonos.ts` (nuevo, sin `server-only` porque lo usan componentes de
+  cliente): `PREFIJOS_TELEFONO` (`+34 ES`, `+44 UK`, `+33 FR`, `+49 DE`, `+39 IT`,
+  `+1 US`, `+41 CH`, `+31 NL`, `+593 EC` y «+… Otro»), `componerTelefono(prefijo,
+  numero)`, `separarTelefono(valor)` (rellena el selector al editar),
+  `limpiarTelefono` (solo `+` inicial y dígitos) y `esTelefonoInternacionalValido`
+  (`+` y 7–20 caracteres, formato E.164).
+- **Captación pública** `/inquire/[agenciaId]`: `FormularioCaptacion.tsx` muestra
+  el selector de prefijo junto al campo de teléfono y envía el número ya
+  compuesto (`+34600000000`); `actions.ts` valida con Zod
+  (`telefonoSchema` + `refine(esTelefonoInternacionalValido)`) y guarda el número
+  limpio en `leads.phone` (también en la notificación interna).
+- **CRM**: `app/actions/registros.ts` aplica el mismo criterio a `crearCliente` y
+  `crearLead` (`telefonoOpcional`: vacío o internacional válido) y normaliza lo
+  que se guarda; `/dashboard/clients` y `/dashboard/leads` añaden el selector de
+  prefijo en sus modales (al editar un cliente se separa el teléfono guardado
+  entre prefijo y número).
+- `app/actions/leads.ts → convertirLeadAPropuesta` normaliza el teléfono del lead
+  (`normalizarTelefono`: `00…` → `+…`, nacional → `+34…`) antes de crear el
+  cliente, así los leads anteriores a la Fase 4 sin prefijo no se rechazan.
+
+**Fase 4 — Tasa de plataforma configurable en monto fijo o porcentaje (`0022`)**
+
+- `0022_fase4_tasa_plataforma_flexible.sql`: `config_plataforma` gana
+  `tipo_tasa_reserva text NOT NULL DEFAULT 'fijo'` (CHECK `fijo|porcentaje`) y
+  `pct_tasa_reserva numeric(5,2) NOT NULL DEFAULT 0` (CHECK 0–100), con
+  `COMMENT` en ambas columnas.
+- `private.lineas_propuesta(uuid)` recalcula la línea `tasa_plataforma` leyendo
+  `config_plataforma`:
+  - `fijo` → `ROUND(tasa_reserva, 2)` (los 20 € del piloto);
+  - `porcentaje` → `ROUND((precio_base_barco + margen_agencia) * pct_tasa_reserva
+    / 100, 2)` y concepto `Tasa de plataforma (2.50 % de la base)`.
+  `public.desglose_propuesta(uuid)` es un wrapper SQL de esa función y hereda el
+  cálculo; el `%s` del concepto usa el `numeric(5,2)` (la máscara
+  `to_char(… 'FM999990.##')` no es válida y redondeaba 2,5 a «3»).
+- **Panel admin** → pestaña **Parámetros y acuerdos** (`PanelAdmin.tsx`): selector
+  *Monto fijo (€)* / *Porcentaje (%)*, valor editable en vivo y previsualización
+  con el ejemplo de v3 §6.3 (barco 1.000 € + 50 € de margen). Constantes
+  `TIPOS_TASA_RESERVA` en `utils/admin.ts`; `actualizarConfigPlataforma`
+  (`app/actions/admin.ts`) valida con Zod (`tipoTasaReserva`, `pctTasaReserva`) y
+  hace upsert de las dos columnas nuevas.
+- **Verificación vía MCP** con `public.desglose_propuesta(...)` sobre una
+  propuesta de 1.400 € (depósito 30 %) más 50 € de margen: modo `fijo` →
+  depósito 420,00 € + tasa 20,00 €; modo `porcentaje` 2,50 % → depósito 420,00 €
+  + tarifa 50,00 € + tasa **36,25 €** (=(1.400+50)·2,5 %), ambos al céntimo. La
+  configuración quedó restaurada en `fijo` / 20,00 € / 0 %.
+- Tipos regenerados (`npm run db:types`), snapshot actualizado, `npx tsc
+  --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`
@@ -1030,6 +1082,15 @@ conviene no contradecir sin motivo)_
   y, si no, `DEEPSEEK_API_KEY` (proveedor que ya usan los endpoints de IA). Sin
   ninguna de las dos, el mensaje se compone con los datos reales de barco, fecha,
   franja y tarifa, sin llamar a servicios externos.
+- **Teléfonos en formato internacional** `+<prefijo><dígitos>` (sin espacios):
+  el selector de prefijo es solo UI (`utils/telefonos.ts`) y la validación Zod
+  exige `+` y 7–20 caracteres. Los teléfonos heredados sin prefijo se normalizan
+  a `+34…` al convertir un lead antiguo en cliente.
+- **La tasa de plataforma se calcula entero en la base de datos**
+  (`private.lineas_propuesta`): `config_plataforma.tipo_tasa_reserva` decide entre
+  `tasa_reserva` (€) y `pct_tasa_reserva` sobre (precio del barco + margen de
+  agencia). El panel admin solo actualiza la configuración: ninguna fórmula ni
+  importe vive en TypeScript (regla §8).
 
 
 ### 6.6 Deuda técnica conocida

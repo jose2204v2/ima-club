@@ -8,6 +8,7 @@ import { asegurarMembresia, crearOEncontrarUsuario, esRolPlataforma, rolDesdePue
 import {
   TIPOS_EMPRESA,
   PUESTOS_EMPRESA,
+  TIPOS_TASA_RESERVA_VALORES,
 } from '@/utils/admin';
 import type { ResultadoAccion } from '@/utils/operacion';
 
@@ -97,6 +98,14 @@ const configPlataformaSchema = z.object({
   tasaReserva: z.number().min(0, 'La tasa no puede ser negativa').max(10_000),
   pctComisionExtras: z.number().min(0, 'El porcentaje no puede ser negativo').max(100),
   quienAsumeStripe: z.enum(['empresa', 'cliente', 'plataforma']),
+  // Tasa de plataforma flexible (`0022`): importe fijo en € o porcentaje sobre
+  // (precio base del barco + margen de agencia).
+  tipoTasaReserva: z.enum(TIPOS_TASA_RESERVA_VALORES).default('fijo'),
+  pctTasaReserva: z
+    .number()
+    .min(0, 'El porcentaje de la tasa no puede ser negativo')
+    .max(100, 'El porcentaje de la tasa no puede superar el 100 %')
+    .default(0),
 });
 
 export type NuevaEmpresaInput = z.input<typeof empresaSchema>;
@@ -338,7 +347,10 @@ export async function crearAcuerdoGlobal(
   return { ok: true, data: { acuerdoId: data.id, actualizado: Boolean(existente) } };
 }
 
-/** Edita los parámetros globales de la plataforma (v3 §4 #33 y §6.4). */
+/**
+ * Edita los parámetros globales de la plataforma (v3 §4 #33 y §6.4), incluida la
+ * tasa de reserva en **monto fijo (€)** o **porcentaje (%)** (`0022`).
+ */
 export async function actualizarConfigPlataforma(
   input: ConfigPlataformaInput
 ): Promise<ResultadoAccion<{ actualizado: true }>> {
@@ -355,6 +367,8 @@ export async function actualizarConfigPlataforma(
       tasa_reserva: parsed.data.tasaReserva,
       pct_comision_extras: parsed.data.pctComisionExtras,
       quien_asume_stripe: parsed.data.quienAsumeStripe,
+      tipo_tasa_reserva: parsed.data.tipoTasaReserva,
+      pct_tasa_reserva: parsed.data.pctTasaReserva,
     },
     { onConflict: 'id' }
   );

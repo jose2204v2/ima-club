@@ -11,6 +11,7 @@ import { tieneTipo } from '@/utils/sesion';
 import { FRANJAS_POR_DEFECTO, formatearClaveFranja } from '@/utils/franjas';
 import { franjaDePreferencia, type ConversionLeadResultado, type SugerenciaPropuesta } from '@/utils/leads';
 import { calculateFinalPrice, findApplicableRate, type Rate } from '@/utils/pricing';
+import { normalizarTelefono } from '@/utils/telefonos';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -370,7 +371,9 @@ export async function convertirLeadAPropuesta(
       nombre: lead.first_name?.trim() || 'Cliente',
       apellidos: lead.last_name?.trim() || 'Sin apellidos',
       email: lead.email ?? '',
-      telefono: lead.phone ?? '',
+      // Los leads anteriores a la Fase 4 pueden tener el teléfono sin prefijo:
+      // se normaliza para que la validación internacional no rechace el cliente.
+      telefono: normalizarTelefono(lead.phone),
       // El formulario público recoge el consentimiento de forma explícita.
       consentimientoRgpd: lead.source === 'formulario_web',
     });

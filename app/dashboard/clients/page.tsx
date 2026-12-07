@@ -3,6 +3,13 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
 import { crearCliente } from "@/app/actions/registros";
+import {
+  PREFIJOS_TELEFONO,
+  PREFIJO_TELEFONO_POR_DEFECTO,
+  componerTelefono,
+  separarTelefono,
+  type PrefijoTelefono,
+} from "@/utils/telefonos";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { UserPlus, Pencil, Users, X } from "lucide-react";
@@ -38,6 +45,8 @@ export default function ClientsPage() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  // Teléfono internacional: prefijo elegido + número nacional (Fase 4).
+  const [phonePrefijo, setPhonePrefijo] = useState<PrefijoTelefono>(PREFIJO_TELEFONO_POR_DEFECTO);
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -64,15 +73,18 @@ export default function ClientsPage() {
   const openCreateModal = () => {
     setEditingId(null);
     setFirstName(""); setLastName(""); setEmail(""); setPhone("");
+    setPhonePrefijo(PREFIJO_TELEFONO_POR_DEFECTO);
     setIsModalOpen(true);
   };
 
   const openEditModal = (client: Client) => {
+    const { prefijo, numero } = separarTelefono(client.phone);
     setEditingId(client.id);
     setFirstName(client.nombre);
     setLastName(client.apellidos);
     setEmail(client.email || "");
-    setPhone(client.phone || "");
+    setPhonePrefijo(prefijo);
+    setPhone(numero);
     setIsModalOpen(true);
   };
 
@@ -81,11 +93,14 @@ export default function ClientsPage() {
     setSaving(true);
     setError(null);
 
+    // El teléfono se guarda en formato internacional (`+<prefijo><dígitos>`).
+    const telefonoCompleto = componerTelefono(phonePrefijo, phone);
+
     try {
       if (editingId) {
         const { error: updateError } = await supabase
           .from("clientes")
-          .update({ nombre: firstName, apellidos: lastName, email, phone })
+          .update({ nombre: firstName, apellidos: lastName, email, phone: telefonoCompleto || null })
           .eq("id", editingId);
 
         if (updateError) {
@@ -99,7 +114,7 @@ export default function ClientsPage() {
           nombre: firstName,
           apellidos: lastName,
           email,
-          telefono: phone,
+          telefono: telefonoCompleto,
         });
 
         if (!resultado.ok) {
@@ -210,7 +225,28 @@ export default function ClientsPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1">Teléfono</label>
-                <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
+                <div className="flex gap-2">
+                  <select
+                    aria-label="Prefijo internacional"
+                    value={phonePrefijo}
+                    onChange={(e) => setPhonePrefijo(e.target.value as PrefijoTelefono)}
+                    className="w-[7.5rem] shrink-0 bg-white/5 text-white px-3 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors"
+                  >
+                    {PREFIJOS_TELEFONO.map((opcion) => (
+                      <option key={opcion.valor} value={opcion.valor} className="bg-slate-800">
+                        {opcion.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    placeholder={phonePrefijo === 'otro' ? '+44 7700 900123' : '600 000 000'}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors"
+                  />
+                </div>
               </div>
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>

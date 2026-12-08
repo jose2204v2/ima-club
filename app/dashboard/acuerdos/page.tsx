@@ -110,11 +110,11 @@ export default function AcuerdosPage() {
       )}
 
       {cargando ? (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+        <div className="surface rounded-2xl p-8 text-center text-slate-400">
           <LoaderCircle className="animate-spin mx-auto mb-2" size={22} /> Cargando acuerdos...
         </div>
       ) : visibles.length === 0 ? (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+        <div className="surface rounded-2xl p-8 text-center text-slate-400">
           No hay acuerdos firmados para {empresaActiva?.empresaNombre ?? "tu empresa"}.
         </div>
       ) : (
@@ -127,7 +127,7 @@ export default function AcuerdosPage() {
             return (
               <article
                 key={acuerdo.id}
-                className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3"
+                className="surface rounded-2xl p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>

@@ -382,8 +382,11 @@ export default function ReservationsPage() {
     <div className="space-y-6 relative">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Reservas</h1>
-          <p className="text-slate-400 mt-1">Controla las salidas confirmadas y pendientes.</p>
+          <p className="lux-eyebrow text-lux-champagne">Itinerario</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
+            Reservas
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">Controla las salidas confirmadas y pendientes.</p>
         </div>
         <ToggleVistaItinerario vista={vista} onCambiar={setVista} tourId="reservas-toggle-vista" />
       </div>
@@ -391,11 +394,11 @@ export default function ReservationsPage() {
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
       {vista === "lista" ? (
-        <div className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden shadow-2xl">
+        <div className="surface lux-elevated overflow-hidden rounded-2xl">
           <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse whitespace-nowrap">
             <thead>
-              <tr className="bg-white/5 text-slate-300 text-sm border-b border-white/10">
+              <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
                 <th className="px-6 py-4 font-medium">Cliente</th>
                 <th className="px-6 py-4 font-medium">Barco</th>
                 <th className="px-6 py-4 font-medium">Fecha</th>
@@ -543,10 +546,10 @@ export default function ReservationsPage() {
                       </div>
                       <form onSubmit={handleAddPassenger} className="bg-white/5 p-4 rounded-xl border border-white/10 space-y-3 mt-auto">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <input type="text" required placeholder="Nombre" value={pFirstName} onChange={e => setPFirstName(e.target.value)} className="bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
-                          <input type="text" required placeholder="Apellido" value={pLastName} onChange={e => setPLastName(e.target.value)} className="bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
+                          <input type="text" required placeholder="Nombre" value={pFirstName} onChange={e => setPFirstName(e.target.value)} className="bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
+                          <input type="text" required placeholder="Apellido" value={pLastName} onChange={e => setPLastName(e.target.value)} className="bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
                         </div>
-                        <input type="text" placeholder="DNI / Pasaporte" value={pDocument} onChange={e => setPDocument(e.target.value)} className="w-full bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
+                        <input type="text" placeholder="DNI / Pasaporte" value={pDocument} onChange={e => setPDocument(e.target.value)} className="w-full bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
                         <button type="submit" disabled={savingPassenger} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-2 rounded-md text-sm transition-colors flex items-center justify-center gap-1">
                           <Plus size={16} /> Añadir Pasajero
                         </button>
@@ -567,7 +570,7 @@ export default function ReservationsPage() {
                         ))}
                       </div>
                       <form onSubmit={handleAddTask} className="bg-white/5 p-4 rounded-xl border border-white/10 space-y-3 mt-auto">
-                        <input type="text" required placeholder="Ej: Comprar hielo" value={taskDesc} onChange={e => setTaskDesc(e.target.value)} className="w-full bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
+                        <input type="text" required placeholder="Ej: Comprar hielo" value={taskDesc} onChange={e => setTaskDesc(e.target.value)} className="w-full bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
                         <button type="submit" disabled={savingTask} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-2 rounded-md text-sm transition-colors flex items-center justify-center gap-1">
                           <Plus size={16} /> Añadir Tarea
                         </button>
@@ -632,7 +635,7 @@ export default function ReservationsPage() {
 
                       {!contract || contract.status !== 'firmado' ? (
                         <div className="bg-white/5 p-4 rounded-xl border border-white/10 mt-auto">
-                          <input type="text" value={signatureName} onChange={(e) => setSignatureName(e.target.value)} placeholder="Escribe el nombre completo" className="w-full bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none mb-3 focus:border-blue-500" />
+                          <input type="text" value={signatureName} onChange={(e) => setSignatureName(e.target.value)} placeholder="Escribe el nombre completo" className="w-full bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none mb-3 focus:border-blue-500" />
                           <button onClick={handleSignContract} disabled={signingContract} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-md transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
                             {signingContract ? "Firmando..." : <><PenTool size={16}/> Firmar Contrato</>}
                           </button>
@@ -663,7 +666,7 @@ export default function ReservationsPage() {
                         ))}
                       </div>
                       <form onSubmit={handleAddIncident} className="bg-white/5 p-4 rounded-xl border border-white/10 space-y-3 mt-auto">
-                        <input type="text" required placeholder="Ej: Falta una toalla..." value={incidentDesc} onChange={e => setIncidentDesc(e.target.value)} className="w-full bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
+                        <input type="text" required placeholder="Ej: Falta una toalla..." value={incidentDesc} onChange={e => setIncidentDesc(e.target.value)} className="w-full bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
                         <button type="submit" disabled={savingIncident} className="w-full bg-red-600 hover:bg-red-500 text-white font-medium py-2 rounded-md text-sm transition-colors flex items-center justify-center gap-1">
                           <AlertTriangle size={16} /> Reportar Incidencia
                         </button>
@@ -683,8 +686,8 @@ export default function ReservationsPage() {
                       </div>
                       <form onSubmit={handleAddTip} className="bg-white/5 p-4 rounded-xl border border-white/10 space-y-3 mt-auto">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <input type="number" required min="0" step="0.01" placeholder="Importe (€)" value={tipAmount} onChange={e => setTipAmount(e.target.value)} className="bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
-                          <input type="text" placeholder="Nota (opcional)" value={tipNotes} onChange={e => setTipNotes(e.target.value)} className="bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
+                          <input type="number" required min="0" step="0.01" placeholder="Importe (€)" value={tipAmount} onChange={e => setTipAmount(e.target.value)} className="bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
+                          <input type="text" placeholder="Nota (opcional)" value={tipNotes} onChange={e => setTipNotes(e.target.value)} className="bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500" />
                         </div>
                         <button type="submit" disabled={savingTip} className="w-full bg-amber-600 hover:bg-amber-500 text-white font-medium py-2 rounded-md text-sm transition-colors flex items-center justify-center gap-1">
                           <Coins size={16} /> Registrar Propina
@@ -717,7 +720,7 @@ export default function ReservationsPage() {
                                 setMotivoCancelacion(e.target.value as MotivoCancelacion);
                                 setPlanCancelacion(null);
                               }}
-                              className="w-full bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500"
+                              className="w-full bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500"
                             >
                               <option value="armador">Armador · reembolso íntegro (tasa incluida)</option>
                               <option value="agencia">Agencia · política de cancelación</option>
@@ -729,7 +732,7 @@ export default function ReservationsPage() {
                               placeholder="Detalle del motivo (opcional)"
                               value={detalleCancelacion}
                               onChange={(e) => setDetalleCancelacion(e.target.value)}
-                              className="w-full bg-[#0f172a] text-white px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500"
+                              className="w-full bg-white text-lux-ink px-3 py-2 rounded-md text-sm border border-white/10 outline-none focus:border-blue-500"
                             />
                             <button
                               type="button"

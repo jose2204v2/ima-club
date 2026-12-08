@@ -87,7 +87,7 @@ export default function EscanerQrEmbarque({ onValidado }: { onValidado?: () => v
   const valido = reserva?.status === "confirmada" || reserva?.status === "en_curso";
 
   return (
-    <section className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3">
+    <section className="surface rounded-2xl p-4 space-y-3">
       <div className="flex items-center gap-2">
         <QrCode size={18} className="text-blue-400" />
         <h2 className="text-sm font-bold text-white">Validar QR de embarque</h2>

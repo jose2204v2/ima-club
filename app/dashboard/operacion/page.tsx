@@ -275,10 +275,11 @@ export default function OperacionPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-2">
-            <ClipboardCheck className="text-blue-400" size={28} /> Operación diaria
+          <p className="lux-eyebrow text-lux-champagne">Operación</p>
+          <h1 className="mt-1 flex items-center gap-2 font-display text-3xl font-semibold tracking-tight text-white">
+            <ClipboardCheck className="text-lux-turquoise" size={26} /> Operación diaria
           </h1>
-          <p className="text-slate-400 mt-1">
+          <p className="mt-1 text-sm text-slate-400">
             Salidas del día: barco, franja, titular, pasajeros, extras, equipo asignado y
             pendiente de cobro.
           </p>
@@ -335,14 +336,14 @@ export default function OperacionPage() {
       )}
 
       <div className="flex flex-wrap gap-3">
-        <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 flex items-center gap-3">
+        <div className="surface rounded-xl px-4 py-3 flex items-center gap-3">
           <Anchor size={18} className="text-blue-400" />
           <div>
             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Salidas</p>
             <p className="text-white font-bold">{salidas.length}</p>
           </div>
         </div>
-        <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 flex items-center gap-3">
+        <div className="surface rounded-xl px-4 py-3 flex items-center gap-3">
           <CircleDollarSign size={18} className="text-emerald-400" />
           <div>
             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
@@ -370,11 +371,11 @@ export default function OperacionPage() {
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {cargando ? (
-          <div className="xl:col-span-2 bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+          <div className="xl:col-span-2 surface rounded-2xl p-8 text-center text-slate-400">
             <LoaderCircle className="animate-spin mx-auto mb-2" size={22} /> Cargando salidas...
           </div>
         ) : salidas.length === 0 ? (
-          <div className="xl:col-span-2 bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+          <div className="xl:col-span-2 surface rounded-2xl p-8 text-center text-slate-400">
             No hay salidas para el {fecha}.
           </div>
         ) : (
@@ -415,19 +416,19 @@ export default function OperacionPage() {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                  <div className="surface rounded-xl p-3">
                     <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
                       Titular
                     </p>
                     <p className="text-white font-medium mt-1">{salida.titular ?? 'Sin titular'}</p>
                   </div>
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                  <div className="surface rounded-xl p-3">
                     <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
                       <Users size={12} /> Pasajeros
                     </p>
                     <p className="text-white font-medium mt-1">{salida.pasajeros ?? 0}</p>
                   </div>
-                  <div className="bg-white/5 border border-white/10 rounded-xl p-3 sm:col-span-2">
+                  <div className="surface rounded-xl p-3 sm:col-span-2">
                     <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
                       <Coins size={12} /> Extras
                     </p>
@@ -435,7 +436,7 @@ export default function OperacionPage() {
                   </div>
                 </div>
 
-                <div className="bg-white/5 border border-white/10 rounded-xl p-3 text-sm space-y-1">
+                <div className="surface rounded-xl p-3 text-sm space-y-1">
                   <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
                     Equipo asignado
                   </p>
@@ -449,7 +450,7 @@ export default function OperacionPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white/5 border border-white/10 rounded-xl p-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 surface rounded-xl p-3">
                   <div>
                     <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
                       Pendiente de cobro

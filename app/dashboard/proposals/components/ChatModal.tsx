@@ -124,8 +124,8 @@ export default function ChatModal({
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="bg-slate-800 rounded-xl border border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col h-[600px]">
-        <div className="flex justify-between items-center p-4 border-b border-slate-700 bg-slate-900 shrink-0">
+      <div className="bg-slate-800 rounded-xl border border-slate-900/8 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col h-[600px]">
+        <div className="flex justify-between items-center p-4 border-b border-slate-900/8 bg-slate-900 shrink-0">
           <div>
             <h3 className="font-bold text-white flex items-center gap-2">💬 Chat con Cliente</h3>
             <p className="text-xs text-slate-400 mt-1">Propuesta: {clientName}</p>
@@ -155,12 +155,12 @@ export default function ChatModal({
           <div ref={messagesEndRef} />
         </div>
 
-        <form onSubmit={handleSend} className="p-4 border-t border-slate-700 bg-slate-900 flex gap-2 shrink-0">
+        <form onSubmit={handleSend} className="p-4 border-t border-slate-900/8 bg-slate-900 flex gap-2 shrink-0">
           <input 
             type="text" value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             placeholder="Escribe un mensaje..." 
-            className="flex-1 bg-slate-800 text-white px-4 py-2 rounded-lg border border-slate-700 focus:outline-none focus:border-blue-500"
+            className="flex-1 bg-slate-800 text-white px-4 py-2 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500"
           />
           <button type="submit" disabled={sending} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50">
             {sending ? "..." : "Enviar"}

@@ -104,7 +104,7 @@ export default function CheckInModal({
 
           <div className="space-y-3">
             {pasajeros.map((pasajero, indice) => (
-              <div key={indice} className="bg-white/5 border border-white/10 rounded-xl p-3 space-y-2">
+              <div key={indice} className="surface rounded-xl p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     Pasajero {indice + 1}

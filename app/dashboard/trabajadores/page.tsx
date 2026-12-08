@@ -295,8 +295,9 @@ export default function TrabajadoresPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-2">
-          <UserCog className="text-blue-400" size={28} /> Trabajadores
+        <p className="lux-eyebrow text-lux-champagne">Equipo</p>
+        <h1 className="mt-1 flex items-center gap-2 font-display text-3xl font-semibold tracking-tight text-white">
+          <UserCog className="text-lux-sea" size={26} /> Trabajadores
         </h1>
         <p className="text-slate-400 mt-1">
           Equipo de {contexto?.empresaActiva?.empresaNombre ?? "la empresa activa"}: puestos,
@@ -412,7 +413,7 @@ export default function TrabajadoresPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <form
           onSubmit={handleDocumento}
-          className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3"
+          className="surface rounded-2xl p-4 space-y-3"
         >
           <h2 className="text-sm font-bold text-white flex items-center gap-2">
             <FileText size={16} className="text-blue-400" /> Registrar / renovar documento
@@ -470,7 +471,7 @@ export default function TrabajadoresPage() {
 
         <form
           onSubmit={handleDiasLibres}
-          className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3"
+          className="surface rounded-2xl p-4 space-y-3"
         >
           <h2 className="text-sm font-bold text-white flex items-center gap-2">
             <CalendarDays size={16} className="text-amber-400" /> Asignar días libres
@@ -521,11 +522,11 @@ export default function TrabajadoresPage() {
       </div>
 
       {cargando ? (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+        <div className="surface rounded-2xl p-8 text-center text-slate-400">
           <LoaderCircle className="animate-spin mx-auto mb-2" size={22} /> Cargando trabajadores...
         </div>
       ) : filas.length === 0 ? (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+        <div className="surface rounded-2xl p-8 text-center text-slate-400">
           No hay trabajadores en esta empresa.
         </div>
       ) : (
@@ -533,7 +534,7 @@ export default function TrabajadoresPage() {
           {filas.map((fila) => (
             <article
               key={fila.membresiaId}
-              className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3"
+              className="surface rounded-2xl p-4 space-y-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="flex items-center gap-3">
@@ -591,7 +592,7 @@ export default function TrabajadoresPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                <div className="surface rounded-xl p-3">
                   <p className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 flex items-center gap-1">
                     <FileText size={11} /> Documentación
                   </p>
@@ -616,7 +617,7 @@ export default function TrabajadoresPage() {
                   )}
                 </div>
 
-                <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                <div className="surface rounded-xl p-3">
                   <p className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 flex items-center gap-1">
                     <CalendarDays size={11} /> Días libres
                   </p>

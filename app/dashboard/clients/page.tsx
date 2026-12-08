@@ -135,21 +135,24 @@ export default function ClientsPage() {
     <div className="space-y-6 relative">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Directorio de Clientes</h1>
-          <p className="text-slate-400 mt-1">Gestiona la base de datos de tus clientes.</p>
+          <p className="lux-eyebrow text-lux-champagne">CRM</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
+            Directorio de clientes
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">Gestiona la base de datos de tus clientes.</p>
         </div>
-        <button onClick={openCreateModal} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg font-medium transition-all duration-200 shadow-[0_0_15px_rgba(37,99,235,0.4)] hover:shadow-[0_0_25px_rgba(37,99,235,0.6)] w-full sm:w-auto flex items-center justify-center gap-2">
+        <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
           <UserPlus size={18} /> Añadir Cliente
         </button>
       </div>
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden shadow-2xl">
+      <div className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse whitespace-nowrap">
             <thead>
-              <tr className="bg-white/5 text-slate-300 text-sm border-b border-white/10">
+              <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
                 <th className="px-6 py-4 font-medium">Nombre Completo</th>
                 <th className="px-6 py-4 font-medium">Email</th>
                 <th className="px-6 py-4 font-medium">Teléfono</th>

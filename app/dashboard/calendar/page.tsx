@@ -126,8 +126,11 @@ export default function CalendarPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white">Calendario de Disponibilidad</h1>
-          <p className="text-slate-400 mt-1">Gestiona los horarios y evita dobles reservas.</p>
+          <p className="lux-eyebrow text-lux-champagne">Disponibilidad</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
+            Calendario de disponibilidad
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">Gestiona los horarios y evita dobles reservas.</p>
         </div>
         <button
           onClick={handleLiberarExpirados}
@@ -140,21 +143,21 @@ export default function CalendarPage() {
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 flex flex-col md:flex-row gap-6">
+      <div className="bg-slate-800 p-6 rounded-xl border border-slate-900/8 flex flex-col md:flex-row gap-6">
         <div className="flex-1">
           <label className="block text-sm text-slate-300 mb-2">Seleccionar Barco</label>
-          <select value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-slate-900 text-white px-4 py-3 rounded-lg border border-slate-700 focus:outline-none focus:border-blue-500">
+          <select value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-slate-900 text-white px-4 py-3 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500">
             {boats.length === 0 && <option value="">No hay barcos...</option>}
             {boats.map((b) => <option key={b.id} value={b.id}>{b.nombre}</option>)}
           </select>
         </div>
         <div className="flex-1">
           <label className="block text-sm text-slate-300 mb-2">Seleccionar Fecha</label>
-          <input type="date" value={selectedDate} min={new Date().toISOString().split("T")[0]} onChange={(e) => setSelectedDate(e.target.value)} className="w-full bg-slate-900 text-white px-4 py-3 rounded-lg border border-slate-700 focus:outline-none focus:border-blue-500" />
+          <input type="date" value={selectedDate} min={new Date().toISOString().split("T")[0]} onChange={(e) => setSelectedDate(e.target.value)} className="w-full bg-slate-900 text-white px-4 py-3 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500" />
         </div>
       </div>
 
-      <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
+      <div className="bg-slate-800 p-6 rounded-xl border border-slate-900/8">
         <h2 className="text-xl font-bold text-white mb-4">Horarios del día</h2>
         {!selectedBoat ? (
           <p className="text-slate-400">Selecciona un barco.</p>

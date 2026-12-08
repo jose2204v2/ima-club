@@ -143,23 +143,26 @@ export default function BoatsPage() {
     <div className="space-y-6 relative">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight">Flota de Barcos</h1>
-          <p className="text-slate-400 mt-1">
+          <p className="lux-eyebrow text-lux-champagne">Flota</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
+            Flota de barcos
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
             Gestiona tus barcos, la galería de fotos y las experiencias a bordo.
           </p>
         </div>
-        <button onClick={openCreateModal} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg font-medium transition-all duration-200 shadow-[0_0_15px_rgba(37,99,235,0.4)] hover:shadow-[0_0_25px_rgba(37,99,235,0.6)] w-full sm:w-auto flex items-center justify-center gap-2">
+        <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
           <Plus size={18} /> Añadir Barco
         </button>
       </div>
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden shadow-2xl">
+      <div className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse whitespace-nowrap">
             <thead>
-              <tr className="bg-white/5 text-slate-300 text-sm border-b border-white/10">
+              <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
                 <th className="px-6 py-4 font-medium">Nombre del Barco</th>
                 <th className="px-6 py-4 font-medium">Galería</th>
                 <th className="px-6 py-4 font-medium">Capacidad</th>
@@ -248,8 +251,8 @@ export default function BoatsPage() {
       {/* MODAL CRISTAL */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#0f172a]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="flex justify-between items-center p-6 border-b border-white/10 shrink-0">
+          <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="surface lux-elevated w-full max-w-md overflow-hidden rounded-2xl flex flex-col max-h-[90vh]">
+            <div className="flex justify-between items-center p-6 border-b border-slate-900/8 shrink-0">
               <h2 className="text-xl font-bold text-white">{editingId ? "Editar Barco" : "Añadir Nuevo Barco"}</h2>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
             </div>
@@ -273,8 +276,8 @@ export default function BoatsPage() {
                 <label htmlFor="isActive" className="text-sm font-medium text-slate-300 cursor-pointer">Barco Activo</label>
               </div>
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>
-                <button type="submit" disabled={saving} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all disabled:opacity-50 order-1 sm:order-2">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-lux-ghost order-2 flex-1 sm:order-1">Cancelar</button>
+                <button type="submit" disabled={saving} className="btn-lux order-1 flex-1 sm:order-2">
                   {saving ? "Guardando..." : (editingId ? "Actualizar" : "Guardar")}
                 </button>
               </div>

@@ -146,7 +146,7 @@ export default function MarketingPage() {
               <motion.div 
                 key={col.id} 
                 variants={item}
-                className="w-[280px] md:w-80 bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 flex flex-col overflow-hidden"
+                className="w-[280px] md:w-80 surface lux-elevated rounded-2xl flex flex-col overflow-hidden"
               >
                 <div className={`p-4 border-b border-white/10 flex justify-between items-center shrink-0 bg-white/5`}>
                   <h3 className={`font-bold text-sm md:text-base flex items-center gap-2 ${col.color}`}>

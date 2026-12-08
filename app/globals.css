@@ -599,3 +599,280 @@ body {
     font-size: 0.875rem;
   }
 }
+
+/* =============================================================================
+   FASE 6 — ELEVACIÓN VISUAL DE LUJO Y COREOGRAFÍA
+   Capa de utilidades del sistema *Superyacht Charter*: cristal esmerilado,
+   sombras multicapa, botones, píldoras de estado con punto luminoso y tablas
+   blancas. Todo respeta `prefers-reduced-motion`.
+   ============================================================================= */
+
+/* --- Cristal esmerilado (cabeceras pegadas, paneles flotantes) --- */
+.glass-lux {
+  background-color: rgba(255, 255, 255, 0.74);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 18px 40px -30px rgba(7, 26, 47, 0.45),
+    0 6px 16px -12px rgba(7, 26, 47, 0.22);
+}
+
+/* --- Sombra multicapa suave para tarjetas elevadas --- */
+.lux-elevated {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 20px -14px rgba(7, 26, 47, 0.26),
+    0 28px 60px -40px rgba(7, 26, 47, 0.42);
+}
+
+/* --- Botones del sistema --- */
+.btn-lux,
+.btn-lux-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 1.1rem;
+  border-radius: 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+.btn-lux {
+  color: #ffffff;
+  background-color: var(--color-lux-sea);
+  background-image: linear-gradient(
+    135deg,
+    var(--color-lux-navy) 0%,
+    var(--color-lux-sea) 58%,
+    var(--color-lux-turquoise) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 14px 30px -18px rgba(2, 132, 199, 0.85);
+}
+.btn-lux:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 20px 38px -20px rgba(2, 132, 199, 0.92);
+}
+.btn-lux:active {
+  transform: scale(0.985);
+}
+.btn-lux:disabled {
+  opacity: 0.55;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-lux-ghost {
+  color: var(--color-lux-ink);
+  background-color: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.btn-lux-ghost:hover {
+  transform: translateY(-1px);
+  border-color: rgba(2, 132, 199, 0.35);
+  background-color: #f8fafc;
+}
+.btn-lux-ghost:active {
+  transform: scale(0.985);
+}
+.btn-lux-ghost:disabled {
+  opacity: 0.55;
+  transform: none;
+}
+
+/* --- Píldoras de estado con punto luminoso --- */
+.badge-lux {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background-color: #f8fafc;
+  color: var(--color-lux-slate);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.35;
+}
+.badge-lux::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background-color: currentColor;
+  box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.18);
+}
+.badge-lux-success {
+  color: #047857;
+  background-color: #ecfdf5;
+  border-color: #a7f3d0;
+}
+.badge-lux-success::before {
+  box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.18);
+}
+.badge-lux-warning {
+  color: #b45309;
+  background-color: #fffbeb;
+  border-color: #fde68a;
+}
+.badge-lux-warning::before {
+  box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.18);
+}
+.badge-lux-danger {
+  color: #be123c;
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+}
+.badge-lux-danger::before {
+  box-shadow: 0 0 0 3px rgba(190, 18, 60, 0.18);
+}
+.badge-lux-info {
+  color: #0284c7;
+  background-color: #f0f9ff;
+  border-color: #bae6fd;
+}
+.badge-lux-info::before {
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+}
+
+/* --- Tablas blancas con hover suave --- */
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+.data-table thead th {
+  background-color: #f7fafc;
+  color: var(--color-lux-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+}
+.data-table tbody td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  color: var(--color-lux-slate);
+  vertical-align: middle;
+}
+.data-table tbody tr {
+  transition: background-color 200ms ease;
+}
+.data-table tbody tr:hover {
+  background-color: rgba(14, 165, 233, 0.045);
+}
+
+/* --- Refinamientos del puente `.lux-legacy` (pantallas internas) --- */
+
+/* Títulos de página en tipografía editorial, sin pelear con las utilidades */
+.lux-legacy h1 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+/* Cabeceras de tabla: banda arena en lugar de cristal oscuro */
+.lux-legacy thead tr {
+  background-color: #f7fafc !important;
+}
+.lux-legacy thead th {
+  color: var(--color-lux-muted) !important;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Paneles con hexadecimal oscuro en minúsculas → superficie blanca */
+.lux-legacy :is(.bg-\[\#0b1120\], .bg-\[\#0b1120\]\/70, .bg-\[\#111827\], .bg-\[\#0f172a\]) {
+  background-color: #ffffff !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  color: var(--color-lux-ink);
+}
+
+/* Botones primarios heredados (azules) → degradado marino/turquesa */
+.lux-legacy :is(.bg-blue-600, .bg-blue-500, .bg-blue-700) {
+  background-image: linear-gradient(
+    135deg,
+    var(--color-lux-navy) 0%,
+    var(--color-lux-sea) 58%,
+    var(--color-lux-turquoise) 100%
+  );
+  border-color: rgba(2, 132, 199, 0.35) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 14px 30px -20px rgba(2, 132, 199, 0.8);
+}
+.lux-legacy :is(.hover\:bg-blue-500:hover, .hover\:bg-blue-400:hover, .hover\:bg-blue-700:hover) {
+  filter: saturate(1.08);
+  transform: translateY(-1px);
+}
+
+/* Tarjetas de cristal heredadas → tarjeta elevada con sombra multicapa */
+.lux-legacy :is(.bg-white\/5, .bg-white\/10).rounded-2xl,
+.lux-legacy :is(.bg-white\/5, .bg-white\/10).rounded-xl {
+  box-shadow: var(--shadow-card);
+}
+
+/* Modales y paneles flotantes: desenfoque real y sombra de elevación */
+.lux-legacy :is(.backdrop-blur-xl, .backdrop-blur-2xl, .backdrop-blur-lg) {
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+.lux-legacy :is(.rounded-2xl, .rounded-3xl).shadow-2xl {
+  box-shadow: var(--shadow-lift);
+}
+
+/* --- Micro-interacciones globales (200 ms) --- */
+@media (prefers-reduced-motion: no-preference) {
+  .lux-legacy button:not(:disabled),
+  .lux-legacy [role='button'],
+  .lux-legacy a {
+    transition-duration: 200ms;
+  }
+  .lux-legacy button:not(:disabled):active {
+    transform: scale(0.985);
+  }
+  .card-luxury-hover:hover {
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-lux,
+  .btn-lux-ghost,
+  .btn-lux:hover,
+  .btn-lux-ghost:hover,
+  .btn-lux:active,
+  .btn-lux-ghost:active {
+    transform: none !important;
+    transition: none !important;
+  }
+  .glass-lux {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: #ffffff;
+  }
+}
+

@@ -102,15 +102,15 @@ export default function PoliticaCancelacion() {
 
   if (cargando) {
     return (
-      <div className="bg-slate-800 rounded-xl border border-slate-700 p-6 text-sm text-slate-400">
+      <div className="bg-slate-800 rounded-xl border border-slate-900/8 p-6 text-sm text-slate-400">
         <LoaderCircle className="animate-spin inline" size={16} /> Cargando política de cancelación...
       </div>
     );
   }
 
   return (
-    <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
-      <div className="p-5 md:p-6 border-b border-slate-700">
+    <div className="bg-slate-800 rounded-xl border border-slate-900/8 overflow-hidden">
+      <div className="p-5 md:p-6 border-b border-slate-900/8">
         <h2 className="text-lg md:text-xl font-bold text-white">Política de cancelación</h2>
         <p className="text-xs md:text-sm text-slate-400 mt-1">
           {contexto?.empresaActiva?.empresaNombre ?? "Tu empresa"} · define con cuántos días de antelación
@@ -129,7 +129,7 @@ export default function PoliticaCancelacion() {
                 required
                 value={tramo.diasAntes}
                 onChange={(e) => actualizarTramo(indice, "diasAntes", e.target.value)}
-                className="w-24 bg-slate-900 text-white px-3 py-2 rounded border border-slate-700 text-sm focus:outline-none focus:border-blue-500"
+                className="w-24 bg-slate-900 text-white px-3 py-2 rounded border border-slate-900/8 text-sm focus:outline-none focus:border-blue-500"
                 aria-label="Días antes"
               />
               <span className="text-xs text-slate-400 whitespace-nowrap">días antes →</span>
@@ -141,7 +141,7 @@ export default function PoliticaCancelacion() {
                 required
                 value={tramo.porcentaje}
                 onChange={(e) => actualizarTramo(indice, "porcentaje", e.target.value)}
-                className="w-24 bg-slate-900 text-white px-3 py-2 rounded border border-slate-700 text-sm focus:outline-none focus:border-blue-500"
+                className="w-24 bg-slate-900 text-white px-3 py-2 rounded border border-slate-900/8 text-sm focus:outline-none focus:border-blue-500"
                 aria-label="Porcentaje de reembolso"
               />
               <span className="text-xs text-slate-400">% reembolso</span>
@@ -161,7 +161,7 @@ export default function PoliticaCancelacion() {
             type="button"
             onClick={() => setTramos((prev) => [...prev, { diasAntes: "0", porcentaje: "0" }])}
             disabled={tramos.length >= 8}
-            className="text-xs font-semibold px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-slate-700 flex items-center gap-1 disabled:opacity-40"
+            className="text-xs font-semibold px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-slate-900/8 flex items-center gap-1 disabled:opacity-40"
           >
             <Plus size={13} /> Añadir tramo
           </button>
@@ -176,7 +176,7 @@ export default function PoliticaCancelacion() {
             value={causas}
             onChange={(e) => setCausas(e.target.value)}
             placeholder="fuerza_mayor, meteorologia"
-            className="w-full bg-slate-900 text-white px-4 py-2 rounded border border-slate-700 text-sm focus:outline-none focus:border-blue-500"
+            className="w-full bg-slate-900 text-white px-4 py-2 rounded border border-slate-900/8 text-sm focus:outline-none focus:border-blue-500"
           />
           <p className="text-[11px] text-slate-500 mt-1">
             Si la causa está en esta lista, la cancelación se reembolsa al 100 % aunque el tramo no lo
@@ -192,7 +192,7 @@ export default function PoliticaCancelacion() {
             rows={3}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            className="w-full bg-slate-900 text-white px-4 py-2 rounded border border-slate-700 text-sm focus:outline-none focus:border-blue-500"
+            className="w-full bg-slate-900 text-white px-4 py-2 rounded border border-slate-900/8 text-sm focus:outline-none focus:border-blue-500"
             placeholder="Se muestra al cliente al pagar y al cancelar."
           />
         </div>

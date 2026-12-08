@@ -154,8 +154,11 @@ export default function RatesPage() {
       <div>
         <div className="flex justify-between items-center mb-4">
           <div>
-            <h1 className="text-3xl font-bold text-white tracking-tight">Temporadas</h1>
-            <p className="text-slate-400 mt-1">Define los periodos exactos del año (Alta, Baja, Media).</p>
+            <p className="lux-eyebrow text-lux-champagne">Temporadas</p>
+            <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
+              Temporadas
+            </h1>
+            <p className="mt-1 text-sm text-slate-400">Define los periodos exactos del año (Alta, Baja, Media).</p>
           </div>
         </div>
         
@@ -164,7 +167,7 @@ export default function RatesPage() {
             <motion.div 
               key={season.id} 
               onClick={() => openSeasonEdit(season)}
-              className="bg-white/5 backdrop-blur-xl p-5 rounded-xl border border-white/10 hover:border-blue-500/50 cursor-pointer transition-all group"
+              className="surface surface-hover p-5 rounded-xl cursor-pointer group"
             >
               <div className="flex justify-between items-center mb-3">
                 <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold border ${
@@ -194,16 +197,16 @@ export default function RatesPage() {
             <h2 className="text-2xl font-bold text-white tracking-tight">Tarifas por Barco</h2>
             <p className="text-slate-400 mt-1">Precios base según barco, temporada, duración y puerto. Las duraciones y puertos salen de tus franjas horarias.</p>
           </div>
-          <button onClick={() => setIsModalOpen(true)} className="bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/30 px-4 py-2 rounded-lg font-medium transition-all flex items-center gap-2">
+          <button onClick={() => setIsModalOpen(true)} className="btn-lux">
             <Plus size={18} /> Nueva Tarifa
           </button>
         </div>
 
-        <div className="bg-white/5 backdrop-blur-xl rounded-2xl border border-white/10 overflow-hidden shadow-2xl">
+        <div className="surface lux-elevated overflow-hidden rounded-2xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse whitespace-nowrap">
               <thead>
-                <tr className="bg-white/5 text-slate-300 text-sm border-b border-white/10">
+                <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
                   <th className="px-6 py-4 font-medium">Barco</th>
                   <th className="px-6 py-4 font-medium">Temporada</th>
                   <th className="px-6 py-4 font-medium">Duración</th>
@@ -284,8 +287,8 @@ export default function RatesPage() {
                 </div>
               </div>
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
-                <button type="button" onClick={() => setIsSeasonModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>
-                <button type="submit" className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all order-1 sm:order-2">Guardar Periodo</button>
+                <button type="button" onClick={() => setIsSeasonModalOpen(false)} className="btn-lux-ghost order-2 flex-1 sm:order-1">Cancelar</button>
+                <button type="submit" className="btn-lux order-1 flex-1 sm:order-2">Guardar Periodo</button>
               </div>
             </form>
           </motion.div>
@@ -342,8 +345,8 @@ export default function RatesPage() {
                 </div>
               </div>
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>
-                <button type="submit" disabled={saving} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all disabled:opacity-50 order-1 sm:order-2">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-lux-ghost order-2 flex-1 sm:order-1">Cancelar</button>
+                <button type="submit" disabled={saving} className="btn-lux order-1 flex-1 sm:order-2">
                   {saving ? "Guardando..." : "Guardar Tarifa"}
                 </button>
               </div>

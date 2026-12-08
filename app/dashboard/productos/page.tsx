@@ -109,7 +109,7 @@ export default function ProductosPage() {
       )}
 
       {!esAgencia ? (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6 text-sm text-slate-400">
+        <div className="surface rounded-2xl p-6 text-sm text-slate-400">
           Solo las agencias pueden crear productos propios. Cambia de empresa activa en el menú
           lateral.
         </div>
@@ -117,7 +117,7 @@ export default function ProductosPage() {
         <>
           <form
             onSubmit={handleCrear}
-            className="bg-white/5 border border-white/10 rounded-2xl p-4 grid grid-cols-1 md:grid-cols-5 gap-3"
+            className="surface rounded-2xl p-4 grid grid-cols-1 md:grid-cols-5 gap-3"
           >
             <input
               type="text"
@@ -167,11 +167,11 @@ export default function ProductosPage() {
           </form>
 
           {cargando ? (
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+            <div className="surface rounded-2xl p-8 text-center text-slate-400">
               <LoaderCircle className="animate-spin mx-auto mb-2" size={22} /> Cargando productos...
             </div>
           ) : propios.length === 0 ? (
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+            <div className="surface rounded-2xl p-8 text-center text-slate-400">
               Todavía no hay productos propios en {empresaActiva?.empresaNombre}.
             </div>
           ) : (
@@ -179,7 +179,7 @@ export default function ProductosPage() {
               {propios.map((producto) => (
                 <article
                   key={producto.id}
-                  className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-1"
+                  className="surface rounded-2xl p-4 space-y-1"
                 >
                   <p className="text-white font-semibold flex items-center gap-2">
                     <Gift size={15} className="text-blue-400" /> {producto.nombre}

@@ -19,7 +19,7 @@ import {
   LayoutDashboard, Target, Ship, Calendar, Users, FileText,
   CheckSquare, Gift, Settings, Bell, LogOut, Menu, X, Anchor, Tags,
   ClipboardCheck, Sailboat, CircleDollarSign, Handshake, UserCog, ChevronDown,
-  ShieldCheck, Compass,
+  ChevronRight, ShieldCheck, Compass,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -129,6 +129,17 @@ export default function DashboardShell({
 
   const navItems = useMemo(() => menuParaContexto(contexto), [contexto]);
   const empresaActiva = contexto.empresaActiva;
+
+  /** Sección activa para el breadcrumb de la cabecera (Fase 6). */
+  const seccionActual = useMemo(() => {
+    return (
+      NAV.find(
+        (item) =>
+          pathname === item.path ||
+          (item.path !== "/dashboard" && pathname.startsWith(`${item.path}/`))
+      ) ?? null
+    );
+  }, [pathname]);
 
   useEffect(() => {
     const fetchNotifications = async () => {
@@ -287,25 +298,36 @@ export default function DashboardShell({
                 onClick={() => setIsSidebarOpen(false)}
                 data-tour={`nav-${item.key}`}
                 style={{ animationDelay: `${index * 28}ms` }}
-                className={`fade-in-up group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200 ${
+                className={`fade-in-up group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors duration-200 ${
                   isActive
-                    ? "bg-white/12 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    ? "font-semibold text-white"
                     : "font-medium text-sky-100/70 hover:bg-white/6 hover:text-white"
                 }`}
               >
+                {/* Píldora activa que se desliza entre opciones (Fase 6) */}
                 {isActive && (
                   <motion.span
-                    layoutId="nav-active"
+                    layoutId="sidebar-active-pill"
+                    transition={{ type: "spring", stiffness: 420, damping: 38, mass: 0.9 }}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-xl bg-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                  />
+                )}
+                {isActive && (
+                  <motion.span
+                    layoutId="sidebar-active-edge"
+                    transition={{ type: "spring", stiffness: 420, damping: 38, mass: 0.9 }}
+                    aria-hidden="true"
                     className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-gradient-to-b from-lux-turquoise to-lux-champagne"
                   />
                 )}
                 <Icon
                   size={18}
-                  className={`transition-colors ${
+                  className={`relative transition-colors ${
                     isActive ? "text-lux-turquoise" : "text-sky-200/60 group-hover:text-lux-aqua"
                   }`}
                 />
-                <span className="truncate">{item.name}</span>
+                <span className="relative truncate">{item.name}</span>
               </Link>
             );
           })}
@@ -326,7 +348,7 @@ export default function DashboardShell({
 
       {/* CONTENIDO PRINCIPAL */}
       <main className="relative flex w-full flex-1 flex-col overflow-hidden">
-        <header className="relative z-40 flex h-16 shrink-0 items-center justify-between border-b border-slate-900/8 bg-white/85 px-4 backdrop-blur-xl md:px-8">
+        <header className="glass-lux relative z-40 flex h-16 shrink-0 items-center justify-between border-b border-slate-900/8 px-4 md:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(true)}
@@ -337,12 +359,35 @@ export default function DashboardShell({
               <Menu size={22} />
             </button>
             <div className="min-w-0">
-              <h2 className="truncate font-display text-base font-semibold tracking-tight text-lux-ink md:text-lg">
-                {empresaActiva?.empresaNombre ?? "Panel de control"}
-              </h2>
-              <p className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-lux-champagne">
-                {etiquetaTipos(empresaActiva)}
-              </p>
+              <div className="flex items-center gap-2">
+                <h2 className="truncate font-display text-base font-semibold tracking-tight text-lux-ink md:text-lg">
+                  {empresaActiva?.empresaNombre ?? "Panel de control"}
+                </h2>
+                <span className="hidden shrink-0 rounded-full border border-lux-champagne/30 bg-lux-champagne/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-lux-champagne sm:inline-flex">
+                  {etiquetaTipos(empresaActiva)}
+                </span>
+              </div>
+              {/* Breadcrumb dinámico (Fase 6) */}
+              <nav
+                aria-label="Ruta de navegación"
+                className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400"
+              >
+                <Link
+                  href="/dashboard"
+                  className="transition-colors hover:text-lux-sea"
+                  aria-current={!seccionActual || seccionActual.path === "/dashboard" ? "page" : undefined}
+                >
+                  Inicio
+                </Link>
+                {seccionActual && seccionActual.path !== "/dashboard" ? (
+                  <>
+                    <ChevronRight size={10} className="shrink-0 text-slate-300" />
+                    <span className="truncate text-lux-champagne" aria-current="page">
+                      {seccionActual.name}
+                    </span>
+                  </>
+                ) : null}
+              </nav>
             </div>
           </div>
 
@@ -442,23 +487,14 @@ export default function DashboardShell({
           </div>
         </header>
 
-        {/* `.lux-legacy` activa el puente de tema para las pantallas internas */}
+        {/* `.lux-legacy` activa el puente de tema para las pantallas internas.
+            La transición de entrada la aporta `app/dashboard/template.tsx`
+            (`PageTransition`), así que aquí no se duplica la animación. */}
         <div
           data-tour="contenido"
           className="lux-legacy custom-scrollbar relative flex-1 overflow-y-auto p-4 md:p-8"
         >
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.22, ease: "easeOut" }}
-              className="h-full"
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          {children}
         </div>
       </main>
 

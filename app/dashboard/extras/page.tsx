@@ -206,7 +206,7 @@ export default function ExtrasPage() {
       )}
 
       {!puedePublicar && (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-4 text-sm text-slate-400">
+        <div className="surface rounded-2xl p-4 text-sm text-slate-400">
           Solo los proveedores de servicios y los armadores publican extras. Cambia de empresa activa
           en el menú lateral o revisa tus permisos.
         </div>
@@ -218,11 +218,11 @@ export default function ExtrasPage() {
         </h2>
 
         {cargando ? (
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+          <div className="surface rounded-2xl p-8 text-center text-slate-400">
             <LoaderCircle className="animate-spin mx-auto mb-2" size={22} /> Cargando extras...
           </div>
         ) : propios.length === 0 ? (
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+          <div className="surface rounded-2xl p-8 text-center text-slate-400">
             Todavía no has publicado extras.
           </div>
         ) : (
@@ -230,7 +230,7 @@ export default function ExtrasPage() {
             {propios.map((extra) => (
               <article
                 key={extra.id}
-                className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-2"
+                className="surface rounded-2xl p-4 space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-white font-semibold flex items-center gap-2">
@@ -294,7 +294,7 @@ export default function ExtrasPage() {
             {globales.map((extra) => (
               <div
                 key={extra.id}
-                className="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-3 text-sm"
+                className="surface rounded-xl p-3 flex items-center justify-between gap-3 text-sm"
               >
                 <span className="text-slate-200">{extra.name}</span>
                 <span className="text-emerald-400 font-semibold whitespace-nowrap">

@@ -145,7 +145,7 @@ export default function FranjasHorarias() {
 
   if (cargando) {
     return (
-      <div className="bg-slate-800 rounded-xl border border-slate-700 p-6 text-sm text-slate-400">
+      <div className="bg-slate-800 rounded-xl border border-slate-900/8 p-6 text-sm text-slate-400">
         <LoaderCircle className="animate-spin inline" size={16} /> Cargando franjas horarias...
       </div>
     );
@@ -158,8 +158,8 @@ export default function FranjasHorarias() {
   if (!puedeGestionar) return null;
 
   return (
-    <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
-      <div className="p-5 md:p-6 border-b border-slate-700 flex flex-wrap items-start justify-between gap-3">
+    <div className="bg-slate-800 rounded-xl border border-slate-900/8 overflow-hidden">
+      <div className="p-5 md:p-6 border-b border-slate-900/8 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg md:text-xl font-bold text-white flex items-center gap-2">
             <Clock size={18} className="text-blue-400" /> Horarios y Franjas de Salida
@@ -174,7 +174,7 @@ export default function FranjasHorarias() {
         </span>
       </div>
 
-      <form onSubmit={handleGuardar} className="p-5 md:p-6 space-y-4 border-b border-slate-700">
+      <form onSubmit={handleGuardar} className="p-5 md:p-6 space-y-4 border-b border-slate-900/8">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-300 mb-1">Nombre</label>
@@ -183,7 +183,7 @@ export default function FranjasHorarias() {
               value={form.nombre}
               onChange={(e) => actualizarCampo("nombre", e.target.value)}
               placeholder="Ej. Mañana 4h"
-              className="w-full bg-slate-900 text-white px-3 py-2 rounded border border-slate-700 text-sm focus:outline-none focus:border-blue-500"
+              className="w-full bg-slate-900 text-white px-3 py-2 rounded border border-slate-900/8 text-sm focus:outline-none focus:border-blue-500"
             />
           </div>
           <div>
@@ -193,7 +193,7 @@ export default function FranjasHorarias() {
               value={form.puerto}
               onChange={(e) => actualizarCampo("puerto", e.target.value)}
               placeholder="Ej. San Antonio"
-              className="w-full bg-slate-900 text-white px-3 py-2 rounded border border-slate-700 text-sm focus:outline-none focus:border-blue-500"
+              className="w-full bg-slate-900 text-white px-3 py-2 rounded border border-slate-900/8 text-sm focus:outline-none focus:border-blue-500"
             />
             <datalist id="puertos-franjas">
               {PUERTOS_HABITUALES.map((puerto) => (
@@ -208,7 +208,7 @@ export default function FranjasHorarias() {
               required
               value={form.horaInicio}
               onChange={(e) => actualizarCampo("horaInicio", e.target.value)}
-              className="w-full bg-slate-900 text-white px-3 py-2 rounded border border-slate-700 text-sm focus:outline-none focus:border-blue-500"
+              className="w-full bg-slate-900 text-white px-3 py-2 rounded border border-slate-900/8 text-sm focus:outline-none focus:border-blue-500"
             />
           </div>
           <div>
@@ -218,7 +218,7 @@ export default function FranjasHorarias() {
               required
               value={form.horaFin}
               onChange={(e) => actualizarCampo("horaFin", e.target.value)}
-              className="w-full bg-slate-900 text-white px-3 py-2 rounded border border-slate-700 text-sm focus:outline-none focus:border-blue-500"
+              className="w-full bg-slate-900 text-white px-3 py-2 rounded border border-slate-900/8 text-sm focus:outline-none focus:border-blue-500"
             />
           </div>
         </div>
@@ -268,7 +268,7 @@ export default function FranjasHorarias() {
               return (
                 <li
                   key={franja.id}
-                  className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 border border-slate-700 rounded-lg px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/60 border border-slate-900/8 rounded-lg px-3 py-2"
                 >
                   <div className="min-w-0">
                     <p className="text-white text-sm font-semibold">
@@ -308,7 +308,7 @@ export default function FranjasHorarias() {
         )}
 
         {catalogo.length > 0 && (
-          <div className="pt-3 border-t border-slate-700/70">
+          <div className="pt-3 border-t border-slate-900/8/70">
             <p className="text-[11px] uppercase tracking-wider font-bold text-slate-500 mb-2">
               Franjas de plataforma (referencia)
             </p>

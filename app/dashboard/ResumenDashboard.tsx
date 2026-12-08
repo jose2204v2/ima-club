@@ -17,6 +17,12 @@ import {
   TrendingUp,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import {
+  AnimatedNumber,
+  StaggerGrid,
+  StaggerItem,
+  type FormatoNumero,
+} from "./components/MotionPrimitives";
 
 /**
  * Resumen del dashboard adaptado a la empresa activa y al puesto (v3 §3.2–§3.3).
@@ -124,6 +130,24 @@ function colorEstado(estado: string): string {
   return "bg-slate-500/10 text-slate-600 border-slate-400/30";
 }
 
+/**
+ * Convierte el texto de un KPI en número **solo si es seguro animarlo**
+ * (Fase 6). Si el valor lleva texto ("8 barcos"), se pinta tal cual.
+ */
+function numeroDeKpi(valor: string): number | null {
+  if (/[a-záéíóúñ]/i.test(valor)) return null;
+
+  const limpio = valor
+    .replace(/[€%\s]/g, "")
+    .replace(/\.(?=\d{3}(\D|$))/g, "")
+    .replace(",", ".");
+
+  if (!/\d/.test(limpio)) return null;
+
+  const numero = Number(limpio);
+  return Number.isFinite(numero) ? numero : null;
+}
+
 export default function ResumenDashboard({
   nombre,
   empresaNombre,
@@ -189,40 +213,50 @@ export default function ResumenDashboard({
         </div>
       </motion.section>
 
-      {/* KPI */}
-      <section className="stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* KPI — aparición escalonada y contador animado (Fase 6) */}
+      <StaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => {
           const Icono = ICONOS[kpi.clave] ?? TrendingUp;
           const acento = ACENTOS[kpi.clave] ?? ACENTO_POR_DEFECTO;
+          const numero = numeroDeKpi(kpi.valor);
+          const formato: FormatoNumero = kpi.valor.includes("€") ? "euros" : "entero";
+
           return (
-            <article
-              key={kpi.clave}
-              className="card-luxury card-luxury-hover relative overflow-hidden p-5"
-            >
-              <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${acento.barra}`} />
-              <div className="pointer-events-none absolute -bottom-6 -right-5 text-slate-900/[0.04]">
-                <Icono size={88} />
-              </div>
-              <div className="relative z-10">
-                <div className="mb-3 flex items-center gap-2.5">
-                  <span
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ring-1 ${acento.icono}`}
-                  >
-                    <Icono size={17} />
-                  </span>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-                    {kpi.titulo}
-                  </p>
+            <StaggerItem key={kpi.clave} className="h-full">
+              <article className="card-luxury card-luxury-hover relative flex h-full flex-col overflow-hidden p-5">
+                <span className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${acento.barra}`} />
+                <div className="pointer-events-none absolute -bottom-6 -right-5 text-slate-900/[0.04]">
+                  <Icono size={88} />
                 </div>
-                <p className="font-display text-3xl font-semibold tracking-tight text-lux-ink">
-                  {kpi.valor}
-                </p>
-                <p className="mt-1 text-[11px] text-slate-500">{kpi.detalle}</p>
-              </div>
-            </article>
+                <div className="relative z-10">
+                  <div className="mb-3 flex items-center gap-2.5">
+                    <span
+                      className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ring-1 ${acento.icono}`}
+                    >
+                      <Icono size={17} />
+                    </span>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                      {kpi.titulo}
+                    </p>
+                  </div>
+                  {numero === null ? (
+                    <p className="font-display text-3xl font-semibold tracking-tight text-lux-ink">
+                      {kpi.valor}
+                    </p>
+                  ) : (
+                    <AnimatedNumber
+                      value={numero}
+                      formato={formato}
+                      className="font-display text-3xl font-semibold tracking-tight text-lux-ink"
+                    />
+                  )}
+                  <p className="mt-1 text-[11px] text-slate-500">{kpi.detalle}</p>
+                </div>
+              </article>
+            </StaggerItem>
           );
         })}
-      </section>
+      </StaggerGrid>
 
       {/* PRÓXIMAS SALIDAS */}
       <motion.section

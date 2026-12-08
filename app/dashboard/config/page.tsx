@@ -129,8 +129,13 @@ export default function ConfigPage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-white">Configuración</h1>
-        <p className="text-slate-400 mt-1 text-sm md:text-base">Gestiona tu perfil y seguridad de acceso.</p>
+        <p className="lux-eyebrow text-lux-champagne">Ajustes</p>
+        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-white md:text-3xl">
+          Configuración
+        </h1>
+        <p className="mt-1 text-sm text-slate-400 md:text-base">
+          Gestiona tu perfil y seguridad de acceso.
+        </p>
       </div>
 
       <PerfilFoto />
@@ -138,9 +143,11 @@ export default function ConfigPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         
         {/* Información del Perfil */}
-        <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
-          <div className="p-5 md:p-6 border-b border-slate-700">
-            <h2 className="text-lg md:text-xl font-bold text-white">Mi Perfil</h2>
+        <div className="surface lux-elevated rounded-2xl overflow-hidden">
+          <div className="p-5 md:p-6 border-b border-slate-900/8">
+            <h2 className="font-display text-lg md:text-xl font-semibold tracking-tight text-white">
+              Mi Perfil
+            </h2>
           </div>
           <div className="p-5 md:p-6 space-y-4">
             <div>
@@ -163,10 +170,12 @@ export default function ConfigPage() {
         </div>
 
         {/* Cambio de Contraseña */}
-        <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
-          <div className="p-5 md:p-6 border-b border-slate-700">
-            <h2 className="text-lg md:text-xl font-bold text-white">Seguridad</h2>
-            <p className="text-xs md:text-sm text-slate-400 mt-1">Cambia tu contraseña de acceso.</p>
+        <div className="surface lux-elevated rounded-2xl overflow-hidden">
+          <div className="p-5 md:p-6 border-b border-slate-900/8">
+            <h2 className="font-display text-lg md:text-xl font-semibold tracking-tight text-white">
+              Seguridad
+            </h2>
+            <p className="mt-1 text-xs md:text-sm text-slate-500">Cambia tu contraseña de acceso.</p>
           </div>
           <form onSubmit={handleUpdatePassword} className="p-5 md:p-6 space-y-4">
             <div>
@@ -176,7 +185,7 @@ export default function ConfigPage() {
                 required
                 value={newPassword} 
                 onChange={(e) => setNewPassword(e.target.value)} 
-                className="w-full bg-slate-900 text-white px-4 py-2 rounded border border-slate-700 focus:outline-none focus:border-blue-500 text-sm" 
+                className="w-full rounded-xl border border-slate-900/12 bg-white px-4 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20" 
                 placeholder="Mínimo 6 caracteres"
               />
             </div>
@@ -187,13 +196,13 @@ export default function ConfigPage() {
                 required
                 value={confirmPassword} 
                 onChange={(e) => setConfirmPassword(e.target.value)} 
-                className="w-full bg-slate-900 text-white px-4 py-2 rounded border border-slate-700 focus:outline-none focus:border-blue-500 text-sm" 
+                className="w-full rounded-xl border border-slate-900/12 bg-white px-4 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20" 
               />
             </div>
             <button 
               type="submit" 
               disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-6 rounded transition-colors disabled:opacity-50 mt-2 text-sm md:text-base"
+              className="btn-lux mt-2 w-full"
             >
               {loading ? "Actualizando..." : "Actualizar Contraseña"}
             </button>
@@ -203,11 +212,13 @@ export default function ConfigPage() {
       </div>
 
       {/* Stripe Connect */}
-      <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
-        <div className="p-5 md:p-6 border-b border-slate-700 flex items-start justify-between gap-4">
+      <div className="surface lux-elevated rounded-2xl overflow-hidden">
+        <div className="p-5 md:p-6 border-b border-slate-900/8 flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-lg md:text-xl font-bold text-white">Cobros con Stripe</h2>
-            <p className="text-xs md:text-sm text-slate-400 mt-1">
+            <h2 className="font-display text-lg md:text-xl font-semibold tracking-tight text-white">
+              Cobros con Stripe
+            </h2>
+            <p className="mt-1 text-xs md:text-sm text-slate-500">
               Conecta la cuenta de Stripe (Express, modo prueba) de tu empresa para cobrar las reservas.
             </p>
           </div>
@@ -274,7 +285,7 @@ export default function ConfigPage() {
                 <button
                   onClick={handleConectarStripe}
                   disabled={stripeConectando || !stripeEstado.configurado}
-                  className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
+                  className="btn-lux flex-1"
                 >
                   {stripeConectando
                     ? "Abriendo Stripe..."
@@ -285,7 +296,7 @@ export default function ConfigPage() {
                 <button
                   onClick={handleVerificarStripe}
                   disabled={stripeCargando || !stripeEstado.configurado}
-                  className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50"
+                  className="btn-lux-ghost flex-1"
                 >
                   {stripeCargando ? "Verificando..." : "Verificar estado"}
                 </button>

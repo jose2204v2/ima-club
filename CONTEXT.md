@@ -80,6 +80,15 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       la foto del barco en el pase de embarque. El tour interactivo se reabre
       siempre desde el botón «Guía interactiva» de la cabecera y tiene fallback
       centrado para pasos sin objetivo visible. Detalle en §6.2.
+- [x] **Fase 6 — Elevación visual y coreografía de animaciones** — **completada**
+      (2026-12-07): primitivas de animación reutilizables (`PageTransition`,
+      `StaggerGrid`/`StaggerItem`, `AnimatedNumber`, `LuxuryModalWrapper`) con
+      `app/dashboard/template.tsx` para que **cada sección** entre con transición
+      cinematográfica, píldora deslizante (`layoutId="sidebar-active-pill"`) y
+      breadcrumb dinámico en la cabecera, capa de utilidades de lujo en
+      `globals.css` (cristal esmerilado, sombras multicapa, botones, badges con
+      punto luminoso y tablas) y migración de las pantallas internas al tema
+      luminoso. Detalle en §6.2.
 
 ### 6.2 Módulos ya implementados
 
@@ -1024,6 +1033,46 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   derecha de la tarjeta (sustituye a la X y al «Saltar guía» del pie), que guarda
   `ima_tutorial_seen:<rol>`; se elimina el cierre con `Escape`. El botón flotante
   y el de la cabecera siguen reabriendo la guía cuando está cerrada.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
+**Fase 6 — Elevación visual y coreografía de animaciones**
+
+- **`app/dashboard/components/MotionPrimitives.tsx`** (`"use client"`, todo
+  respeta `useReducedMotion()`):
+  - `PageTransition`: entrada `y: 10 → 0` + `opacity: 0 → 1` con
+    `cubic-bezier(.22, 1, .36, 1)`.
+  - `StaggerGrid` / `StaggerItem`: aparición escalonada (55 ms) para KPI, flota,
+    propuestas y reservas, con variantes `div`/`ul`/`section`/`li`/`article`.
+  - `AnimatedNumber`: contador con muelle (`useSpring`) y formato `es-ES`
+    (`entero`, `decimal`, `euros`), sin parpadeo en el primer render.
+  - `LuxuryModalWrapper`: modal/drawer con física de resorte (`stiffness 260`,
+    `damping 26`) y fondo `backdrop-blur-md`; variante `alinear="derecha"` para
+    paneles laterales.
+- **`app/dashboard/template.tsx`**: envuelve `{children}` en `PageTransition`, de
+  modo que **cada cambio de sección** del dashboard tiene transición
+  cinematográfica. Se retira la animación duplicada del shell.
+- **`DashboardShell`**: píldora activa deslizante con
+  `layoutId="sidebar-active-pill"` (más el filete `sidebar-active-edge`),
+  cabecera `glass-lux` con **breadcrumb dinámico** (Inicio / Sección) y píldora
+  con el tipo de empresa.
+- **`app/globals.css` — capa de lujo**: `.glass-lux` (cristal esmerilado),
+  `.lux-elevated` (sombra multicapa), `.btn-lux` / `.btn-lux-ghost` (degradado
+  marino→turquesa, `active:scale(.985)`, transiciones de 200 ms), `.badge-lux`
+  con punto luminoso y variantes success/warning/danger/info, `.data-table`
+  (cabecera arena y hover turquesa) y refinamientos del puente `.lux-legacy`
+  (h1 en tipografía serif, botones azules → degradado, tarjetas con sombra,
+  `thead` claro y modales con desenfoque). Todo se desactiva con
+  `prefers-reduced-motion`.
+- **Pantallas internas unificadas** al sistema luminoso (`boats`, `proposals`,
+  `reservations`, `leads`, `clients`, `operacion`, `capitan`, `comisiones`,
+  `config`, `trabajadores`, `rates`, `calendar` y el resto del dashboard):
+  encabezados con `lux-eyebrow` + tipografía editorial serif, contenedores
+  `surface` / `lux-elevated`, botones primarios/secundarios del sistema, badges
+  con punto luminoso y tablas blancas. La normalización de superficies oscuras
+  (`bg-white/5`, `bg-slate-800`, `border-slate-700`…) se aplicó a **16 ficheros**
+  sin tocar lógica, handlers ni consultas.
+- **Primitivas en uso real**: los KPI del inicio usan `StaggerGrid` +
+  `AnimatedNumber`, y `ConfirmDialog` se reescribió sobre `LuxuryModalWrapper`.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
 **App (Next.js)** — ✅ sincronizada con el esquema v3

@@ -298,10 +298,11 @@ export default function CapitanPage() {
   return (
     <div className="max-w-md mx-auto space-y-5 pb-10">
       <div>
-        <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-          <Sailboat className="text-blue-400" size={26} /> Mi día
+        <p className="lux-eyebrow text-lux-champagne">Vista capitán</p>
+        <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-semibold tracking-tight text-white">
+          <Sailboat className="text-lux-sea" size={26} /> Mi día
         </h1>
-        <p className="text-slate-400 text-sm mt-1">
+        <p className="mt-1 text-sm text-slate-400">
           Tus salidas asignadas. Solo ves el pendiente de cobro de cada salida.
         </p>
       </div>
@@ -357,7 +358,7 @@ export default function CapitanPage() {
         </div>
       )}
 
-      <div className="bg-white/5 border border-white/10 rounded-2xl p-4 flex items-center justify-between">
+      <div className="surface rounded-2xl p-4 flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm text-slate-300">
           <CircleDollarSign size={18} className="text-emerald-400" />
           Pendiente de cobro
@@ -380,11 +381,11 @@ export default function CapitanPage() {
           vacio="No tienes salidas en este mes o semana."
         />
       ) : cargando ? (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6 text-center text-slate-400 text-sm">
+        <div className="surface rounded-2xl p-6 text-center text-slate-400 text-sm">
           <LoaderCircle className="animate-spin mx-auto mb-2" size={20} /> Cargando tus salidas...
         </div>
       ) : salidas.length === 0 ? (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-6 text-center text-slate-400 text-sm">
+        <div className="surface rounded-2xl p-6 text-center text-slate-400 text-sm">
           No tienes salidas asignadas el {fecha}.
         </div>
       ) : (
@@ -394,7 +395,7 @@ export default function CapitanPage() {
           return (
             <article
               key={salida.reserva_id}
-              className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3"
+              className="surface rounded-2xl p-4 space-y-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -489,7 +490,7 @@ export default function CapitanPage() {
         })
       )}
 
-      <section className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3">
+      <section className="surface rounded-2xl p-4 space-y-3">
         <div className="flex items-center gap-2">
           <WalletCards size={18} className="text-amber-300" />
           <h2 className="font-bold text-white text-sm">Propinas con tarjeta</h2>

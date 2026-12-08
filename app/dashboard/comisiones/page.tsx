@@ -216,28 +216,19 @@ export default function ComisionesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-2">
-          <CircleDollarSign className="text-emerald-400" size={28} /> Comisiones
+        <p className="lux-eyebrow text-lux-champagne">Finanzas</p>
+        <h1 className="mt-1 flex items-center gap-2 font-display text-3xl font-semibold tracking-tight text-white">
+          <CircleDollarSign className="text-emerald-400" size={26} /> Comisiones
         </h1>
-        <p className="text-slate-400 mt-1">
+        <p className="mt-1 text-sm text-slate-400">
           Liquidación en dos pasos: el armador registra el pago y la agencia confirma su
           recepción.
         </p>
         <div className="flex flex-wrap gap-2 mt-3">
-          {esArmador && (
-            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-full border border-rose-500/30 bg-rose-500/10 text-rose-300">
-              Armador · pagas
-            </span>
-          )}
-          {esAgencia && (
-            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
-              Agencia · cobras
-            </span>
-          )}
+          {esArmador && <span className="badge-lux badge-lux-danger">Armador · pagas</span>}
+          {esAgencia && <span className="badge-lux badge-lux-success">Agencia · cobras</span>}
           {contexto?.empresaActiva && (
-            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-full border border-white/10 bg-white/5 text-slate-300">
-              {contexto.empresaActiva.empresaNombre}
-            </span>
+            <span className="badge-lux">{contexto.empresaActiva.empresaNombre}</span>
           )}
         </div>
       </div>
@@ -249,14 +240,14 @@ export default function ComisionesPage() {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+        <div className="surface rounded-2xl p-5">
           <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
             {esAgencia && !esArmador ? "Pendiente de cobrar" : "Pendiente de pagar"}
           </p>
           <p className="text-2xl font-bold text-amber-400 mt-1">{formatearEuros(totalPendiente)}</p>
           <p className="text-xs text-slate-500 mt-1">{pendientes.length} comisión(es)</p>
         </div>
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-5">
+        <div className="surface rounded-2xl p-5">
           <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Liquidadas</p>
           <p className="text-2xl font-bold text-emerald-400 mt-1">{formatearEuros(totalCobrado)}</p>
           <p className="text-xs text-slate-500 mt-1">{pagadas.length} comisión(es)</p>
@@ -281,11 +272,11 @@ export default function ComisionesPage() {
       </div>
 
       {cargando ? (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+        <div className="surface rounded-2xl p-8 text-center text-slate-400">
           <LoaderCircle className="animate-spin mx-auto mb-2" size={22} /> Cargando comisiones...
         </div>
       ) : listado.length === 0 ? (
-        <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center text-slate-400">
+        <div className="surface rounded-2xl p-8 text-center text-slate-400">
           No hay comisiones {pestana === "pendientes" ? "pendientes" : "liquidadas"} en esta empresa.
         </div>
       ) : (
@@ -297,7 +288,7 @@ export default function ComisionesPage() {
             return (
               <article
                 key={comision.id}
-                className="bg-white/5 border border-white/10 rounded-2xl p-4 space-y-3"
+                className="surface rounded-2xl p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -363,7 +354,7 @@ export default function ComisionesPage() {
                         <Check size={15} /> Marcar como pagada
                       </button>
                     ) : (
-                      <div className="bg-white/5 border border-white/10 rounded-xl p-3 space-y-2">
+                      <div className="surface rounded-xl p-3 space-y-2">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <input
                             type="date"

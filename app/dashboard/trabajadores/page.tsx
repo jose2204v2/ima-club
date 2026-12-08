@@ -26,6 +26,7 @@ import {
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { fechaHoyISO } from "@/utils/operacion";
 import type { ContextoSesion } from "@/utils/sesion";
+import PageHeaderNautico from "../components/PageHeaderNautico";
 
 /**
  * Trabajadores de la empresa activa (v3 §3.2): puestos, documentación con
@@ -294,16 +295,13 @@ export default function TrabajadoresPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="lux-eyebrow text-lux-champagne">Equipo</p>
-        <h1 className="mt-1 flex items-center gap-2 font-display text-3xl font-semibold tracking-tight text-white">
-          <UserCog className="text-lux-sea" size={26} /> Trabajadores
-        </h1>
-        <p className="text-slate-400 mt-1">
-          Equipo de {contexto?.empresaActiva?.empresaNombre ?? "la empresa activa"}: puestos,
-          titulaciones y disponibilidad, con avisos antes de que caduque cada documento.
-        </p>
-      </div>
+      <PageHeaderNautico
+        eyebrow="Equipo"
+        titulo="Trabajadores"
+        subtitulo={`Equipo de ${contexto?.empresaActiva?.empresaNombre ?? "la empresa activa"}: puestos, titulaciones, seguros y días libres, con avisos antes de que caduque cada documento.`}
+        icono={UserCog}
+        compacto
+      />
 
       {error && (
         <div className="bg-red-500/10 border border-red-500 text-red-400 p-4 rounded-xl">
@@ -413,7 +411,7 @@ export default function TrabajadoresPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <form
           onSubmit={handleDocumento}
-          className="surface rounded-2xl p-4 space-y-3"
+          className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3"
         >
           <h2 className="text-sm font-bold text-white flex items-center gap-2">
             <FileText size={16} className="text-blue-400" /> Registrar / renovar documento
@@ -471,7 +469,7 @@ export default function TrabajadoresPage() {
 
         <form
           onSubmit={handleDiasLibres}
-          className="surface rounded-2xl p-4 space-y-3"
+          className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3"
         >
           <h2 className="text-sm font-bold text-white flex items-center gap-2">
             <CalendarDays size={16} className="text-amber-400" /> Asignar días libres
@@ -534,7 +532,7 @@ export default function TrabajadoresPage() {
           {filas.map((fila) => (
             <article
               key={fila.membresiaId}
-              className="surface rounded-2xl p-4 space-y-3"
+              className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3"
             >
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="flex items-center gap-3">

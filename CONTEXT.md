@@ -1105,6 +1105,29 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   (`y: 26`, `scale: .985`) y el formulario intacto.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 6 — Hero editorial y animaciones en cascada en todas las pantallas**
+
+- **`app/dashboard/components/PageHeaderNautico.tsx`**: cabecera reutilizable con
+  la estética de `.hero-nautico` (marino abisal `#071A2F`, malla luminosa
+  turquesa, orbes y filete de oro `#C59B27`), `eyebrow` en oro con icono, título
+  grande en tipografía serif blanca, subtítulo claro, `pills`
+  (oro/turquesa/cristal) y slot **`acciones`** para los botones principales.
+- **Aplicado en las 16 pantallas internas**: `boats`, `rates`, `calendar`,
+  `proposals`, `clients`, `leads`, `reservations`, `operacion`, `capitan`,
+  `trabajadores`, `comisiones`, `acuerdos`, `extras`, `productos`, `config` y
+  `admin` (`PanelAdmin`). Cada página pierde su encabezado plano y gana el hero
+  con sus acciones reales (Añadir Barco, Nueva Propuesta, Añadir Cliente/Lead,
+  Publicar extra, navegación de fechas, toggle lista/calendario…).
+- **Cascada real**: `StaggerGrid` + `StaggerItem` con `card-luxury-hover` en los
+  resúmenes de Comisiones, las dos tarjetas de Configuración y las temporadas de
+  Tarifas; los resúmenes y listados del resto de pantallas (operación,
+  trabajadores, capitán, productos, extras, acuerdos) reciben
+  `card-luxury-hover` para elevarse al pasar el cursor.
+- **Tablas**: hover turquesa suave (`rgba(14,165,233,.055)`) y cabecera
+  estilizada para cualquier tabla dentro de `.surface`/`.card-luxury`; los badges
+  de estado de Comisiones pasan a `.badge-lux` con punto luminoso.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`

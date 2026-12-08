@@ -30,6 +30,7 @@ import {
 import CheckInModal from "@/app/dashboard/components/CheckInModal";
 import ReportarIncidenciaModal from "@/app/dashboard/components/ReportarIncidenciaModal";
 import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
+import PageHeaderNautico from "@/app/dashboard/components/PageHeaderNautico";
 import ItinerarioCalendar, {
   ToggleVistaItinerario,
   type EventoItinerario,
@@ -297,15 +298,13 @@ export default function CapitanPage() {
 
   return (
     <div className="max-w-md mx-auto space-y-5 pb-10">
-      <div>
-        <p className="lux-eyebrow text-lux-champagne">Vista capitán</p>
-        <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-semibold tracking-tight text-white">
-          <Sailboat className="text-lux-sea" size={26} /> Mi día
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Tus salidas asignadas. Solo ves el pendiente de cobro de cada salida.
-        </p>
-      </div>
+      <PageHeaderNautico
+        eyebrow="Vista capitán"
+        titulo="Mi día"
+        subtitulo="Tus salidas asignadas. Solo ves el pendiente de cobro de cada salida."
+        icono={Sailboat}
+        compacto
+      />
 
       <div className="flex items-center gap-2">
         <button
@@ -395,7 +394,7 @@ export default function CapitanPage() {
           return (
             <article
               key={salida.reserva_id}
-              className="surface rounded-2xl p-4 space-y-3"
+              className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -490,7 +489,7 @@ export default function CapitanPage() {
         })
       )}
 
-      <section className="surface rounded-2xl p-4 space-y-3">
+      <section className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3">
         <div className="flex items-center gap-2">
           <WalletCards size={18} className="text-amber-300" />
           <h2 className="font-bold text-white text-sm">Propinas con tarjeta</h2>

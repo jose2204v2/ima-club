@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { UserPlus, Pencil, Users, X } from "lucide-react";
-
+import PageHeaderNautico from "../components/PageHeaderNautico";
 type Client = {
   id: string;
   nombre: string;
@@ -133,18 +133,17 @@ export default function ClientsPage() {
 
   return (
     <div className="space-y-6 relative">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <p className="lux-eyebrow text-lux-champagne">CRM</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
-            Directorio de clientes
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">Gestiona la base de datos de tus clientes.</p>
-        </div>
-        <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
-          <UserPlus size={18} /> Añadir Cliente
-        </button>
-      </div>
+      <PageHeaderNautico
+        eyebrow="CRM"
+        titulo="Directorio de clientes"
+        subtitulo="Gestiona la base de datos de tus clientes y su consentimiento RGPD."
+        icono={Users}
+        acciones={
+          <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
+            <UserPlus size={18} /> Añadir Cliente
+          </button>
+        }
+      />
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 

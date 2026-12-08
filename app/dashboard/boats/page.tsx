@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Pencil, Trash2, Ship, X, ImagePlus, Images } from "lucide-react";
 import GestorMultimedia, { leerExperiencias, type ExperienciaBarco } from "./GestorMultimedia";
+import PageHeaderNautico from "../components/PageHeaderNautico";
 
 type Boat = {
   id: string;
@@ -141,20 +142,17 @@ export default function BoatsPage() {
 
   return (
     <div className="space-y-6 relative">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <p className="lux-eyebrow text-lux-champagne">Flota</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
-            Flota de barcos
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Gestiona tus barcos, la galería de fotos y las experiencias a bordo.
-          </p>
-        </div>
-        <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
-          <Plus size={18} /> Añadir Barco
-        </button>
-      </div>
+      <PageHeaderNautico
+        eyebrow="Flota"
+        titulo="Flota de barcos"
+        subtitulo="Gestiona tus barcos, la galería de fotos y las experiencias a bordo."
+        icono={Ship}
+        acciones={
+          <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
+            <Plus size={18} /> Añadir Barco
+          </button>
+        }
+      />
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 

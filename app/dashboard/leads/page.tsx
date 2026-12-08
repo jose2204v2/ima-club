@@ -12,6 +12,7 @@ import {
   Target, Phone, Mail, Copy, Link2, ExternalLink, ArrowRight,
 } from "lucide-react";
 import ConvertirPropuestaDrawer from "./components/ConvertirPropuestaDrawer";
+import PageHeaderNautico from "../components/PageHeaderNautico";
 import type { ContextoSesion } from "@/utils/sesion";
 import {
   PREFIJOS_TELEFONO,
@@ -184,18 +185,17 @@ export default function LeadsPage() {
 
   return (
     <div className="space-y-6 relative">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <p className="lux-eyebrow text-lux-champagne">CRM</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
-            Leads
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">Gestiona los contactos interesados.</p>
-        </div>
-        <button onClick={() => setIsModalOpen(true)} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg font-medium transition-all duration-200 shadow-[0_0_15px_rgba(37,99,235,0.4)] hover:shadow-[0_0_25px_rgba(37,99,235,0.6)] w-full sm:w-auto flex items-center justify-center gap-2">
-          <Plus size={18} /> Añadir Lead
-        </button>
-      </div>
+      <PageHeaderNautico
+        eyebrow="CRM"
+        titulo="Leads"
+        subtitulo="Gestiona los contactos interesados y conviértelos en propuestas."
+        icono={Target}
+        acciones={
+          <button onClick={() => setIsModalOpen(true)} className="btn-lux w-full sm:w-auto">
+            <Plus size={18} /> Añadir Lead
+          </button>
+        }
+      />
 
       {/* ENLACE PÚBLICO DE CAPTACIÓN (v3 §5.2 paso 1) */}
       <section className="card-luxury animate-fade-in-up p-5">

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { liberarTbc, liberarTbcExpirados } from "@/app/actions/disponibilidad";
 import { consultarFranjasDisponibles } from "@/app/actions/franjas";
 import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@/utils/franjas";
+import PageHeaderNautico from "../components/PageHeaderNautico";
 
 type Boat = { id: string; nombre: string; };
 type SlotStatus = { id: string; clave_franja: string; estado: string | null; expires_at: string | null; };
@@ -124,22 +125,20 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <p className="lux-eyebrow text-lux-champagne">Disponibilidad</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
-            Calendario de disponibilidad
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">Gestiona los horarios y evita dobles reservas.</p>
-        </div>
-        <button
-          onClick={handleLiberarExpirados}
-          disabled={liberando}
-          className="bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/30 px-4 py-2 rounded-lg font-medium transition-all disabled:opacity-50"
-        >
-          {liberando ? "Liberando..." : "Liberar TBC caducados"}
-        </button>
-      </div>
+      <PageHeaderNautico
+        eyebrow="Disponibilidad"
+        titulo="Calendario de disponibilidad"
+        subtitulo="Gestiona los horarios y evita dobles reservas. Las franjas en TBC y los bloqueos manuales se pintan en el día."
+        acciones={
+          <button
+            onClick={handleLiberarExpirados}
+            disabled={liberando}
+            className="btn-lux-ghost disabled:opacity-50"
+          >
+            {liberando ? "Liberando..." : "Liberar TBC caducados"}
+          </button>
+        }
+      />
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 

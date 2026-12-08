@@ -17,6 +17,8 @@ import { confirmarComisionRecibida, marcarComisionPagadaArmador } from "@/app/ac
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { fechaHoyISO, formatearEuros } from "@/utils/operacion";
 import type { ContextoSesion } from "@/utils/sesion";
+import PageHeaderNautico from "../components/PageHeaderNautico";
+import { StaggerGrid, StaggerItem } from "../components/MotionPrimitives";
 
 /**
  * Panel de comisiones (v3 §3.3 y §7).
@@ -215,23 +217,19 @@ export default function ComisionesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="lux-eyebrow text-lux-champagne">Finanzas</p>
-        <h1 className="mt-1 flex items-center gap-2 font-display text-3xl font-semibold tracking-tight text-white">
-          <CircleDollarSign className="text-emerald-400" size={26} /> Comisiones
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Liquidación en dos pasos: el armador registra el pago y la agencia confirma su
-          recepción.
-        </p>
-        <div className="flex flex-wrap gap-2 mt-3">
-          {esArmador && <span className="badge-lux badge-lux-danger">Armador · pagas</span>}
-          {esAgencia && <span className="badge-lux badge-lux-success">Agencia · cobras</span>}
-          {contexto?.empresaActiva && (
-            <span className="badge-lux">{contexto.empresaActiva.empresaNombre}</span>
-          )}
-        </div>
-      </div>
+      <PageHeaderNautico
+        eyebrow="Finanzas"
+        titulo="Comisiones"
+        subtitulo="Liquidación en dos pasos: el armador registra el pago y la agencia confirma su recepción."
+        icono={CircleDollarSign}
+        pills={[
+          ...(esArmador ? [{ texto: "Armador · pagas", tono: "oro" as const }] : []),
+          ...(esAgencia ? [{ texto: "Agencia · cobras", tono: "turquesa" as const }] : []),
+          ...(contexto?.empresaActiva
+            ? [{ texto: contexto.empresaActiva.empresaNombre, tono: "cristal" as const }]
+            : []),
+        ]}
+      />
 
       {error && (
         <div className="bg-red-500/10 border border-red-500 text-red-400 p-4 rounded-xl">
@@ -239,20 +237,24 @@ export default function ComisionesPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="surface rounded-2xl p-5">
-          <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
-            {esAgencia && !esArmador ? "Pendiente de cobrar" : "Pendiente de pagar"}
-          </p>
-          <p className="text-2xl font-bold text-amber-400 mt-1">{formatearEuros(totalPendiente)}</p>
-          <p className="text-xs text-slate-500 mt-1">{pendientes.length} comisión(es)</p>
-        </div>
-        <div className="surface rounded-2xl p-5">
-          <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Liquidadas</p>
-          <p className="text-2xl font-bold text-emerald-400 mt-1">{formatearEuros(totalCobrado)}</p>
-          <p className="text-xs text-slate-500 mt-1">{pagadas.length} comisión(es)</p>
-        </div>
-      </div>
+      <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <StaggerItem className="h-full">
+          <div className="card-luxury card-luxury-hover flex h-full flex-col rounded-2xl p-5">
+            <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
+              {esAgencia && !esArmador ? "Pendiente de cobrar" : "Pendiente de pagar"}
+            </p>
+            <p className="text-2xl font-bold text-amber-400 mt-1">{formatearEuros(totalPendiente)}</p>
+            <p className="text-xs text-slate-500 mt-1">{pendientes.length} comisión(es)</p>
+          </div>
+        </StaggerItem>
+        <StaggerItem className="h-full">
+          <div className="card-luxury card-luxury-hover flex h-full flex-col rounded-2xl p-5">
+            <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Liquidadas</p>
+            <p className="text-2xl font-bold text-emerald-400 mt-1">{formatearEuros(totalCobrado)}</p>
+            <p className="text-xs text-slate-500 mt-1">{pagadas.length} comisión(es)</p>
+          </div>
+        </StaggerItem>
+      </StaggerGrid>
 
       <div className="flex gap-2 border-b border-white/10 pb-2">
         {(["pendientes", "pagadas"] as Pestana[]).map((valor) => (
@@ -288,7 +290,7 @@ export default function ComisionesPage() {
             return (
               <article
                 key={comision.id}
-                className="surface rounded-2xl p-4 space-y-3"
+                className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -302,7 +304,7 @@ export default function ComisionesPage() {
                     </p>
                   </div>
                   <span
-                    className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${colorEstado(comision.estado)}`}
+                    className={`badge-lux ${colorEstado(comision.estado)}`}
                   >
                     {etiquetaEstado(comision.estado)}
                   </span>

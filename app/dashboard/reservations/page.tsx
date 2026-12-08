@@ -10,6 +10,7 @@ import {
   Eye, CreditCard, Banknote, Users, ClipboardList, Gift, 
   FileText, AlertTriangle, Coins, Plus, Check, Trash2, 
   X, QrCode, Printer, PenTool, CheckCircle2, Anchor,
+  CalendarCheck,
   LucideIcon // <-- IMPORTAMOS EL TIPO OFICIAL
 } from "lucide-react";
 import {
@@ -18,6 +19,7 @@ import {
   type MotivoCancelacion,
   type PlanCancelacion,
 } from "@/app/actions/cancelaciones";
+import PageHeaderNautico from "../components/PageHeaderNautico";
 import ItinerarioCalendar, {
   ToggleVistaItinerario,
   type EventoItinerario,
@@ -380,16 +382,13 @@ export default function ReservationsPage() {
 
   return (
     <div className="space-y-6 relative">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <p className="lux-eyebrow text-lux-champagne">Itinerario</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
-            Reservas
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">Controla las salidas confirmadas y pendientes.</p>
-        </div>
-        <ToggleVistaItinerario vista={vista} onCambiar={setVista} tourId="reservas-toggle-vista" />
-      </div>
+      <PageHeaderNautico
+        eyebrow="Itinerario"
+        titulo="Reservas"
+        subtitulo="Controla las salidas confirmadas y pendientes, en lista o calendario."
+        icono={CalendarCheck}
+        acciones={<ToggleVistaItinerario vista={vista} onCambiar={setVista} tourId="reservas-toggle-vista" />}
+      />
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 

@@ -9,6 +9,7 @@ import { actualizarExtra, crearExtra, eliminarExtra } from "@/app/actions/extras
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { formatearEuros } from "@/utils/operacion";
 import type { ContextoSesion } from "@/utils/sesion";
+import PageHeaderNautico from "../components/PageHeaderNautico";
 
 /**
  * Catálogo de extras por empresa (v3 §9.1).
@@ -170,26 +171,19 @@ export default function ExtrasPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-2">
-            <Gift className="text-purple-400" size={28} /> Catálogo de extras
-          </h1>
-          <p className="text-slate-400 mt-1">
-            Publica y gestiona los servicios extra de {empresaActiva?.empresaNombre ?? "tu empresa"}: se
-            suman a la reserva del cliente.
-          </p>
-        </div>
-        {puedePublicar && (
-          <button
-            type="button"
-            onClick={abrirCrear}
-            className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2"
-          >
-            <Plus size={18} /> Publicar extra
-          </button>
-        )}
-      </div>
+      <PageHeaderNautico
+        eyebrow="Servicios extra"
+        titulo="Catálogo de extras"
+        subtitulo={`Publica y gestiona los servicios extra de ${empresaActiva?.empresaNombre ?? "tu empresa"}: se suman a la reserva del cliente.`}
+        icono={Gift}
+        acciones={
+          puedePublicar ? (
+            <button type="button" onClick={abrirCrear} className="btn-lux">
+              <Plus size={18} /> Publicar extra
+            </button>
+          ) : undefined
+        }
+      />
 
       {comision !== null && (
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-xs text-amber-300 flex items-center gap-2">

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Gift, LoaderCircle, Plus, Sparkles } from "lucide-react";
 import { crearProductoAgencia } from "@/app/actions/empresa";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
+import PageHeaderNautico from "../components/PageHeaderNautico";
 import { formatearEuros } from "@/utils/operacion";
 import { tieneTipo, type ContextoSesion } from "@/utils/sesion";
 
@@ -92,15 +93,12 @@ export default function ProductosPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-2">
-          <Sparkles className="text-blue-400" size={28} /> Productos propios
-        </h1>
-        <p className="text-slate-400 mt-1">
-          Villas, packs y servicios exclusivos de tu agencia, listos para añadir a cualquier
-          propuesta.
-        </p>
-      </div>
+      <PageHeaderNautico
+        eyebrow="Productos de agencia"
+        titulo="Productos propios"
+        subtitulo="Villas, packs y servicios exclusivos de tu agencia, listos para añadir a cualquier propuesta."
+        icono={Sparkles}
+      />
 
       {error && (
         <div className="bg-red-500/10 border border-red-500 text-red-400 p-4 rounded-xl">

@@ -8,6 +8,7 @@ import { Handshake, LoaderCircle, Percent, Save } from "lucide-react";
 import { actualizarAcuerdo } from "@/app/actions/empresa";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { tieneTipo, type ContextoSesion } from "@/utils/sesion";
+import PageHeaderNautico from "../components/PageHeaderNautico";
 
 /**
  * Acuerdos armador ↔ agencia (v3 §7): porcentaje de comisión, base comisionable y
@@ -93,15 +94,12 @@ export default function AcuerdosPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-white tracking-tight flex items-center gap-2">
-          <Handshake className="text-blue-400" size={28} /> Acuerdos con agencias
-        </h1>
-        <p className="text-slate-400 mt-1">
-          Comisión y base comisionable de cada acuerdo entre armador y agencia. Puedes ajustar los
-          valores cuando quieras: se aplican al instante en las nuevas reservas.
-        </p>
-      </div>
+      <PageHeaderNautico
+        eyebrow="Alianzas"
+        titulo="Acuerdos con agencias"
+        subtitulo="Comisión y base comisionable de cada acuerdo entre armador y agencia. Puedes ajustar los valores cuando quieras: se aplican al instante en las nuevas reservas."
+        icono={Handshake}
+      />
 
       {error && (
         <div className="bg-red-500/10 border border-red-500 text-red-400 p-4 rounded-xl">
@@ -127,7 +125,7 @@ export default function AcuerdosPage() {
             return (
               <article
                 key={acuerdo.id}
-                className="surface rounded-2xl p-4 space-y-3"
+                className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>

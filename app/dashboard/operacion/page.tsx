@@ -21,6 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { asignarTrabajadorReserva, cobrarSaldoManual } from "@/app/actions/operacion";
+import PageHeaderNautico from "../components/PageHeaderNautico";
 import CheckInModal from "@/app/dashboard/components/CheckInModal";
 import ReportarIncidenciaModal from "@/app/dashboard/components/ReportarIncidenciaModal";
 import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
@@ -273,61 +274,56 @@ export default function OperacionPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="lux-eyebrow text-lux-champagne">Operación</p>
-          <h1 className="mt-1 flex items-center gap-2 font-display text-3xl font-semibold tracking-tight text-white">
-            <ClipboardCheck className="text-lux-turquoise" size={26} /> Operación diaria
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Salidas del día: barco, franja, titular, pasajeros, extras, equipo asignado y
-            pendiente de cobro.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setFecha((f) => desplazarFechaISO(f, -1))}
-            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
-            aria-label="Día anterior"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <div className="relative">
-            <CalendarDays
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
+      <PageHeaderNautico
+        eyebrow="Operación"
+        titulo="Operación diaria"
+        subtitulo="Salidas del día: barco, franja, titular, pasajeros, extras, equipo asignado y pendiente de cobro."
+        icono={ClipboardCheck}
+        acciones={
+          <>
+            <button
+              type="button"
+              onClick={() => setFecha((f) => desplazarFechaISO(f, -1))}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+              aria-label="Día anterior"
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <div className="relative">
+              <CalendarDays
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/70"
+              />
+              <input
+                type="date"
+                value={fecha}
+                onChange={(e) => setFecha(e.target.value)}
+                className="h-11 rounded-xl border border-white/20 bg-white/10 pl-9 pr-3 text-sm text-white outline-none backdrop-blur-sm focus:border-lux-champagne"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setFecha((f) => desplazarFechaISO(f, 1))}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+              aria-label="Día siguiente"
+            >
+              <ChevronRight size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setFecha(fechaHoyISO())}
+              className="h-11 rounded-xl border border-lux-champagne/50 bg-white/10 px-3 text-xs font-bold uppercase tracking-wider text-lux-champagne-soft backdrop-blur-sm transition-colors hover:bg-white/20"
+            >
+              Hoy
+            </button>
+            <ToggleVistaItinerario
+              vista={vista}
+              onCambiar={setVista}
+              tourId="operacion-toggle-vista"
             />
-            <input
-              type="date"
-              value={fecha}
-              onChange={(e) => setFecha(e.target.value)}
-              className="bg-white/5 text-white pl-9 pr-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setFecha((f) => desplazarFechaISO(f, 1))}
-            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
-            aria-label="Día siguiente"
-          >
-            <ChevronRight size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setFecha(fechaHoyISO())}
-            className="px-3 py-2 rounded-lg text-sm font-medium bg-blue-600/20 text-blue-300 hover:bg-blue-600 hover:text-white border border-blue-500/30 transition-colors"
-          >
-            Hoy
-          </button>
-          <ToggleVistaItinerario
-            vista={vista}
-            onCambiar={setVista}
-            tourId="operacion-toggle-vista"
-          />
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {error && (
         <div className="bg-red-500/10 border border-red-500 text-red-400 p-4 rounded-xl">
@@ -336,14 +332,14 @@ export default function OperacionPage() {
       )}
 
       <div className="flex flex-wrap gap-3">
-        <div className="surface rounded-xl px-4 py-3 flex items-center gap-3">
+        <div className="surface card-luxury-hover rounded-xl px-4 py-3 flex items-center gap-3">
           <Anchor size={18} className="text-blue-400" />
           <div>
             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Salidas</p>
             <p className="text-white font-bold">{salidas.length}</p>
           </div>
         </div>
-        <div className="surface rounded-xl px-4 py-3 flex items-center gap-3">
+        <div className="surface card-luxury-hover rounded-xl px-4 py-3 flex items-center gap-3">
           <CircleDollarSign size={18} className="text-emerald-400" />
           <div>
             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">

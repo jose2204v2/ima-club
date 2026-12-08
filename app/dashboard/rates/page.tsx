@@ -8,6 +8,8 @@ import { Plus, Trash2, Tag, Calendar, MapPin } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { listarFranjasCatalogo, listarMisFranjas } from "@/app/actions/franjas";
 import { duracionHorasFranja, type FranjaHoraria } from "@/utils/franjas";
+import PageHeaderNautico from "../components/PageHeaderNautico";
+import { StaggerGrid, StaggerItem } from "../components/MotionPrimitives";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
@@ -154,20 +156,22 @@ export default function RatesPage() {
       <div>
         <div className="flex justify-between items-center mb-4">
           <div>
-            <p className="lux-eyebrow text-lux-champagne">Temporadas</p>
-            <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
-              Temporadas
-            </h1>
-            <p className="mt-1 text-sm text-slate-400">Define los periodos exactos del año (Alta, Baja, Media).</p>
+            <PageHeaderNautico
+              eyebrow="Tarifas y temporadas"
+              titulo="Temporadas"
+              subtitulo="Define los periodos exactos del año (Alta, Baja, Media) y ajusta los precios por barco, temporada, duración y ruta."
+              icono={Tag}
+              compacto
+            />
           </div>
         </div>
         
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {seasons.map(season => (
+            <StaggerItem key={season.id} className="h-full">
             <motion.div 
-              key={season.id} 
               onClick={() => openSeasonEdit(season)}
-              className="surface surface-hover p-5 rounded-xl cursor-pointer group"
+              className="card-luxury card-luxury-hover p-5 rounded-xl cursor-pointer group h-full"
             >
               <div className="flex justify-between items-center mb-3">
                 <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold border ${
@@ -186,8 +190,9 @@ export default function RatesPage() {
                 <span>{season.end_date ? new Date(season.end_date).toLocaleDateString() : '—'}</span>
               </div>
             </motion.div>
+            </StaggerItem>
           ))}
-        </div>
+        </StaggerGrid>
       </div>
 
       {/* SECCIÓN 2: TARIFAS POR BARCO */}

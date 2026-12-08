@@ -12,7 +12,10 @@ import {
 } from "@/app/actions/stripe-connect";
 import PoliticaCancelacion from "./PoliticaCancelacion";
 import FranjasHorarias from "./FranjasHorarias";
+import { Settings } from "lucide-react";
 import PerfilFoto from "./PerfilFoto";
+import PageHeaderNautico from "../components/PageHeaderNautico";
+import { StaggerGrid, StaggerItem } from "../components/MotionPrimitives";
 
 export default function ConfigPage() {
   const [user, setUser] = useState<User | null>(null);
@@ -128,22 +131,21 @@ export default function ConfigPage() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div>
-        <p className="lux-eyebrow text-lux-champagne">Ajustes</p>
-        <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight text-white md:text-3xl">
-          Configuración
-        </h1>
-        <p className="mt-1 text-sm text-slate-400 md:text-base">
-          Gestiona tu perfil y seguridad de acceso.
-        </p>
-      </div>
+      <PageHeaderNautico
+        eyebrow="Ajustes"
+        titulo="Configuración"
+        subtitulo="Tu perfil y foto, seguridad, cobros con Stripe, política de cancelación y franjas horarias."
+        icono={Settings}
+        compacto
+      />
 
       <PerfilFoto />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 gap-6">
         
         {/* Información del Perfil */}
-        <div className="surface lux-elevated rounded-2xl overflow-hidden">
+        <StaggerItem className="h-full">
+        <div className="card-luxury card-luxury-hover h-full rounded-2xl overflow-hidden">
           <div className="p-5 md:p-6 border-b border-slate-900/8">
             <h2 className="font-display text-lg md:text-xl font-semibold tracking-tight text-white">
               Mi Perfil
@@ -170,7 +172,9 @@ export default function ConfigPage() {
         </div>
 
         {/* Cambio de Contraseña */}
-        <div className="surface lux-elevated rounded-2xl overflow-hidden">
+        </StaggerItem>
+        <StaggerItem className="h-full">
+        <div className="card-luxury card-luxury-hover h-full rounded-2xl overflow-hidden">
           <div className="p-5 md:p-6 border-b border-slate-900/8">
             <h2 className="font-display text-lg md:text-xl font-semibold tracking-tight text-white">
               Seguridad
@@ -208,8 +212,9 @@ export default function ConfigPage() {
             </button>
           </form>
         </div>
+        </StaggerItem>
 
-      </div>
+      </StaggerGrid>
 
       {/* Stripe Connect */}
       <div className="surface lux-elevated rounded-2xl overflow-hidden">

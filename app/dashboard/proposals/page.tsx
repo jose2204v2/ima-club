@@ -6,7 +6,8 @@ import type { Database } from "@/utils/database.types";
 import ChatModal from "./components/ChatModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { toast } from "sonner"; 
-import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock, Ship } from "lucide-react"; 
+import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock, Ship, FileText } from "lucide-react"; 
+import PageHeaderNautico from "../components/PageHeaderNautico";
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
 import { crearPropuesta } from "@/app/actions/registros";
@@ -344,18 +345,17 @@ export default function ProposalsPage() {
 
   return (
     <div className="space-y-6 relative">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <p className="lux-eyebrow text-lux-champagne">Comercial</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-white">
-            Propuestas
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">Crea ofertas y conviértelas en reservas.</p>
-        </div>
-        <button onClick={openModal} className="btn-lux w-full sm:w-auto">
-          <Plus size={18} /> Nueva Propuesta
-        </button>
-      </div>
+      <PageHeaderNautico
+        eyebrow="Comercial"
+        titulo="Propuestas"
+        subtitulo="Crea ofertas con el desglose real y conviértelas en reservas."
+        icono={FileText}
+        acciones={
+          <button onClick={openModal} className="btn-lux w-full sm:w-auto">
+            <Plus size={18} /> Nueva Propuesta
+          </button>
+        }
+      />
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 

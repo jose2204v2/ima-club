@@ -32,6 +32,7 @@ import {
   TIPOS_TASA_RESERVA,
   type TipoEmpresaPlataforma,
 } from '@/utils/admin';
+import PageHeaderNautico from '../components/PageHeaderNautico';
 
 /** Datos que llegan del Server Component `/dashboard/admin`. */
 export type MiembroAdmin = {
@@ -345,15 +346,13 @@ export default function PanelAdmin({
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="lux-eyebrow">Administración de plataforma</p>
-        <h1 className="mt-1 flex items-center gap-2 font-display text-3xl font-semibold tracking-tight text-lux-ink">
-          <ShieldCheck className="text-lux-sea" size={26} /> Panel Admin
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Alta de empresas, usuarios y acuerdos, y parámetros globales — todo desde la UI.
-        </p>
-      </header>
+      <PageHeaderNautico
+        eyebrow="Administración de plataforma"
+        titulo="Panel Admin"
+        subtitulo="Alta de empresas, usuarios y acuerdos, y parámetros globales — todo desde la UI."
+        icono={ShieldCheck}
+        compacto
+      />
 
       {/* Pestañas */}
       <div className="flex flex-wrap gap-2">

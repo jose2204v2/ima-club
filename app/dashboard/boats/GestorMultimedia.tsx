@@ -487,7 +487,7 @@ export default function GestorMultimedia({
               </div>
             </section>
           ) : (
-            <p className="rounded-xl border border-slate-900/8 bg-slate-50 px-4 py-3 text-xs text-slate-500">
+            <p className="rounded-xl border border-slate-900/8 bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
               Este barco todavía no tiene fotos. La portada aparecerá en la flota, en las propuestas
               y en el pase de embarque.
             </p>
@@ -513,7 +513,7 @@ export default function GestorMultimedia({
             </div>
 
             {experiencias.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-900/12 bg-white px-4 py-4 text-center text-xs text-slate-500">
+              <p className="rounded-xl border border-dashed border-slate-900/12 bg-white px-3 py-3 text-center text-xs text-slate-500">
                 Sin experiencias. Añade, por ejemplo, «Sunset en Formentera» o «Snorkel en Cala
                 Comte».
               </p>
@@ -595,14 +595,14 @@ export default function GestorMultimedia({
           {error ? (
             <p
               role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-medium text-rose-700"
             >
               {error}
             </p>
           ) : null}
         </div>
 
-        <footer className="flex shrink-0 flex-col gap-2 border-t border-slate-900/8 bg-slate-50 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <footer className="flex shrink-0 flex-col gap-2 border-t border-slate-900/8 bg-slate-50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
             {guardando ? (
               <>

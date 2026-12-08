@@ -108,15 +108,15 @@ export default function PaymentsPage() {
       {/* TABLA DE PAGOS */}
       <div className="surface lux-elevated rounded-2xl overflow-hidden shadow-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse whitespace-nowrap">
+          <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-white/5 text-slate-300 text-sm border-b border-white/10">
-                <th className="px-6 py-4 font-medium">Fecha</th>
-                <th className="px-6 py-4 font-medium">Cliente</th>
-                <th className="px-6 py-4 font-medium">Concepto</th>
-                <th className="px-6 py-4 font-medium">Método</th>
-                <th className="px-6 py-4 font-medium">Importe</th>
-                <th className="px-6 py-4 font-medium">Estado</th>
+                <th className="px-3 py-3 font-medium">Fecha</th>
+                <th className="px-3 py-3 font-medium">Cliente</th>
+                <th className="px-3 py-3 font-medium">Concepto</th>
+                <th className="px-3 py-3 font-medium">Método</th>
+                <th className="px-3 py-3 font-medium">Importe</th>
+                <th className="px-3 py-3 font-medium">Estado</th>
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
@@ -138,23 +138,23 @@ export default function PaymentsPage() {
                       variants={item}
                       className="hover:bg-white/5 transition-colors"
                     >
-                      <td className="px-6 py-4 text-slate-300 flex items-center gap-2 text-sm">
+                      <td className="px-3 py-3 text-slate-300 flex items-center gap-2 text-sm">
                         <Calendar size={14} className="text-slate-500" />
                         {p.created_at && new Date(p.created_at).toLocaleDateString()}
                       </td>
-                      <td className="px-6 py-4 font-medium text-white flex items-center gap-2 text-sm">
+                      <td className="px-3 py-3 font-medium text-white flex items-center gap-2 text-sm">
                         <User size={14} className="text-blue-400" />
                         {p.reservas?.clientes?.nombre} {p.reservas?.clientes?.apellidos}
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-3">
                         <span className="capitalize text-slate-300 text-sm flex items-center gap-2">
                           {p.type.includes('deposito') ? <Banknote size={14} className="text-amber-400" /> : <CreditCard size={14} className="text-emerald-400" />}
                           {p.type.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-slate-400 uppercase text-xs font-bold tracking-wider">{p.method}</td>
-                      <td className="px-6 py-4 text-emerald-400 font-bold text-base">{Number(p.amount).toFixed(2)} €</td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-3 text-slate-400 uppercase text-xs font-bold tracking-wider">{p.method}</td>
+                      <td className="px-3 py-3 text-emerald-400 font-bold text-base">{Number(p.amount).toFixed(2)} €</td>
+                      <td className="px-3 py-3">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border bg-emerald-500/10 text-emerald-400 border-emerald-500/20 uppercase">
                           <CheckCircle2 size={12} /> {p.status}
                         </span>

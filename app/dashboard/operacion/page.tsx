@@ -332,14 +332,14 @@ export default function OperacionPage() {
       )}
 
       <div className="flex flex-wrap gap-3">
-        <div className="surface card-luxury-hover rounded-xl px-4 py-3 flex items-center gap-3">
+        <div className="surface card-luxury-hover rounded-xl px-3 py-2.5 flex items-center gap-3">
           <Anchor size={18} className="text-blue-400" />
           <div>
             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Salidas</p>
             <p className="text-white font-bold">{salidas.length}</p>
           </div>
         </div>
-        <div className="surface card-luxury-hover rounded-xl px-4 py-3 flex items-center gap-3">
+        <div className="surface card-luxury-hover rounded-xl px-3 py-2.5 flex items-center gap-3">
           <CircleDollarSign size={18} className="text-emerald-400" />
           <div>
             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">

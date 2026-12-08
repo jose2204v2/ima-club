@@ -158,15 +158,15 @@ export default function BoatsPage() {
 
       <div className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse whitespace-nowrap">
+          <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-6 py-4 font-medium">Nombre del Barco</th>
-                <th className="px-6 py-4 font-medium">Galería</th>
-                <th className="px-6 py-4 font-medium">Capacidad</th>
-                <th className="px-6 py-4 font-medium">Precio Base</th>
-                <th className="px-6 py-4 font-medium">Estado</th>
-                <th className="px-6 py-4 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">Nombre del Barco</th>
+                <th className="px-3 py-3 font-medium">Galería</th>
+                <th className="px-3 py-3 font-medium">Capacidad</th>
+                <th className="px-3 py-3 font-medium">Precio Base</th>
+                <th className="px-3 py-3 font-medium">Estado</th>
+                <th className="px-3 py-3 font-medium text-right">Acciones</th>
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
@@ -188,7 +188,7 @@ export default function BoatsPage() {
                       variants={item}
                       className="hover:bg-white/5 transition-colors group"
                     >
-                      <td className="px-6 py-4 font-medium text-white">
+                      <td data-label="Barco" className="px-3 py-3 font-medium text-white">
                         <div className="flex items-center gap-3">
                           <div className="h-11 w-16 shrink-0 overflow-hidden rounded-lg border border-white/15 bg-white/5">
                             {boat.imagenes?.[0] ? (
@@ -205,10 +205,15 @@ export default function BoatsPage() {
                               </span>
                             )}
                           </div>
-                          <span>{boat.nombre}</span>
+                          <span className="min-w-0">
+                            <span className="block truncate">{boat.nombre}</span>
+                            <span className="block text-[11px] font-normal text-slate-500">
+                              {boat.capacidad} pax · {boat.precio_base} €
+                            </span>
+                          </span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-slate-300">
+                      <td data-label="Galería" className="px-3 py-3 text-slate-300">
                         <span className="inline-flex items-center gap-1 text-xs font-medium">
                           <Images size={13} className="text-slate-400" />
                           {boat.imagenes?.length ?? 0} foto(s)
@@ -217,16 +222,14 @@ export default function BoatsPage() {
                           {leerExperiencias(boat.experiencias).length} experiencia(s)
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-slate-300">{boat.capacidad} personas</td>
-                      <td className="px-6 py-4 text-slate-300">{boat.precio_base} €</td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${
-                          boat.activo ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-red-500/10 text-red-400 border-red-500/20"
-                        }`}>
+                      <td data-label="Capacidad" className="px-3 py-3 text-slate-300">{boat.capacidad} personas</td>
+                      <td data-label="Precio" className="px-3 py-3 text-slate-300">{boat.precio_base} €</td>
+                      <td data-label="Estado" className="px-3 py-3">
+                        <span className={`badge-lux ${boat.activo ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : "border-red-500/20 bg-red-500/10 text-red-400"}`}>
                           {boat.activo ? "Activo" : "Inactivo"}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                      <td data-label="Acciones" className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
                         <button onClick={() => setGestorBarco(boat)} className="text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors" title="Fotos y experiencias">
                           <ImagePlus size={16} />
                         </button>

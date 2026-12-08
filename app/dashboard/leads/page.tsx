@@ -247,14 +247,14 @@ export default function LeadsPage() {
 
       <div className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse whitespace-nowrap">
+          <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-6 py-4 font-medium">Nombre</th>
-                <th className="px-6 py-4 font-medium">Contacto</th>
-                <th className="px-6 py-4 font-medium">Detalles Solicitud</th>
-                <th className="px-6 py-4 font-medium">Estado</th>
-                <th className="px-6 py-4 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">Nombre</th>
+                <th className="px-3 py-3 font-medium">Contacto</th>
+                <th className="px-3 py-3 font-medium">Detalles Solicitud</th>
+                <th className="px-3 py-3 font-medium">Estado</th>
+                <th className="px-3 py-3 font-medium text-right">Acciones</th>
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
@@ -276,32 +276,32 @@ export default function LeadsPage() {
                       variants={item}
                       className="hover:bg-white/5 transition-colors group"
                     >
-                      <td className="px-6 py-4 font-medium text-white">
+                      <td className="px-3 py-3 font-medium text-white">
                         <div className="flex items-center gap-2">
                           <Target size={16} className="text-blue-400" />
                           {lead.first_name} {lead.last_name}
                           <span className="block text-xs text-slate-500 ml-6">{lead.source}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-slate-300">
+                      <td className="px-3 py-3 text-slate-300">
                         {lead.email && <div className="flex items-center gap-1 text-sm"><Mail size={12}/> {lead.email}</div>}
                         {lead.phone && <div className="flex items-center gap-1 text-sm text-slate-400 mt-1"><Phone size={12}/> {lead.phone}</div>}
                       </td>
-                      <td className="px-6 py-4 text-slate-300 text-sm">
+                      <td className="px-3 py-3 text-slate-300 text-sm">
                         <div className="flex flex-col gap-1">
                           {lead.personas && <span className="flex items-center gap-1">👥 {lead.personas} pax</span>}
                           {lead.budget && <span className="flex items-center gap-1">💶 {lead.budget} €</span>}
                           {lead.fecha && <span className="flex items-center gap-1">📅 {lead.fecha}</span>}
                         </div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-3 py-3">
                         <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border uppercase ${
                           lead.status === 'convertido' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"
                         }`}>
                           {lead.status}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                      <td data-label="Acciones" className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
                         {lead.status !== 'convertido' && (
                           <>
                             <button onClick={() => setLeadAConvertir(lead)} className="text-white bg-gradient-to-r from-lux-sea to-lux-turquoise hover:-translate-y-0.5 text-sm font-bold px-3 py-2 rounded-md transition-all shadow-lg shadow-sky-500/20 inline-flex items-center gap-1">

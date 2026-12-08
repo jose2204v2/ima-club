@@ -429,7 +429,7 @@ export default function DashboardShell({
                     transition={{ duration: 0.16 }}
                     className="surface absolute right-0 mt-2 w-[calc(100vw-2rem)] overflow-hidden p-0 shadow-2xl sm:w-80"
                   >
-                    <div className="flex items-center justify-between border-b border-slate-900/8 px-4 py-3">
+                    <div className="flex items-center justify-between border-b border-slate-900/8 px-3 py-2.5">
                       <h3 className="text-sm font-semibold text-lux-ink">Notificaciones</h3>
                       {unreadCount > 0 && (
                         <button
@@ -449,7 +449,7 @@ export default function DashboardShell({
                         notifications.map((n) => (
                           <div
                             key={n.id}
-                            className={`border-b border-slate-900/6 px-4 py-3 text-sm transition-colors ${
+                            className={`border-b border-slate-900/6 px-3 py-2.5 text-sm transition-colors ${
                               !n.is_read
                                 ? "bg-lux-turquoise/5 hover:bg-lux-turquoise/10"
                                 : "opacity-80 hover:bg-slate-50"

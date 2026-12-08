@@ -579,13 +579,13 @@ export default function ItinerarioCalendar({
       )}
 
       {!cargando && eventosDelRango.length === 0 && (
-        <p className="border-t border-slate-900/8 bg-slate-50/60 px-4 py-4 text-center text-xs text-slate-500">
+        <p className="border-t border-slate-900/8 bg-slate-50/60 px-3 py-3 text-center text-xs text-slate-500">
           {vacio}
         </p>
       )}
 
       {/* Leyenda de estados */}
-      <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-900/8 bg-white px-4 py-3">
+      <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-900/8 bg-white px-3 py-2.5">
         {["confirmada", "en_curso", "completada", "cancelada"].map((estado) => {
           const estilo = estiloEstado(estado);
           return (

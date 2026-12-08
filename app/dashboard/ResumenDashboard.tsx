@@ -290,14 +290,14 @@ export default function ResumenDashboard({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse whitespace-nowrap text-left">
+          <table className="w-full border-collapse text-left align-middle">
             <thead>
               <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                <th className="px-5 py-3 font-semibold">Fecha</th>
-                {mostrarTitular && <th className="px-5 py-3 font-semibold">Titular</th>}
-                <th className="px-5 py-3 font-semibold">Barco</th>
-                <th className="px-5 py-3 font-semibold">Franja</th>
-                <th className="px-5 py-3 text-right font-semibold">Estado</th>
+                <th className="px-3 py-2.5 font-semibold">Fecha</th>
+                {mostrarTitular && <th className="px-3 py-2.5 font-semibold">Titular</th>}
+                <th className="px-3 py-2.5 font-semibold">Barco</th>
+                <th className="px-3 py-2.5 font-semibold">Franja</th>
+                <th className="px-3 py-2.5 text-right font-semibold">Estado</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-900/6">
@@ -313,20 +313,20 @@ export default function ResumenDashboard({
               ) : (
                 salidas.map((salida) => (
                   <tr key={salida.id} className="transition-colors hover:bg-slate-50">
-                    <td className="px-5 py-3.5 text-sm font-semibold text-lux-ink">{salida.fecha}</td>
+                    <td className="px-3 py-3 text-sm font-semibold text-lux-ink">{salida.fecha}</td>
                     {mostrarTitular && (
-                      <td className="px-5 py-3.5 text-sm text-slate-700">
+                      <td className="px-3 py-3 text-sm text-slate-700">
                         {salida.titular ?? "—"}
                       </td>
                     )}
-                    <td className="px-5 py-3.5 text-sm text-slate-600">
+                    <td className="px-3 py-3 text-sm text-slate-600">
                       <span className="inline-flex items-center gap-1.5">
                         <Anchor size={13} className="text-lux-sea" />
                         {salida.barco ?? "Barco"}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-xs text-slate-500">{salida.claveFranja}</td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="px-3 py-3 text-xs text-slate-500">{salida.claveFranja}</td>
+                    <td className="px-3 py-3 text-right">
                       <span className={`lux-pill ${colorEstado(salida.estado)}`}>
                         {salida.estado.replace("_", " ")}
                       </span>

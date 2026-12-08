@@ -1128,6 +1128,27 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   de estado de Comisiones pasan a `.badge-lux` con punto luminoso.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 6 — Tablas responsive: sin scroll horizontal y tarjetas en móvil**
+
+- **Escritorio (1024–1440 px)**: se quitaron los `whitespace-nowrap` de las tablas
+  principales (`boats`, `proposals`, `reservations`, `leads`, `clients`, `rates`,
+  `payments`, resumen) y los `min-w-[560/640/720px]` de `PanelAdmin`; el padding
+  de celdas se compacta a `px-3 py-3` y las tablas fuerzan `width: 100%`,
+  `table-layout: auto`, `overflow-wrap: anywhere` y `word-break: break-word`. Los
+  importes conservan `white-space: nowrap` para no partir cifras. Ya no hay
+  scroll lateral en PC.
+- **Información agrupada**: en Flota la celda del barco muestra portada, nombre y
+  una sub-línea `capacidad pax · precio`; en Clientes el nombre lleva debajo el
+  teléfono. Los estados de Flota, Propuestas y Reservas usan `.badge-lux`.
+- **Móvil (< 768 px)**: nueva capa en `globals.css` que convierte `.data-table` y
+  cualquier tabla dentro de `.surface` / `.lux-elevated` en **tarjetas apiladas**:
+  `table`, `tbody` y `tr` en `display: block`, `thead` oculto, cada `tr` es una
+  tarjeta blanca con borde sutil, radio y sombra suave + `mb-3`; cada `td` es una
+  fila flexible (`justify-between`) con su etiqueta vía `data-label` (`::before`)
+  donde existe y alineación limpia donde no. Las filas de estado vacío
+  (`colspan`) se centran. Cero scroll horizontal en celulares.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`

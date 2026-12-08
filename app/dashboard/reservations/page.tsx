@@ -395,15 +395,15 @@ export default function ReservationsPage() {
       {vista === "lista" ? (
         <div className="surface lux-elevated overflow-hidden rounded-2xl">
           <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse whitespace-nowrap">
+          <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-6 py-4 font-medium">Cliente</th>
-                <th className="px-6 py-4 font-medium">Barco</th>
-                <th className="px-6 py-4 font-medium">Fecha</th>
-                <th className="px-6 py-4 font-medium">Total</th>
-                <th className="px-6 py-4 font-medium">Estado</th>
-                <th className="px-6 py-4 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">Cliente</th>
+                <th className="px-3 py-3 font-medium">Barco</th>
+                <th className="px-3 py-3 font-medium">Fecha</th>
+                <th className="px-3 py-3 font-medium">Total</th>
+                <th className="px-3 py-3 font-medium">Estado</th>
+                <th className="px-3 py-3 font-medium text-right">Acciones</th>
               </tr>
             </thead>
             <motion.tbody 
@@ -430,27 +430,27 @@ export default function ReservationsPage() {
                         variants={item}
                         className="hover:bg-white/5 transition-colors group"
                       >
-                        <td className="px-6 py-4 font-medium text-white">{r.clientes?.nombre} {r.clientes?.apellidos}</td>
-                        <td className="px-6 py-4 text-slate-300 flex items-center gap-2">
-                          <Anchor size={14} className="text-blue-400"/> {r.barcos?.nombre}
+                        <td data-label="Cliente" className="px-3 py-3 font-medium text-white">{r.clientes?.nombre} {r.clientes?.apellidos}</td>
+                        <td data-label="Barco" className="px-3 py-3 text-slate-300 flex items-center gap-2">
+                          <Anchor size={14} className="shrink-0 text-blue-400"/> {r.barcos?.nombre}
                         </td>
-                        <td className="px-6 py-4 text-slate-300">{r.fecha} <br/><span className="text-xs text-slate-500">{r.clave_franja}</span></td>
-                        <td className="px-6 py-4 text-slate-300 font-bold">
+                        <td data-label="Fecha" className="px-3 py-3 text-slate-300">{r.fecha} <br/><span className="text-xs text-slate-500">{r.clave_franja}</span></td>
+                        <td data-label="Importe" className="px-3 py-3 text-slate-300 font-bold">
                           {totalPrice.toFixed(2)} €
                           <div className="text-[10px] text-slate-500 font-normal mt-1">
                             Pagado: {totalPaid.toFixed(2)} | Faltan: {pending.toFixed(2)}
                           </div>
                         </td>
-                        <td className="px-6 py-4">
-                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border ${
-                            r.status === 'pagada' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : 
-                            r.status === 'confirmada' ? "bg-blue-500/10 text-blue-400 border-blue-500/20" : 
-                            "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                          } uppercase`}>
+                        <td data-label="Estado" className="px-3 py-3">
+                          <span className={`badge-lux ${
+                            r.status === 'pagada' ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : 
+                            r.status === 'confirmada' ? "border-blue-500/20 bg-blue-500/10 text-blue-400" : 
+                            "border-amber-500/20 bg-amber-500/10 text-amber-400"
+                          }`}>
                             {r.status}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                        <td data-label="Acciones" className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
                           <button onClick={() => openDetailsModal(r)} className="text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title="Ver detalles">
                             <Eye size={16} />
                           </button>

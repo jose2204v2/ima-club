@@ -389,13 +389,13 @@ export default function PanelAdmin({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] border-collapse text-left">
+              <table className="w-full border-collapse text-left align-middle">
                 <thead>
                   <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                    <th className="px-4 py-3 font-semibold">Empresa</th>
-                    <th className="px-4 py-3 font-semibold">Tipos</th>
-                    <th className="px-4 py-3 font-semibold">Stripe</th>
-                    <th className="px-4 py-3 font-semibold">Miembros</th>
+                    <th className="px-3 py-2.5 font-semibold">Empresa</th>
+                    <th className="px-3 py-2.5 font-semibold">Tipos</th>
+                    <th className="px-3 py-2.5 font-semibold">Stripe</th>
+                    <th className="px-3 py-2.5 font-semibold">Miembros</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-900/6">
@@ -408,7 +408,7 @@ export default function PanelAdmin({
                   ) : (
                     empresas.map((empresa) => (
                       <tr key={empresa.id} className="align-top transition-colors hover:bg-slate-50">
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2.5">
                           <p className="text-sm font-semibold text-lux-ink">{empresa.nombre}</p>
                           <p className="text-[11px] text-slate-500">
                             {empresa.cif ?? 'Sin CIF'} · {empresa.emailContacto ?? 'Sin email'}
@@ -418,7 +418,7 @@ export default function PanelAdmin({
                             · {empresa.tienePolitica ? 'Política ✓' : 'Sin política'}
                           </p>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2.5">
                           <div className="flex flex-wrap gap-1">
                             {empresa.tipos.length === 0 ? (
                               <span className="text-[11px] text-slate-500">—</span>
@@ -434,7 +434,7 @@ export default function PanelAdmin({
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2.5">
                           <span
                             className={`lux-pill ${
                               empresa.stripeConectado
@@ -445,7 +445,7 @@ export default function PanelAdmin({
                             {empresa.stripeConectado ? 'Conectado' : 'Pendiente'}
                           </span>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2.5">
                           <p className="text-xs font-semibold text-lux-ink">
                             {empresa.miembros.length} miembro(s)
                           </p>
@@ -1012,14 +1012,14 @@ export default function PanelAdmin({
               </p>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] border-collapse text-left">
+              <table className="w-full border-collapse text-left align-middle">
                 <thead>
                   <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                    <th className="px-4 py-3 font-semibold">Armador</th>
-                    <th className="px-4 py-3 font-semibold">Agencia</th>
-                    <th className="px-4 py-3 font-semibold">Comisión</th>
-                    <th className="px-4 py-3 font-semibold">Base</th>
-                    <th className="px-4 py-3 font-semibold">Flota</th>
+                    <th className="px-3 py-2.5 font-semibold">Armador</th>
+                    <th className="px-3 py-2.5 font-semibold">Agencia</th>
+                    <th className="px-3 py-2.5 font-semibold">Comisión</th>
+                    <th className="px-3 py-2.5 font-semibold">Base</th>
+                    <th className="px-3 py-2.5 font-semibold">Flota</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-900/6">
@@ -1032,17 +1032,17 @@ export default function PanelAdmin({
                   ) : (
                     acuerdos.map((acuerdo) => (
                       <tr key={acuerdo.id} className="transition-colors hover:bg-slate-50">
-                        <td className="px-4 py-3 text-sm font-semibold text-lux-ink">
+                        <td className="px-3 py-2.5 text-sm font-semibold text-lux-ink">
                           {acuerdo.armadorNombre}
                         </td>
-                        <td className="px-4 py-3 text-sm text-slate-700">{acuerdo.agenciaNombre}</td>
-                        <td className="px-4 py-3 text-sm text-slate-700">{acuerdo.pctComision}%</td>
-                        <td className="px-4 py-3 text-xs text-slate-500">
+                        <td className="px-3 py-2.5 text-sm text-slate-700">{acuerdo.agenciaNombre}</td>
+                        <td className="px-3 py-2.5 text-sm text-slate-700">{acuerdo.pctComision}%</td>
+                        <td className="px-3 py-2.5 text-xs text-slate-500">
                           {acuerdo.baseComisionable === 'solo_barco'
                             ? 'Solo barco'
                             : 'Barco + capitán + combustible + IVA'}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2.5">
                           <span
                             className={`lux-pill ${
                               acuerdo.flotaCompleta
@@ -1128,14 +1128,14 @@ export default function PanelAdmin({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] border-collapse text-left">
+              <table className="w-full border-collapse text-left align-middle">
                 <thead>
                   <tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
-                    <th className="px-4 py-3 font-semibold">Cuándo</th>
-                    <th className="px-4 py-3 font-semibold">Evento</th>
-                    <th className="px-4 py-3 font-semibold">Detalle</th>
-                    <th className="px-4 py-3 font-semibold">Destinatario</th>
-                    <th className="px-4 py-3 font-semibold">Estado</th>
+                    <th className="px-3 py-2.5 font-semibold">Cuándo</th>
+                    <th className="px-3 py-2.5 font-semibold">Evento</th>
+                    <th className="px-3 py-2.5 font-semibold">Detalle</th>
+                    <th className="px-3 py-2.5 font-semibold">Destinatario</th>
+                    <th className="px-3 py-2.5 font-semibold">Estado</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-900/6">
@@ -1149,22 +1149,22 @@ export default function PanelAdmin({
                   ) : (
                     eventos.map((evento) => (
                       <tr key={evento.id} className="transition-colors hover:bg-slate-50">
-                        <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
+                        <td className="whitespace-nowrap px-3 py-2.5 text-xs text-slate-500">
                           {formatearFechaHoraArm(evento.ejecutadoEl)}
                         </td>
-                        <td className="px-4 py-3 text-sm font-semibold text-lux-ink">
+                        <td className="px-3 py-2.5 text-sm font-semibold text-lux-ink">
                           {ETIQUETA_EVENTO_ARM[evento.tipoEvento] ?? evento.tipoEvento}
                           <span className="ml-2 text-[10px] font-medium uppercase tracking-wide text-slate-400">
                             {evento.entidadTipo}
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-600">
+                        <td className="px-3 py-2.5 text-xs text-slate-600">
                           {resumenEventoArm(evento)}
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-600">
+                        <td className="px-3 py-2.5 text-xs text-slate-600">
                           {evento.destinatarioEmail ?? '—'}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3 py-2.5">
                           <span
                             className={`lux-pill ${
                               evento.estado === 'ejecutado'

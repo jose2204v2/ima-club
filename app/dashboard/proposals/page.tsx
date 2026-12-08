@@ -361,15 +361,15 @@ export default function ProposalsPage() {
 
       <div className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse whitespace-nowrap">
+          <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-6 py-4 font-medium">Cliente</th>
-                <th className="px-6 py-4 font-medium">Barco</th>
-                <th className="px-6 py-4 font-medium">Fecha / Hora</th>
-                <th className="px-6 py-4 font-medium">Precio</th>
-                <th className="px-6 py-4 font-medium">Estado</th>
-                <th className="px-6 py-4 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">Cliente</th>
+                <th className="px-3 py-3 font-medium">Barco</th>
+                <th className="px-3 py-3 font-medium">Fecha / Hora</th>
+                <th className="px-3 py-3 font-medium">Precio</th>
+                <th className="px-3 py-3 font-medium">Estado</th>
+                <th className="px-3 py-3 font-medium text-right">Acciones</th>
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
@@ -394,7 +394,7 @@ export default function ProposalsPage() {
                         variants={item}
                         className={`transition-colors group ${unread > 0 ? 'bg-orange-500/5 hover:bg-orange-500/10' : 'hover:bg-white/5'}`}
                       >
-                        <td className="px-6 py-4 font-medium text-white">
+                        <td data-label="Cliente" className="px-3 py-3 font-medium text-white">
                           <div className="flex items-center gap-2">
                             {unread > 0 && (
                               <span className="relative flex h-3 w-3">
@@ -405,8 +405,8 @@ export default function ProposalsPage() {
                             {p.clientes?.nombre} {p.clientes?.apellidos}
                           </div>
                         </td>
-                        <td className="px-6 py-4 text-slate-300">{p.barcos?.nombre}</td>
-                        <td className="px-6 py-4 text-slate-300">
+                        <td data-label="Barco" className="px-3 py-3 text-slate-300">{p.barcos?.nombre}</td>
+                        <td data-label="Fecha" className="px-3 py-3 text-slate-300">
                           {p.fecha} <br/><span className="text-xs text-slate-500">{p.clave_franja}</span>
                           {tbc && (
                             <span className="mt-1 flex items-center gap-1 text-[10px] font-bold text-orange-400">
@@ -414,15 +414,13 @@ export default function ProposalsPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-6 py-4 text-slate-300 font-bold">{p.total_price} €</td>
-                        <td className="px-6 py-4">
-                          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold tracking-wide border ${
-                            p.status === 'aceptada' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                          } uppercase`}>
+                        <td data-label="Precio" className="px-3 py-3 text-slate-300 font-bold">{p.total_price} €</td>
+                        <td data-label="Estado" className="px-3 py-3">
+                          <span className={`badge-lux ${p.status === 'aceptada' ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : "border-amber-500/20 bg-amber-500/10 text-amber-400"}`}>
                             {p.status}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-right flex items-center justify-end gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                        <td data-label="Acciones" className="px-3 py-3 text-right flex items-center justify-end gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
                           <button onClick={() => copyClientLink(p.id)} className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title="Copiar enlace">
                             <Link2 size={16} />
                           </button>

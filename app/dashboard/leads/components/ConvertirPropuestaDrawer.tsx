@@ -414,7 +414,7 @@ export default function ConvertirPropuestaDrawer({
             </div>
 
             {aviso && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800">
                 {aviso}
               </div>
             )}
@@ -557,7 +557,7 @@ export default function ConvertirPropuestaDrawer({
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-slate-900/8 bg-slate-50 px-4 py-3">
+            <div className="flex items-center justify-between rounded-xl border border-slate-900/8 bg-slate-50 px-3 py-2.5">
               <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
                 Total propuesta
               </span>
@@ -583,7 +583,7 @@ export default function ConvertirPropuestaDrawer({
             {error && (
               <div
                 role="alert"
-                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-medium text-rose-700"
               >
                 {error}
               </div>
@@ -594,7 +594,7 @@ export default function ConvertirPropuestaDrawer({
                 type="button"
                 onClick={crear}
                 disabled={creando}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-3 text-sm font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5 disabled:opacity-50"
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-3 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5 disabled:opacity-50"
               >
                 {creando ? (
                   <>
@@ -608,7 +608,7 @@ export default function ConvertirPropuestaDrawer({
                 type="button"
                 onClick={onClose}
                 disabled={creando}
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-slate-900/12 bg-white px-4 py-3 text-sm font-semibold text-lux-ink transition-colors hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-slate-900/12 bg-white px-3 py-2.5 text-sm font-semibold text-lux-ink transition-colors hover:bg-slate-50 disabled:opacity-50"
               >
                 Cancelar
               </button>

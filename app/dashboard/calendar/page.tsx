@@ -145,14 +145,14 @@ export default function CalendarPage() {
       <div className="bg-slate-800 p-6 rounded-xl border border-slate-900/8 flex flex-col md:flex-row gap-6">
         <div className="flex-1">
           <label className="block text-sm text-slate-300 mb-2">Seleccionar Barco</label>
-          <select value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-slate-900 text-white px-4 py-3 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500">
+          <select value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-slate-900 text-white px-3 py-2.5 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500">
             {boats.length === 0 && <option value="">No hay barcos...</option>}
             {boats.map((b) => <option key={b.id} value={b.id}>{b.nombre}</option>)}
           </select>
         </div>
         <div className="flex-1">
           <label className="block text-sm text-slate-300 mb-2">Seleccionar Fecha</label>
-          <input type="date" value={selectedDate} min={new Date().toISOString().split("T")[0]} onChange={(e) => setSelectedDate(e.target.value)} className="w-full bg-slate-900 text-white px-4 py-3 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500" />
+          <input type="date" value={selectedDate} min={new Date().toISOString().split("T")[0]} onChange={(e) => setSelectedDate(e.target.value)} className="w-full bg-slate-900 text-white px-3 py-2.5 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500" />
         </div>
       </div>
 

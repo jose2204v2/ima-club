@@ -149,13 +149,13 @@ export default function ClientsPage() {
 
       <div className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse whitespace-nowrap">
+          <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-6 py-4 font-medium">Nombre Completo</th>
-                <th className="px-6 py-4 font-medium">Email</th>
-                <th className="px-6 py-4 font-medium">Teléfono</th>
-                <th className="px-6 py-4 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">Nombre Completo</th>
+                <th className="px-3 py-3 font-medium">Email</th>
+                <th className="px-3 py-3 font-medium">Teléfono</th>
+                <th className="px-3 py-3 font-medium text-right">Acciones</th>
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
@@ -177,12 +177,18 @@ export default function ClientsPage() {
                       variants={item}
                       className="hover:bg-white/5 transition-colors group"
                     >
-                      <td className="px-6 py-4 font-medium text-white flex items-center gap-2">
-                        <Users size={16} className="text-blue-400" /> {c.nombre} {c.apellidos}
+                      <td data-label="Cliente" className="px-3 py-3 font-medium text-white flex items-center gap-2">
+                        <Users size={16} className="shrink-0 text-blue-400" />
+                        <span className="min-w-0">
+                          <span className="block truncate">{c.nombre} {c.apellidos}</span>
+                          {c.phone ? (
+                            <span className="block text-[11px] font-normal text-slate-500">{c.phone}</span>
+                          ) : null}
+                        </span>
                       </td>
-                      <td className="px-6 py-4 text-slate-300">{c.email || "—"}</td>
-                      <td className="px-6 py-4 text-slate-300">{c.phone || "—"}</td>
-                      <td className="px-6 py-4 text-right opacity-80 group-hover:opacity-100 transition-opacity">
+                      <td data-label="Email" className="px-3 py-3 text-slate-300 break-words">{c.email || "—"}</td>
+                      <td data-label="Teléfono" className="px-3 py-3 text-slate-300">{c.phone || "—"}</td>
+                      <td data-label="Acciones" className="px-3 py-3 text-right opacity-80 group-hover:opacity-100 transition-opacity">
                         <button 
                           onClick={() => openEditModal(c)}
                           className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors"

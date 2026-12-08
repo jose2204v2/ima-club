@@ -918,7 +918,147 @@ body {
   }
 }
 
-/* --- Tablas dentro de tarjetas: hover turquesa suave y cabecera limpia --- */
+/* =============================================================================
+   TABLAS RESPONSIVE (Fase 6)
+   Escritorio: sin anchos mínimos, textos que envuelven y celdas compactas para
+   que la tabla quepa en el ancho del contenedor (1024–1440 px) sin scroll.
+   Móvil (< 768 px): cada fila se convierte en una tarjeta apilada.
+   ============================================================================= */
+
+.surface table,
+.card-luxury table,
+.lux-elevated table,
+.data-table {
+  width: 100%;
+  table-layout: auto;
+  border-collapse: collapse;
+}
+
+.surface table th,
+.surface table td,
+.card-luxury table th,
+.card-luxury table td,
+.lux-elevated table th,
+.lux-elevated table td,
+.data-table th,
+.data-table td {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  vertical-align: middle;
+}
+
+/* Importes y cifras cortas: nunca se parten */
+.surface table .whitespace-nowrap,
+.card-luxury table .whitespace-nowrap,
+.data-table .whitespace-nowrap {
+  white-space: nowrap;
+  word-break: normal;
+}
+
+@media (max-width: 767px) {
+  .surface table,
+  .card-luxury table,
+  .lux-elevated table,
+  .data-table {
+    display: block;
+    width: 100%;
+    border: 0;
+    background: transparent;
+  }
+
+  .surface table thead,
+  .card-luxury table thead,
+  .lux-elevated table thead,
+  .data-table thead {
+    display: none;
+  }
+
+  .surface table tbody,
+  .card-luxury table tbody,
+  .lux-elevated table tbody,
+  .data-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .surface table tbody tr,
+  .card-luxury table tbody tr,
+  .lux-elevated table tbody tr,
+  .data-table tbody tr {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.75rem;
+    padding: 0.3rem 0.35rem;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 0.9rem;
+    background-color: #ffffff;
+    box-shadow:
+      0 10px 24px -18px rgba(7, 26, 47, 0.35),
+      0 2px 6px -4px rgba(7, 26, 47, 0.18);
+  }
+
+  .surface table tbody tr:last-child,
+  .card-luxury table tbody tr:last-child,
+  .lux-elevated table tbody tr:last-child,
+  .data-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Sin hover de fila en móvil: la tarjeta ya está elevada */
+  .surface table tbody tr:hover,
+  .card-luxury table tbody tr:hover,
+  .lux-elevated table tbody tr:hover,
+  .data-table tbody tr:hover {
+    background-color: #ffffff;
+  }
+
+  .surface table tbody td,
+  .card-luxury table tbody td,
+  .lux-elevated table tbody td,
+  .data-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.45rem 0.7rem;
+    border: 0;
+    border-bottom: 1px dashed rgba(15, 23, 42, 0.07);
+    text-align: right;
+    white-space: normal;
+  }
+
+  .surface table tbody td:last-child,
+  .card-luxury table tbody td:last-child,
+  .lux-elevated table tbody td:last-child,
+  .data-table tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  /* Etiqueta de columna cuando la celda la declara (`data-label`) */
+  .surface table tbody td[data-label]::before,
+  .card-luxury table tbody td[data-label]::before,
+  .lux-elevated table tbody td[data-label]::before,
+  .data-table tbody td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-lux-muted);
+    text-align: left;
+  }
+
+  /* Filas de estado vacío (colspan): bloque centrado */
+  .surface table tbody td[colspan],
+  .card-luxury table tbody td[colspan],
+  .lux-elevated table tbody td[colspan],
+  .data-table tbody td[colspan] {
+    display: block;
+    text-align: center;
+  }
+}
 .surface table tbody tr,
 .card-luxury table tbody tr {
   transition: background-color 200ms ease;

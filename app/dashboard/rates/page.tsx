@@ -209,17 +209,17 @@ export default function RatesPage() {
 
         <div className="surface lux-elevated overflow-hidden rounded-2xl">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse whitespace-nowrap">
+            <table className="w-full text-left border-collapse align-middle">
               <thead>
                 <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                  <th className="px-6 py-4 font-medium">Barco</th>
-                  <th className="px-6 py-4 font-medium">Temporada</th>
-                  <th className="px-6 py-4 font-medium">Duración</th>
-                  <th className="px-6 py-4 font-medium">Ruta</th>
-                  <th className="px-6 py-4 font-medium">Precio Base</th>
-                  <th className="px-6 py-4 font-medium">Descuento</th>
-                  <th className="px-6 py-4 font-medium">Precio Final</th>
-                  <th className="px-6 py-4 font-medium text-right">Acciones</th>
+                  <th className="px-3 py-3 font-medium">Barco</th>
+                  <th className="px-3 py-3 font-medium">Temporada</th>
+                  <th className="px-3 py-3 font-medium">Duración</th>
+                  <th className="px-3 py-3 font-medium">Ruta</th>
+                  <th className="px-3 py-3 font-medium">Precio Base</th>
+                  <th className="px-3 py-3 font-medium">Descuento</th>
+                  <th className="px-3 py-3 font-medium">Precio Final</th>
+                  <th className="px-3 py-3 font-medium text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
@@ -233,8 +233,8 @@ export default function RatesPage() {
                       const finalPrice = rate.price - (rate.price * (Number(rate.discount_pct ?? 0) / 100));
                       return (
                         <motion.tr key={rate.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="hover:bg-white/5 transition-colors group">
-                          <td className="px-6 py-4 font-medium text-white">{rate.barcos?.nombre}</td>
-                          <td className="px-6 py-4">
+                          <td className="px-3 py-3 font-medium text-white">{rate.barcos?.nombre}</td>
+                          <td className="px-3 py-3">
                             <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold border ${
                               rate.temporadas?.name === 'Alta' ? "bg-red-500/10 text-red-400 border-red-500/20" :
                               rate.temporadas?.name === 'Media' ? "bg-yellow-500/10 text-yellow-400 border-yellow-500/20" :
@@ -243,16 +243,16 @@ export default function RatesPage() {
                               <Tag size={12} /> {rate.temporadas?.name}
                             </span>
                           </td>
-                          <td className="px-6 py-4 text-slate-300">{rate.duracion_horas}h</td>
-                          <td className="px-6 py-4">
+                          <td className="px-3 py-3 text-slate-300">{rate.duracion_horas}h</td>
+                          <td className="px-3 py-3">
                             <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                               <MapPin size={12} /> {rate.route || 'Estándar'}
                             </span>
                           </td>
-                          <td className="px-6 py-4 text-slate-400 line-through">{rate.price} €</td>
-                          <td className="px-6 py-4 text-orange-400 font-medium">{rate.discount_pct}%</td>
-                          <td className="px-6 py-4 text-emerald-400 font-bold text-lg">{finalPrice.toFixed(2)} €</td>
-                          <td className="px-6 py-4 text-right">
+                          <td className="px-3 py-3 text-slate-400 line-through">{rate.price} €</td>
+                          <td className="px-3 py-3 text-orange-400 font-medium">{rate.discount_pct}%</td>
+                          <td className="px-3 py-3 text-emerald-400 font-bold text-lg">{finalPrice.toFixed(2)} €</td>
+                          <td className="px-3 py-3 text-right">
                             <button onClick={() => handleDeleteRate(rate.id)} className="text-slate-500 hover:text-red-400 hover:bg-red-500/10 p-2 rounded-md transition-colors opacity-0 group-hover:opacity-100">
                               <Trash2 size={16} />
                             </button>

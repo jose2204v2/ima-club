@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import {
   Anchor,
@@ -287,7 +287,14 @@ const MARGEN = 12;
 
 type Caja = { top: number; left: number; width: number; height: number; bottom: number; right: number };
 
-export default function TutorialModal({ contexto }: { contexto?: ContextoSesion | null }) {
+export default function TutorialModal({
+  contexto,
+  solicitudApertura = 0,
+}: {
+  contexto?: ContextoSesion | null;
+  /** Contador que incrementa el botón «Guía interactiva» del shell (Fase 5 fix). */
+  solicitudApertura?: number;
+}) {
   const rol = useMemo(() => rolDeContexto(contexto), [contexto]);
   const pasos = PASOS[rol];
   const claveVisto = `ima_tutorial_seen:${rol}`;
@@ -306,6 +313,17 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
     return () => window.clearTimeout(temporizador);
   }, [claveVisto]);
 
+  // El botón «Guía interactiva» de la cabecera abre el tour SIEMPRE, sin mirar
+  // `localStorage`: cada incremento del contador cuenta como una petición.
+  const ultimaSolicitud = useRef(solicitudApertura);
+  useEffect(() => {
+    if (solicitudApertura === ultimaSolicitud.current) return;
+    ultimaSolicitud.current = solicitudApertura;
+    setPaso(0);
+    setCaja(null);
+    setAbierto(true);
+  }, [solicitudApertura]);
+
   useEffect(() => {
     setPaso(0);
   }, [rol]);
@@ -313,7 +331,13 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
   const actual = pasos[Math.min(paso, pasos.length - 1)];
   const esUltimo = paso >= pasos.length - 1;
 
-  /** Mide el elemento real del paso y decide si se puede enfocar. */
+  /**
+   * Mide el elemento real del paso y decide si se puede enfocar.
+   *
+   * Si no existe, mide 0x0, está oculto o queda fuera de la ventana (sidebar
+   * plegado en móvil), devuelve `caja = null` para que la tarjeta se muestre
+   * **centrada** con su explicación: el tour nunca se queda en blanco.
+   */
   const medir = useCallback(() => {
     if (typeof window === "undefined") return;
 
@@ -325,13 +349,16 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
     }
 
     const rect = elemento.getBoundingClientRect();
+    const estilo = window.getComputedStyle(elemento);
     const visible =
       rect.width > 4 &&
       rect.height > 4 &&
       rect.right > 0 &&
       rect.bottom > 0 &&
       rect.left < window.innerWidth &&
-      rect.top < window.innerHeight;
+      rect.top < window.innerHeight &&
+      estilo.visibility !== "hidden" &&
+      estilo.display !== "none";
 
     if (!visible) {
       // En móvil el sidebar está plegado: se muestra la tarjeta centrada.
@@ -341,17 +368,30 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
     }
 
     setSinObjetivo(false);
-    setCaja({
-      top: rect.top,
-      left: rect.left,
-      width: rect.width,
-      height: rect.height,
-      bottom: rect.bottom,
-      right: rect.right,
-    });
+    const siguiente: Caja = {
+      top: Math.round(rect.top),
+      left: Math.round(rect.left),
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      bottom: Math.round(rect.bottom),
+      right: Math.round(rect.right),
+    };
+
+    // Solo se actualiza el estado si el recuadro se ha movido (evita re-renders
+    // continuos del refresco periódico).
+    setCaja((previo) =>
+      previo &&
+      previo.top === siguiente.top &&
+      previo.left === siguiente.left &&
+      previo.width === siguiente.width &&
+      previo.height === siguiente.height
+        ? previo
+        : siguiente
+    );
   }, [actual.objetivo]);
 
-  // Al abrir o cambiar de paso: scroll suave + medición.
+  // Al abrir o cambiar de paso: scroll suave + medición (con reintentos por si el
+  // layout o el sidebar tardan en estar listos).
   useEffect(() => {
     if (!abierto) return;
 
@@ -359,8 +399,11 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
     elemento?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
 
     medir();
-    const temporizador = window.setTimeout(medir, 340);
-    return () => window.clearTimeout(temporizador);
+    const temporizadores = [120, 340, 700, 1200].map((retraso) =>
+      window.setTimeout(medir, retraso)
+    );
+
+    return () => temporizadores.forEach((temporizador) => window.clearTimeout(temporizador));
   }, [abierto, actual.objetivo, medir]);
 
   // Mantiene el recuadro pegado al elemento al redimensionar o hacer scroll.
@@ -374,6 +417,14 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
       window.removeEventListener("resize", alCambiar);
       window.removeEventListener("scroll", alCambiar, true);
     };
+  }, [abierto, medir]);
+
+  // Refresco periódico: cubre animaciones, acordeones y la apertura del menú
+  // móvil, de modo que el paso pase de «centrado» a «enfoque» sin cerrar nada.
+  useEffect(() => {
+    if (!abierto) return;
+    const intervalo = window.setInterval(medir, 700);
+    return () => window.clearInterval(intervalo);
   }, [abierto, medir]);
 
   const cerrar = useCallback(() => {
@@ -425,13 +476,13 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
         aria-label="Abrir guía interactiva"
         title="Guía interactiva"
         data-tour="ayuda"
-        className="fixed bottom-5 left-4 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-900/10 bg-white text-lux-sea shadow-[var(--shadow-card)] transition-transform hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)] md:left-6"
+        className="fixed bottom-5 left-4 z-[9990] inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-900/10 bg-white text-lux-sea shadow-[var(--shadow-card)] transition-transform hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)] md:left-6"
       >
         <HelpCircle size={20} />
       </button>
 
       {abierto && (
-        <div className="pointer-events-none fixed inset-0 z-[120]">
+        <div className="pointer-events-none fixed inset-0 z-[9999]">
           {/* Fondo atenuado en cuatro paneles para dejar libre el elemento */}
           {caja ? (
             <>
@@ -470,7 +521,10 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
               />
             </>
           ) : (
-            <div className="pointer-events-auto fixed inset-0 bg-lux-navy/60 backdrop-blur-sm" />
+            /* Sin objetivo visible (móvil con el menú cerrado, ruta distinta…) el
+               fondo no captura clics: el usuario puede abrir el menú ☰ y el tour
+               re-encuadra el paso automáticamente. */
+            <div className="pointer-events-none fixed inset-0 bg-lux-navy/60 backdrop-blur-sm" />
           )}
 
           {/* Tarjeta flotante del paso */}
@@ -482,7 +536,7 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
             style={posicion.estilo}
             className={`pointer-events-auto fixed animate-scale-in overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-[0_34px_70px_-30px_rgba(7,26,47,0.65)] ${
               posicion.centrada
-                ? "left-1/2 top-1/2 w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2"
+                ? "left-1/2 top-1/2 max-h-[calc(100vh-2rem)] w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto custom-scrollbar"
                 : ""
             }`}
           >
@@ -522,8 +576,11 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
 
               {sinObjetivo && (
                 <p className="mt-3 rounded-lg border border-lux-champagne/30 bg-lux-champagne/5 p-2.5 text-[11px] leading-snug text-slate-600">
-                  Este elemento está en el menú lateral. En pantallas pequeñas ábrelo con el botón ☰ y
-                  el tour lo enfocará de nuevo.
+                  Este paso está en el menú lateral, ahora plegado. Puedes seguir con{" "}
+                  <strong className="font-semibold text-lux-ink">Siguiente</strong> o abrir el menú
+                  con el botón ☰ para que el tour lo enfoque. También puedes reabrir la guía en
+                  cualquier momento con <strong className="font-semibold text-lux-ink">Guía
+                  interactiva</strong> en la cabecera.
                 </p>
               )}
             </div>
@@ -550,12 +607,19 @@ export default function TutorialModal({ contexto }: { contexto?: ContextoSesion 
 
                 <button
                   type="button"
-                  onClick={() => (esUltimo ? cerrar() : setPaso((previo) => previo + 1))}
+                  onClick={() => {
+                    if (esUltimo) {
+                      cerrar();
+                      return;
+                    }
+                    // Avanza siempre al siguiente paso (nunca se bloquea).
+                    setPaso((previo) => Math.min(previo + 1, pasos.length - 1));
+                  }}
                   className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-3.5 text-xs font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5"
                 >
                   {esUltimo ? (
                     <>
-                      Entendido <Check size={13} />
+                      Finalizar <Check size={13} />
                     </>
                   ) : (
                     <>

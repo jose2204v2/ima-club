@@ -77,7 +77,9 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       (portada, orden, borrado) y experiencias a bordo en Flota; carrusel
       automático con *crossfade* (4,5 s, pausa al pasar el ratón, controles y
       miniaturas) más la tarjeta editorial del asesor en el portal del cliente y
-      la foto del barco en el pase de embarque. Detalle en §6.2.
+      la foto del barco en el pase de embarque. El tour interactivo se reabre
+      siempre desde el botón «Guía interactiva» de la cabecera y tiene fallback
+      centrado para pasos sin objetivo visible. Detalle en §6.2.
 
 ### 6.2 Módulos ya implementados
 
@@ -979,6 +981,29 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - **`TutorialModal`**: nuevos pasos «Tu foto de perfil» (Configuración) para
   admin, agencia y armador, y descripción de Flota actualizada a galería
   multimedia y experiencias.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
+**Fase 5 — Corrección del tour interactivo y acceso visible (`DashboardShell`)**
+
+- **`DashboardShell`**: botón **«Guía interactiva»** (brújula + texto, pastilla
+  con borde champán) en la cabecera superior, junto a notificaciones y perfil,
+  con `data-tour="ayuda-cabecera"`. Incrementa el contador `solicitudApertura`
+  que se pasa a `TutorialModal`, de modo que el tour se abre **siempre**,
+  independientemente de `localStorage` y desde cualquier pantalla. El botón
+  flotante de ayuda se conserva con `z-[9990]`.
+- **`TutorialModal`**:
+  - El overlay y el *spotlight* pasan a **`z-[9999]`**, por encima de cualquier
+    barra o modal de la app.
+  - `medir()` comprueba existencia, tamaño (`0x0`), `visibility`/`display` y
+    posición en ventana. Si el elemento `data-tour` del paso no es enfocable
+    (móvil con el menú cerrado, ruta distinta…), se muestra la **tarjeta del paso
+    centrada** con su explicación y los botones *Anterior / Siguiente /
+    Finalizar*, y el fondo deja de capturar clics para poder abrir el menú ☰.
+  - Medición con reintentos (120/340/700/1200 ms) y **refresco periódico** cada
+    700 ms con comparación de métricas: el paso pasa de «centrado» a enfoque sin
+    cerrarse cuando el objetivo aparece.
+  - El botón **Siguiente** avanza siempre al paso siguiente (sin `disabled`,
+    acotado con `Math.min`); el último paso se cierra con **Finalizar**.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
 **App (Next.js)** — ✅ sincronizada con el esquema v3

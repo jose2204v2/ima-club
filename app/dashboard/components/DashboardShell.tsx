@@ -19,7 +19,7 @@ import {
   LayoutDashboard, Target, Ship, Calendar, Users, FileText,
   CheckSquare, Gift, Settings, Bell, LogOut, Menu, X, Anchor, Tags,
   ClipboardCheck, Sailboat, CircleDollarSign, Handshake, UserCog, ChevronDown,
-  ShieldCheck,
+  ShieldCheck, Compass,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -123,6 +123,8 @@ export default function DashboardShell({
   const [showNotifications, setShowNotifications] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [cambiandoEmpresa, setCambiandoEmpresa] = useState(false);
+  // Contador que abre la guía interactiva desde la cabecera en cualquier momento.
+  const [solicitudTour, setSolicitudTour] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const navItems = useMemo(() => menuParaContexto(contexto), [contexto]);
@@ -345,6 +347,19 @@ export default function DashboardShell({
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
+            {/* Guía interactiva: acceso directo permanente (Fase 5 fix) */}
+            <button
+              type="button"
+              onClick={() => setSolicitudTour((previo) => previo + 1)}
+              data-tour="ayuda-cabecera"
+              aria-label="Abrir la guía interactiva"
+              title="Guía interactiva"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-lux-champagne/45 bg-white px-2.5 py-1.5 text-xs font-semibold text-lux-champagne transition-colors hover:border-lux-champagne hover:bg-lux-champagne/10 hover:text-lux-navy md:px-3"
+            >
+              <Compass size={16} />
+              <span className="hidden sm:inline">Guía interactiva</span>
+            </button>
+
             <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
@@ -447,7 +462,7 @@ export default function DashboardShell({
         </div>
       </main>
 
-      <TutorialModal contexto={contexto} />
+      <TutorialModal contexto={contexto} solicitudApertura={solicitudTour} />
     </div>
   );
 }

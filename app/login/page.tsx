@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast, Toaster } from "sonner";
 import { motion } from "framer-motion";
-import { Mail, Lock, Anchor, ArrowRight, LoaderCircle } from "lucide-react";
+import { Mail, Lock, Anchor, ArrowRight, LoaderCircle, CheckCircle2, Ship, Compass } from "lucide-react";
 
 /**
  * Acceso a Boating Ibiza (v3 §0 y §1) con el sistema visual "Superyacht Charter":
@@ -51,30 +51,117 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+    <div className="relative min-h-screen overflow-hidden bg-lux-mist">
       <Toaster theme="light" position="bottom-right" richColors />
 
-      {/* Orbes mediterráneos de fondo */}
-      <div className="pointer-events-none absolute -left-16 -top-24 h-72 w-72 rounded-full bg-lux-turquoise/12 blur-3xl float-slow" />
-      <div className="pointer-events-none absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-lux-champagne/18 blur-3xl" />
+      <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+        {/* ================= PANEL MARINO EDITORIAL ================= */}
+        <aside className="hero-nautico relative isolate hidden overflow-hidden bg-lux-navy p-12 text-white lg:flex lg:flex-col lg:justify-between">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-40"
+            style={{
+              backgroundImage:
+                "linear-gradient(rgba(14,165,233,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(14,165,233,0.22) 1px, transparent 1px)",
+              backgroundSize: "52px 52px",
+              maskImage: "radial-gradient(circle at 15% 10%, black 0%, transparent 70%)",
+              WebkitMaskImage: "radial-gradient(circle at 15% 10%, black 0%, transparent 70%)",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-24 top-1/4 h-80 w-80 rounded-full bg-lux-turquoise/30 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-lux-champagne/25 blur-3xl"
+          />
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-lux-champagne to-transparent" />
 
-      <motion.div
-        initial={{ y: 26, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="card-luxury relative w-full max-w-sm overflow-hidden p-8"
-      >
+          <div className="relative z-10 flex items-center gap-3">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-lux-turquoise to-lux-sea text-white shadow-[0_14px_30px_-16px_rgba(14,165,233,0.9)] ring-1 ring-white/25">
+              <Anchor size={22} />
+            </span>
+            <div>
+              <p className="font-display text-xl font-semibold tracking-tight text-white">
+                Boating Ibiza
+              </p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-lux-champagne-soft">
+                Superyacht Charter Ibiza
+              </p>
+            </div>
+          </div>
+
+          <div className="relative z-10 max-w-lg">
+            <p className="lux-eyebrow text-lux-champagne-soft">Plataforma náutica de lujo</p>
+            <h1 className="mt-5 font-display text-5xl font-semibold leading-[1.03] tracking-tight text-white">
+              El charter de lujo,{" "}
+              <span className="text-lux-champagne-soft">orquestado</span>.
+            </h1>
+            <div className="gold-line mt-5 w-28" />
+            <p className="mt-5 text-sm leading-relaxed text-sky-100/80">
+              Propuestas, pagos, operación y tripulación en una sola plataforma mediterránea.
+              Multiempresa, con las reglas de cada armador y agencia.
+            </p>
+
+            <ul className="mt-8 space-y-3 text-sm text-sky-100/85">
+              <li className="flex items-start gap-3">
+                <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-lux-champagne-soft" />
+                Propuestas con carrusel, pago único y pase de embarque QR.
+              </li>
+              <li className="flex items-start gap-3">
+                <Ship size={17} className="mt-0.5 shrink-0 text-lux-champagne-soft" />
+                Flota, tarifas, TBC y comisiones sin hojas de cálculo.
+              </li>
+              <li className="flex items-start gap-3">
+                <Compass size={17} className="mt-0.5 shrink-0 text-lux-champagne-soft" />
+                Operación diaria y vista capitán en el móvil.
+              </li>
+            </ul>
+          </div>
+
+          <p className="relative z-10 text-[11px] tracking-wide text-sky-100/55">
+            © Boating Ibiza · Ibiza, Islas Baleares
+          </p>
+        </aside>
+
+        {/* ================= TARJETA DE ACCESO ================= */}
+        <main className="relative flex items-center justify-center px-4 py-10 lg:px-10">
+          <div className="pointer-events-none absolute -left-16 -top-24 h-72 w-72 rounded-full bg-lux-turquoise/12 blur-3xl float-slow" />
+          <div className="pointer-events-none absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-lux-champagne/18 blur-3xl" />
+
+          <motion.div
+            initial={{ opacity: 0, y: 26, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="card-luxury relative w-full max-w-md overflow-hidden p-8 md:p-10"
+          >
         <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-turquoise via-lux-champagne to-transparent" />
 
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-lux-navy to-lux-sea text-white shadow-[0_18px_36px_-18px_rgba(7,26,47,0.9)] ring-1 ring-white/40">
-            <Anchor size={30} />
+        {/* Marca compacta: visible en móvil, donde el panel marino está oculto */}
+        <div className="mb-6 flex items-center gap-3 lg:hidden">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-lux-navy to-lux-sea text-white shadow-[0_14px_30px_-16px_rgba(7,26,47,0.9)] ring-1 ring-white/40">
+            <Anchor size={22} />
+          </span>
+          <div>
+            <p className="font-display text-lg font-semibold tracking-tight text-lux-ink">
+              Boating Ibiza
+            </p>
+            <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-lux-champagne">
+              Superyacht Charter Ibiza
+            </p>
           </div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-lux-ink">
-            Boating Ibiza
-          </h1>
-          <div className="gold-line my-3 w-24" />
-          <p className="lux-eyebrow">Plataforma náutica</p>
+        </div>
+
+        <div className="mb-8">
+          <p className="lux-eyebrow">Bienvenido de nuevo</p>
+          <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-lux-ink">
+            Acceso a tu panel
+          </h2>
+          <div className="gold-line mt-3 w-20" />
+          <p className="mt-3 text-sm text-slate-600">
+            Entra con tu cuenta de empresa para gestionar el charter.
+          </p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-5">
@@ -141,7 +228,9 @@ export default function LoginPage() {
             Regístrate aquí
           </Link>
         </p>
-      </motion.div>
+          </motion.div>
+        </main>
+      </div>
     </div>
   );
 }

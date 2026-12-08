@@ -1075,6 +1075,36 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   `AnimatedNumber`, y `ConfirmDialog` se reescribió sobre `LuxuryModalWrapper`.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 6 — Animaciones perceptibles, hero náutico y login editorial**
+
+- **`MotionPrimitives` con más expresividad** (se notan al navegar y al abrir):
+  - `PageTransition`: entrada desde `y: 22`, `scale: 0.985` y `opacity: 0` en
+    **0.42 s** con `cubic-bezier(.22, 1, .36, 1)`; usa `key={usePathname()}`, así
+    se re-anima en **cada** cambio de ruta aunque el template no se remonte. Solo
+    se desactiva si `prefers-reduced-motion: reduce` es explícito.
+  - `StaggerGrid` / `StaggerItem`: `staggerChildren: 0.08` con entrada desde
+    `y: 20` y `scale: 0.96` y resorte (`stiffness 240`, `damping 22`).
+  - `LuxuryModalWrapper`: escala desde **0.92**, resorte `300/24` y fondo
+    `bg-lux-navy/60 backdrop-blur-md` (desenfoque notable).
+- **`globals.css`**: `.card-luxury-hover` eleva la tarjeta **4 px** con transición
+  de 320 ms, sombra `0 20px 40px -15px rgba(7,26,47,.14)` + profundidad extra y
+  borde iluminado en **champán** `rgba(197,155,39,.55)` con anillo turquesa.
+  Nueva clase **`.hero-nautico`** (degradado abisal `#071A2F` + orbes
+  turquesa/champán y brillo lento, desactivado con movimiento reducido).
+- **Hero banner náutico del inicio** (`app/dashboard/components/HeroNautico.tsx`
+  renderizado desde `app/dashboard/page.tsx`): fondo `#071A2F` con **malla
+  luminosa turquesa**, orbes y **filete dorado `#C59B27`**, tipografía serif
+  grande en blanco, insignias de empresa activa/tipo/puesto en oro y cristal y
+  **accesos rápidos iluminados por rol** (flota, tarifas, operación, propuestas,
+  leads, clientes, reservas, extras, administración) con CTA en champán.
+  `ResumenDashboard` acepta `hero={false}` para no duplicar la cabecera.
+- **`/login` editorial de lujo**: diseño dividido; a la izquierda panel marino
+  profundo (`hero-nautico`) con la marca «Superyacht Charter Ibiza», titular
+  serif «El charter de lujo, orquestado», tres beneficios con iconos y filete
+  dorado; a la derecha la tarjeta blanca de acceso con entrada animada
+  (`y: 26`, `scale: .985`) y el formulario intacto.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`

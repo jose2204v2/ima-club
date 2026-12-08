@@ -156,6 +156,7 @@ export default function ResumenDashboard({
   kpis,
   salidas,
   accion,
+  hero = true,
 }: {
   nombre: string;
   empresaNombre: string;
@@ -164,6 +165,8 @@ export default function ResumenDashboard({
   kpis: Kpi[];
   salidas: SalidaProxima[];
   accion: { href: string; label: string };
+  /** `false` cuando la página ya pinta el `HeroNautico` (Fase 6). */
+  hero?: boolean;
 }) {
   const primerNombre = nombre.split(" ")[0] || nombre;
   const mostrarTitular = salidas.some((salida) => Boolean(salida.titular));
@@ -171,6 +174,7 @@ export default function ResumenDashboard({
   return (
     <div className="space-y-6">
       {/* CABECERA */}
+      {hero ? (
       <motion.section
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -212,6 +216,7 @@ export default function ResumenDashboard({
           </Link>
         </div>
       </motion.section>
+      ) : null}
 
       {/* KPI — aparición escalonada y contador animado (Fase 6) */}
       <StaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

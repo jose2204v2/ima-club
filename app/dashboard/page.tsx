@@ -4,6 +4,7 @@ import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { esTripulacion, tieneTipo } from '@/utils/sesion';
 import ResumenDashboard, { type Kpi, type SalidaProxima } from './ResumenDashboard';
+import HeroNautico, { type AccesoRapido } from './components/HeroNautico';
 
 /**
  * Dashboard de inicio (v3 §3.2 y §3.3).
@@ -294,15 +295,51 @@ export default async function DashboardPage() {
     titular: esAgencia && reserva.cliente_id ? titulares.get(reserva.cliente_id) ?? null : null,
   }));
 
+  // Accesos rápidos iluminados del hero, según el tipo de empresa activa.
+  const accesos: AccesoRapido[] = [];
+  if (esArmador) {
+    accesos.push(
+      { href: '/dashboard/boats', label: 'Flota', clave: 'flota' },
+      { href: '/dashboard/rates', label: 'Tarifas', clave: 'tarifas' },
+      { href: '/dashboard/operacion', label: 'Operación', clave: 'operacion' }
+    );
+  }
+  if (esAgencia) {
+    accesos.push(
+      { href: '/dashboard/proposals', label: 'Propuestas', clave: 'propuestas' },
+      { href: '/dashboard/leads', label: 'Leads', clave: 'leads' },
+      { href: '/dashboard/clients', label: 'Clientes', clave: 'clientes' }
+    );
+  }
+  if (esProveedor) {
+    accesos.push({ href: '/dashboard/extras', label: 'Mis extras', clave: 'extras' });
+  }
+  accesos.push({ href: '/dashboard/reservations', label: 'Reservas', clave: 'reservas' });
+  if (contexto.esAdminPlataforma) {
+    accesos.push({ href: '/dashboard/admin', label: 'Administración', clave: 'admin' });
+  }
+
   return (
-    <ResumenDashboard
-      nombre={contexto.nombre}
-      empresaNombre={empresa.empresaNombre}
-      tipoEtiqueta={etiquetaTipos(empresa.tipos)}
-      puesto={empresa.puesto}
-      kpis={kpis}
-      salidas={salidas}
-      accion={accion}
-    />
+    <div className="space-y-6">
+      <HeroNautico
+        nombre={contexto.nombre}
+        empresaNombre={empresa.empresaNombre}
+        tipoEtiqueta={etiquetaTipos(empresa.tipos)}
+        puesto={empresa.puesto}
+        accesos={accesos.slice(0, 5)}
+        accion={accion}
+      />
+
+      <ResumenDashboard
+        hero={false}
+        nombre={contexto.nombre}
+        empresaNombre={empresa.empresaNombre}
+        tipoEtiqueta={etiquetaTipos(empresa.tipos)}
+        puesto={empresa.puesto}
+        kpis={kpis}
+        salidas={salidas}
+        accion={accion}
+      />
+    </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   type Variants,
 } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 
 /**
  * Primitivas de animación del sistema *Superyacht Charter* (Fase 6).
@@ -27,16 +28,20 @@ import { useEffect, useState, type ReactNode } from "react";
 /** Curva de salida del sistema: arranque rápido y frenada larga. */
 export const EASE_LUX = [0.22, 1, 0.36, 1] as const;
 
-/** Resorte de los modales: entrada con física, sin rebote exagerado. */
-export const LUX_SPRING = { type: "spring", stiffness: 260, damping: 26, mass: 0.9 } as const;
+/** Resorte de los modales: entrada con rebote controlado. */
+export const LUX_SPRING = { type: "spring", stiffness: 300, damping: 24, mass: 0.9 } as const;
 
-const DURACION_PAGINA = 0.45;
+const DURACION_PAGINA = 0.42;
 
 /* =============================================================================
  * 1. TRANSICIÓN DE PÁGINA
  * ============================================================================= */
 
-/** Entrada cinematográfica de cada sección del dashboard (`app/dashboard/template.tsx`). */
+/**
+ * Entrada cinematográfica de cada sección del dashboard (`app/dashboard/template.tsx`).
+ * La `key` es el `pathname`: garantiza que la animación se reproduzca en **cada**
+ * cambio de ruta, aunque el template no se remonte.
+ */
 export function PageTransition({
   children,
   className,
@@ -45,12 +50,14 @@ export function PageTransition({
   className?: string;
 }) {
   const reducido = useReducedMotion();
+  const pathname = usePathname();
 
   return (
     <motion.div
+      key={pathname}
       className={className}
-      initial={reducido ? false : { opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={reducido ? false : { opacity: 0, y: 22, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: reducido ? 0 : DURACION_PAGINA, ease: EASE_LUX }}
     >
       {children}
@@ -63,16 +70,20 @@ export function PageTransition({
  * ============================================================================= */
 
 const rejillaContenedor: Variants = {
-  hidden: { opacity: 0 },
+  hidden: {},
   show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.055, delayChildren: 0.04 },
+    transition: { staggerChildren: 0.08, delayChildren: 0.06 },
   },
 };
 
 const rejillaItem: Variants = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE_LUX } },
+  hidden: { opacity: 0, y: 20, scale: 0.96 },
+  show: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { type: "spring", stiffness: 240, damping: 22, mass: 0.9 },
+  },
 };
 
 /** Mapas tipados para no indexar `motion` dinámicamente (mantiene el tipado). */
@@ -228,16 +239,16 @@ export function LuxuryModalWrapper({
             tabIndex={-1}
             aria-label="Cerrar"
             onClick={onClose}
-            className="absolute inset-0 h-full w-full cursor-default bg-lux-navy/45 backdrop-blur-md"
+            className="absolute inset-0 h-full w-full cursor-default bg-lux-navy/60 backdrop-blur-md"
           />
 
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-labelledby={labelledBy}
-            initial={reducido ? false : { opacity: 0, y: 16, scale: 0.97 }}
+            initial={reducido ? false : { opacity: 0, y: 26, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reducido ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.98 }}
+            exit={reducido ? { opacity: 0 } : { opacity: 0, y: 16, scale: 0.94 }}
             transition={reducido ? { duration: 0 } : LUX_SPRING}
             className={`relative z-10 w-full overflow-hidden border border-slate-900/10 bg-white shadow-[var(--shadow-lift)] ${className}`}
           >

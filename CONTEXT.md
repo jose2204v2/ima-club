@@ -1149,6 +1149,22 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   (`colspan`) se centran. Cero scroll horizontal en celulares.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 6 — Corrección del corte de palabras en celdas y badges**
+
+- Las celdas de tabla (`.surface`, `.card-luxury`, `.lux-elevated`, `.data-table`)
+  **dejan de usar** `overflow-wrap: anywhere` / `word-break: break-word` y pasan a
+  `overflow-wrap: normal` + `word-break: normal`: el texto se envuelve por
+  palabras completas (fin de «Instagra-m», «WhatsAp-p», «CONTACTAD-O»). Cada
+  columna se limita a `max-width: 22rem` para repartir el ancho en escritorio.
+- Emails, URLs y referencias largas usan la nueva utilidad **`.cell-truncate`**
+  (190 px, `text-overflow: ellipsis` y `title` con el valor completo) en Clientes,
+  Leads y Panel Admin (miembros y eventos).
+- `.badge-lux` y `.lux-pill` incorporan `white-space: nowrap`: las insignias de
+  estado y las píldoras de origen («INSTAGRAM», «WHATSAPP», «CONTACTADO») nunca se
+  parten en dos líneas. En Leads el origen pasa a píldora con `whitespace-nowrap`
+  y el estado a `.badge-lux`.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`

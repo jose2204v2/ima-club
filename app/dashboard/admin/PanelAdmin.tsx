@@ -768,7 +768,7 @@ export default function PanelAdmin({
                           <span className="text-xs text-slate-700">
                             {miembro.nombre}
                             {miembro.email ? (
-                              <span className="text-slate-400"> · {miembro.email}</span>
+                              <span className="text-slate-400"> · <span className="cell-truncate align-baseline">{miembro.email}</span></span>
                             ) : null}
                           </span>
                           <span className="flex items-center gap-1">
@@ -1162,7 +1162,9 @@ export default function PanelAdmin({
                           {resumenEventoArm(evento)}
                         </td>
                         <td className="px-3 py-2.5 text-xs text-slate-600">
-                          {evento.destinatarioEmail ?? '—'}
+                          <span className="cell-truncate" title={evento.destinatarioEmail ?? undefined}>
+                            {evento.destinatarioEmail ?? '—'}
+                          </span>
                         </td>
                         <td className="px-3 py-2.5">
                           <span

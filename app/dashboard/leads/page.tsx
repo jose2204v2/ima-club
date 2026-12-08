@@ -276,27 +276,44 @@ export default function LeadsPage() {
                       variants={item}
                       className="hover:bg-white/5 transition-colors group"
                     >
-                      <td className="px-3 py-3 font-medium text-white">
-                        <div className="flex items-center gap-2">
-                          <Target size={16} className="text-blue-400" />
-                          {lead.first_name} {lead.last_name}
-                          <span className="block text-xs text-slate-500 ml-6">{lead.source}</span>
+                      <td data-label="Cliente" className="px-3 py-3 font-medium text-white">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Target size={16} className="shrink-0 text-blue-400" />
+                          <span className="min-w-0 truncate">
+                            {lead.first_name} {lead.last_name}
+                          </span>
+                          {lead.source ? (
+                            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-slate-900/10 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                              {lead.source}
+                            </span>
+                          ) : null}
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-slate-300">
-                        {lead.email && <div className="flex items-center gap-1 text-sm"><Mail size={12}/> {lead.email}</div>}
-                        {lead.phone && <div className="flex items-center gap-1 text-sm text-slate-400 mt-1"><Phone size={12}/> {lead.phone}</div>}
+                      <td data-label="Contacto" className="px-3 py-3 text-slate-300">
+                        {lead.email && (
+                          <div className="flex items-center gap-1 text-sm">
+                            <Mail size={12} className="shrink-0" />
+                            <span className="cell-truncate" title={lead.email}>{lead.email}</span>
+                          </div>
+                        )}
+                        {lead.phone && (
+                          <div className="flex items-center gap-1 text-sm text-slate-400 mt-1 whitespace-nowrap">
+                            <Phone size={12} className="shrink-0" /> {lead.phone}
+                          </div>
+                        )}
                       </td>
-                      <td className="px-3 py-3 text-slate-300 text-sm">
+                      <td data-label="Preferencias" className="px-3 py-3 text-slate-300 text-sm">
                         <div className="flex flex-col gap-1">
                           {lead.personas && <span className="flex items-center gap-1">👥 {lead.personas} pax</span>}
                           {lead.budget && <span className="flex items-center gap-1">💶 {lead.budget} €</span>}
                           {lead.fecha && <span className="flex items-center gap-1">📅 {lead.fecha}</span>}
                         </div>
                       </td>
-                      <td className="px-3 py-3">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold border uppercase ${
-                          lead.status === 'convertido' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : "bg-blue-500/10 text-blue-400 border-blue-500/20"
+                      <td data-label="Estado" className="px-3 py-3">
+                        <span className={`badge-lux ${
+                          lead.status === 'convertido'
+                            ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+                            : "border-blue-500/20 bg-blue-500/10 text-blue-400"
                         }`}>
                           {lead.status}
                         </span>

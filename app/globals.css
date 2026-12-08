@@ -306,6 +306,7 @@ body {
 .lux-pill {
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   gap: 0.35rem;
   border-radius: 999px;
   border-width: 1px;
@@ -719,6 +720,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  white-space: nowrap;
   border-radius: 999px;
   padding: 0.2rem 0.6rem;
   border: 1px solid rgba(15, 23, 42, 0.1);
@@ -942,9 +944,34 @@ body {
 .lux-elevated table td,
 .data-table th,
 .data-table td {
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  /* El texto de una celda NUNCA se parte letra a letra: se deja envolver por
+     palabras completas. Los textos largos sin espacios (emails, URLs) se
+     truncan con `.cell-truncate`. */
+  overflow-wrap: normal;
+  word-break: normal;
   vertical-align: middle;
+}
+
+/* Truncado limpio para emails, URLs y referencias largas en celdas */
+.cell-truncate {
+  display: inline-block;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+/* Ninguna columna se come todo el ancho: reparto equilibrado en escritorio */
+.surface table th,
+.surface table td,
+.card-luxury table th,
+.card-luxury table td,
+.lux-elevated table th,
+.lux-elevated table td,
+.data-table th,
+.data-table td {
+  max-width: 22rem;
 }
 
 /* Importes y cifras cortas: nunca se parten */

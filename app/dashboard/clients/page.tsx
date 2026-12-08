@@ -186,7 +186,9 @@ export default function ClientsPage() {
                           ) : null}
                         </span>
                       </td>
-                      <td data-label="Email" className="px-3 py-3 text-slate-300 break-words">{c.email || "—"}</td>
+                      <td data-label="Email" className="px-3 py-3 text-slate-300">
+                        <span className="cell-truncate" title={c.email ?? undefined}>{c.email || "—"}</span>
+                      </td>
                       <td data-label="Teléfono" className="px-3 py-3 text-slate-300">{c.phone || "—"}</td>
                       <td data-label="Acciones" className="px-3 py-3 text-right opacity-80 group-hover:opacity-100 transition-opacity">
                         <button 

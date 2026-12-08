@@ -287,6 +287,35 @@ const MARGEN = 12;
 
 type Caja = { top: number; left: number; width: number; height: number; bottom: number; right: number };
 
+/** Convierte un `DOMRect` en la caja redondeada que usa el spotlight. */
+function aCaja(rect: DOMRect): Caja {
+  return {
+    top: Math.round(rect.top),
+    left: Math.round(rect.left),
+    width: Math.round(rect.width),
+    height: Math.round(rect.height),
+    bottom: Math.round(rect.bottom),
+    right: Math.round(rect.right),
+  };
+}
+
+/** Elemento enfocable: existe, mide más de 4x4 y está dentro del viewport. */
+function esEnfocable(elemento: HTMLElement | null): elemento is HTMLElement {
+  if (!elemento) return false;
+  const rect = elemento.getBoundingClientRect();
+  const estilo = window.getComputedStyle(elemento);
+  return (
+    rect.width > 4 &&
+    rect.height > 4 &&
+    rect.right > 0 &&
+    rect.bottom > 0 &&
+    rect.left < window.innerWidth &&
+    rect.top < window.innerHeight &&
+    estilo.visibility !== "hidden" &&
+    estilo.display !== "none"
+  );
+}
+
 export default function TutorialModal({
   contexto,
   solicitudApertura = 0,
@@ -302,6 +331,9 @@ export default function TutorialModal({
   const [abierto, setAbierto] = useState(false);
   const [paso, setPaso] = useState(0);
   const [caja, setCaja] = useState<Caja | null>(null);
+  // Hueco alternativo del botón ☰ cuando el objetivo del paso está en el sidebar
+  // plegado (móvil): el tour bloquea todo menos ese botón.
+  const [cajaMenu, setCajaMenu] = useState<Caja | null>(null);
   const [sinObjetivo, setSinObjetivo] = useState(false);
 
   // Primera visita de este rol: el tour se abre solo una vez.
@@ -321,6 +353,7 @@ export default function TutorialModal({
     ultimaSolicitud.current = solicitudApertura;
     setPaso(0);
     setCaja(null);
+    setCajaMenu(null);
     setAbierto(true);
   }, [solicitudApertura]);
 
@@ -342,40 +375,23 @@ export default function TutorialModal({
     if (typeof window === "undefined") return;
 
     const elemento = document.querySelector<HTMLElement>(`[data-tour="${actual.objetivo}"]`);
-    if (!elemento) {
+
+    if (!esEnfocable(elemento)) {
+      // El objetivo del paso no es enfocable (móvil con el sidebar plegado, otra
+      // ruta…). Se muestra la tarjeta centrada y, si existe el botón ☰, ese es el
+      // único hueco interactivo para poder abrir el menú.
       setCaja(null);
       setSinObjetivo(true);
-      return;
-    }
 
-    const rect = elemento.getBoundingClientRect();
-    const estilo = window.getComputedStyle(elemento);
-    const visible =
-      rect.width > 4 &&
-      rect.height > 4 &&
-      rect.right > 0 &&
-      rect.bottom > 0 &&
-      rect.left < window.innerWidth &&
-      rect.top < window.innerHeight &&
-      estilo.visibility !== "hidden" &&
-      estilo.display !== "none";
-
-    if (!visible) {
-      // En móvil el sidebar está plegado: se muestra la tarjeta centrada.
-      setCaja(null);
-      setSinObjetivo(true);
+      const botonMenu = document.querySelector<HTMLElement>('[data-tour="menu-movil"]');
+      setCajaMenu(esEnfocable(botonMenu) ? aCaja(botonMenu.getBoundingClientRect()) : null);
       return;
     }
 
     setSinObjetivo(false);
-    const siguiente: Caja = {
-      top: Math.round(rect.top),
-      left: Math.round(rect.left),
-      width: Math.round(rect.width),
-      height: Math.round(rect.height),
-      bottom: Math.round(rect.bottom),
-      right: Math.round(rect.right),
-    };
+    setCajaMenu(null);
+
+    const siguiente = aCaja(elemento.getBoundingClientRect());
 
     // Solo se actualiza el estado si el recuadro se ha movido (evita re-renders
     // continuos del refresco periódico).
@@ -427,23 +443,50 @@ export default function TutorialModal({
     return () => window.clearInterval(intervalo);
   }, [abierto, medir]);
 
+  /** Cierra el tour y recuerda que ya se ha visto (única salida antes de acabar). */
   const cerrar = useCallback(() => {
     if (typeof window !== "undefined") window.localStorage.setItem(claveVisto, "true");
     setAbierto(false);
   }, [claveVisto]);
 
-  // Escape cierra el tour (y guarda que ya se ha visto).
+  /** Avanza al siguiente paso o finaliza el recorrido en el último. */
+  const avanzar = useCallback(() => {
+    if (paso >= pasos.length - 1) {
+      cerrar();
+      return;
+    }
+    setPaso((previo) => Math.min(previo + 1, pasos.length - 1));
+  }, [cerrar, paso, pasos.length]);
+
+  /**
+   * Modo guiado estricto: un clic real sobre el elemento iluminado (`data-tour`
+   * del paso) avanza al siguiente paso —o finaliza si es el último— sin
+   * necesidad de usar la tarjeta. El elemento conserva su acción (abrir el menú,
+   * navegar…), porque el clic no se cancela: solo se observa.
+   */
   useEffect(() => {
     if (!abierto) return;
-    const alPulsar = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape") cerrar();
+
+    let ultimoClic = 0;
+    const alHacerClic = (evento: MouseEvent) => {
+      const nodo = evento.target as Element | null;
+      if (!nodo || typeof nodo.closest !== "function") return;
+      if (!nodo.closest(`[data-tour="${actual.objetivo}"]`)) return;
+
+      const ahora = Date.now();
+      if (ahora - ultimoClic < 400) return;
+      ultimoClic = ahora;
+      avanzar();
     };
-    window.addEventListener("keydown", alPulsar);
-    return () => window.removeEventListener("keydown", alPulsar);
-  }, [abierto, cerrar]);
+
+    document.addEventListener("click", alHacerClic, true);
+    return () => document.removeEventListener("click", alHacerClic, true);
+  }, [abierto, actual.objetivo, avanzar]);
 
   const reabrir = () => {
     setPaso(0);
+    setCaja(null);
+    setCajaMenu(null);
     setAbierto(true);
   };
 
@@ -466,6 +509,9 @@ export default function TutorialModal({
   }, [caja]);
 
   const Icono = actual.icono;
+  // Hueco interactivo del bloqueo: el objetivo del paso o, si está en el menú
+  // plegado, el botón ☰ para poder abrirlo.
+  const hueco = caja ?? cajaMenu;
 
   return (
     <>
@@ -484,47 +530,72 @@ export default function TutorialModal({
       {abierto && (
         <div className="pointer-events-none fixed inset-0 z-[9999]">
           {/* Fondo atenuado en cuatro paneles para dejar libre el elemento */}
-          {caja ? (
+          {hueco ? (
             <>
               <div
-                className="pointer-events-auto fixed left-0 right-0 top-0 bg-lux-navy/60 backdrop-blur-[1px]"
-                style={{ height: Math.max(caja.top, 0) }}
+                className="pointer-events-auto fixed left-0 right-0 top-0 bg-lux-navy/70 backdrop-blur-[1px]"
+                style={{ height: Math.max(hueco.top, 0) }}
               />
               <div
-                className="pointer-events-auto fixed bottom-0 left-0 right-0 bg-lux-navy/60 backdrop-blur-[1px]"
-                style={{ top: caja.bottom }}
+                className="pointer-events-auto fixed bottom-0 left-0 right-0 bg-lux-navy/70 backdrop-blur-[1px]"
+                style={{ top: hueco.bottom }}
               />
               <div
-                className="pointer-events-auto fixed bg-lux-navy/60"
-                style={{ top: caja.top, height: caja.height, left: 0, width: Math.max(caja.left, 0) }}
-              />
-              <div
-                className="pointer-events-auto fixed bg-lux-navy/60"
+                className="pointer-events-auto fixed bg-lux-navy/70"
                 style={{
-                  top: caja.top,
-                  height: caja.height,
-                  left: caja.right,
+                  top: hueco.top,
+                  height: hueco.height,
+                  left: 0,
+                  width: Math.max(hueco.left, 0),
+                }}
+              />
+              <div
+                className="pointer-events-auto fixed bg-lux-navy/70"
+                style={{
+                  top: hueco.top,
+                  height: hueco.height,
+                  left: hueco.right,
                   right: 0,
                 }}
               />
 
-              {/* Recuadro de enfoque turquesa → champán */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none fixed rounded-xl border-2 border-lux-turquoise/90 shadow-[0_0_0_3px_rgba(197,155,39,0.55),0_0_38px_rgba(14,165,233,0.45)] transition-all duration-200"
-                style={{
-                  top: caja.top - 6,
-                  left: caja.left - 6,
-                  width: caja.width + 12,
-                  height: caja.height + 12,
-                }}
-              />
+              {caja ? (
+                /* Recuadro de enfoque turquesa → champán sobre el objetivo del paso */
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none fixed rounded-xl border-2 border-lux-turquoise/90 shadow-[0_0_0_3px_rgba(197,155,39,0.55),0_0_38px_rgba(14,165,233,0.45)] transition-all duration-200"
+                  style={{
+                    top: caja.top - 6,
+                    left: caja.left - 6,
+                    width: caja.width + 12,
+                    height: caja.height + 12,
+                  }}
+                />
+              ) : (
+                /* Sin objetivo enfocable: se ilumina el botón ☰ del menú móvil */
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none fixed rounded-xl border-2 border-dashed border-lux-aqua/90 shadow-[0_0_0_3px_rgba(197,155,39,0.45),0_0_30px_rgba(125,211,252,0.5)]"
+                    style={{
+                      top: hueco.top - 6,
+                      left: hueco.left - 6,
+                      width: hueco.width + 12,
+                      height: hueco.height + 12,
+                    }}
+                  />
+                  <span
+                    className="pointer-events-none fixed z-[1] max-w-[15rem] rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-lux-sea shadow-[var(--shadow-card)]"
+                    style={{ top: hueco.bottom + 10, left: Math.max(10, hueco.left) }}
+                  >
+                    Pulsa ☰ para abrir el menú
+                  </span>
+                </>
+              )}
             </>
           ) : (
-            /* Sin objetivo visible (móvil con el menú cerrado, ruta distinta…) el
-               fondo no captura clics: el usuario puede abrir el menú ☰ y el tour
-               re-encuadra el paso automáticamente. */
-            <div className="pointer-events-none fixed inset-0 bg-lux-navy/60 backdrop-blur-sm" />
+            /* Sin objetivo ni menú móvil: el fondo bloquea toda la pantalla. */
+            <div className="pointer-events-auto fixed inset-0 bg-lux-navy/75 backdrop-blur-sm" />
           )}
 
           {/* Tarjeta flotante del paso */}
@@ -556,17 +627,17 @@ export default function TutorialModal({
             <button
               type="button"
               onClick={cerrar}
-              aria-label="Cerrar guía"
-              className="absolute right-2.5 top-5 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-900/5 hover:text-lux-ink"
+              aria-label="Saltar tutorial"
+              className="absolute right-3 top-[38px] inline-flex items-center gap-1 rounded-lg border border-slate-900/10 bg-white px-2 py-1 text-[11px] font-semibold text-slate-500 shadow-sm transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
             >
-              <X size={16} />
+              <X size={12} /> Saltar tutorial
             </button>
 
             <div className="px-5 pb-4 pt-4">
               <p className="lux-eyebrow">
                 {ETIQUETA_ROL[rol]} · Paso {paso + 1} de {pasos.length}
               </p>
-              <h2 className="mt-1.5 flex items-center gap-2 font-display text-lg font-semibold leading-tight tracking-tight text-lux-ink">
+              <h2 className="mt-1.5 flex items-center gap-2 pr-24 font-display text-lg font-semibold leading-tight tracking-tight text-lux-ink">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-lux-turquoise/10 text-lux-sea ring-1 ring-lux-turquoise/20">
                   <Icono size={16} />
                 </span>
@@ -576,24 +647,16 @@ export default function TutorialModal({
 
               {sinObjetivo && (
                 <p className="mt-3 rounded-lg border border-lux-champagne/30 bg-lux-champagne/5 p-2.5 text-[11px] leading-snug text-slate-600">
-                  Este paso está en el menú lateral, ahora plegado. Puedes seguir con{" "}
-                  <strong className="font-semibold text-lux-ink">Siguiente</strong> o abrir el menú
-                  con el botón ☰ para que el tour lo enfoque. También puedes reabrir la guía en
-                  cualquier momento con <strong className="font-semibold text-lux-ink">Guía
-                  interactiva</strong> en la cabecera.
+                  Este paso vive en el menú lateral, que ahora está plegado. Pulsa el botón{" "}
+                  <strong className="font-semibold text-lux-ink">☰</strong> iluminado para abrirlo
+                  (el tour enfocará el paso) o continúa con{" "}
+                  <strong className="font-semibold text-lux-ink">Siguiente</strong>. El resto de la
+                  pantalla está bloqueado mientras dura la guía.
                 </p>
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-slate-900/8 bg-slate-50 p-3">
-              <button
-                type="button"
-                onClick={cerrar}
-                className="text-[11px] font-medium text-slate-500 transition-colors hover:text-lux-ink"
-              >
-                Saltar guía
-              </button>
-
+            <div className="flex items-center justify-end gap-2 border-t border-slate-900/8 bg-slate-50 p-3">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -607,14 +670,7 @@ export default function TutorialModal({
 
                 <button
                   type="button"
-                  onClick={() => {
-                    if (esUltimo) {
-                      cerrar();
-                      return;
-                    }
-                    // Avanza siempre al siguiente paso (nunca se bloquea).
-                    setPaso((previo) => Math.min(previo + 1, pasos.length - 1));
-                  }}
+                  onClick={avanzar}
                   className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-3.5 text-xs font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5"
                 >
                   {esUltimo ? (

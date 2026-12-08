@@ -1006,6 +1006,26 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
     acotado con `Math.min`); el último paso se cierra con **Finalizar**.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 5 — Tour en modo estricto y guiado (`TutorialModal`)**
+
+- **Bloqueo total fuera del objetivo**: los cuatro paneles oscuros del
+  *spotlight* y el fondo del modo centrado llevan `pointer-events-auto`, así que
+  interceptan todos los clics y **solo** se puede interactuar con el elemento
+  iluminado. En móvil con el menú plegado el hueco pasa al botón
+  `data-tour="menu-movil"` (☰), resaltado con borde discontinuo y la etiqueta
+  «Pulsa ☰ para abrir el menú»; en cuanto el sidebar se abre, el tour re-encuadra
+  el paso real.
+- **Avance al pulsar el objetivo**: un listener en fase de captura detecta el
+  clic real sobre el `data-tour` del paso activo y avanza al siguiente (o
+  finaliza en el último), con *cooldown* de 400 ms y **sin cancelar el clic**, de
+  modo que el elemento conserva su acción (navegar, desplegar el menú…).
+  *Siguiente* y *Anterior* siguen disponibles en la tarjeta.
+- **Salida única «Saltar tutorial»**: botón explícito en la esquina superior
+  derecha de la tarjeta (sustituye a la X y al «Saltar guía» del pie), que guarda
+  `ima_tutorial_seen:<rol>`; se elimina el cierre con `Escape`. El botón flotante
+  y el de la cabecera siguen reabriendo la guía cuando está cerrada.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`

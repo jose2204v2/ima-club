@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { UserPlus, Pencil, Users, X } from "lucide-react";
 import PageHeaderNautico from "../components/PageHeaderNautico";
+import { AnimatedRow, AnimatedTableBody } from "../components/MotionPrimitives";
 type Client = {
   id: string;
   nombre: string;
@@ -159,12 +160,7 @@ export default function ClientsPage() {
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
-            <motion.tbody 
-              variants={container} 
-              initial="hidden" 
-              animate="show" 
-              className="divide-y divide-white/5"
-            >
+            <AnimatedTableBody className="divide-y divide-white/5">
               {loading ? (
                 <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-400">Cargando clientes...</td></tr>
               ) : clients.length === 0 ? (
@@ -172,9 +168,8 @@ export default function ClientsPage() {
               ) : (
                 <AnimatePresence>
                   {clients.map((c) => (
-                    <motion.tr 
+                    <AnimatedRow 
                       key={c.id} 
-                      variants={item}
                       className="hover:bg-white/5 transition-colors group"
                     >
                       <td data-label="Cliente" className="px-3 py-3 font-medium text-white flex items-center gap-2">
@@ -199,11 +194,11 @@ export default function ClientsPage() {
                           <Pencil size={16} />
                         </button>
                       </td>
-                    </motion.tr>
+                    </AnimatedRow>
                   ))}
                 </AnimatePresence>
               )}
-            </motion.tbody>
+            </AnimatedTableBody>
           </table>
         </div>
       </div>

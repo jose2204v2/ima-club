@@ -1165,6 +1165,31 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   y el estado a `.badge-lux`.
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
+**Fase 6 — Contraste del hero, limpieza del tour y animaciones de alto nivel**
+
+- **Contraste en `.hero-nautico`**: el hero y todos sus descendientes quedan
+  **excluidos** del remapeo a tinta oscura de `.lux-legacy`: `h1`–`h6` y
+  `.text-white` siempre `#ffffff`, subtítulos `#cbd5e1`, acentos dorados
+  `#fde68a` y turquesa `#7dd3fc`, cristales `bg-white/5|10|15` a
+  `rgba(255,255,255,.10)` y la píldora **`.hero-eyebrow`** (fondo
+  `rgba(255,255,255,.10)`, borde `rgba(253,230,138,.35)`, texto `#fde68a`).
+  Se acabaron el título negro sobre azul y la píldora ilegible.
+- **Tour interactivo**: se elimina el botón flotante «?» que se solapaba con
+  «Cerrar sesión»; la guía se abre desde **«Guía interactiva»** en la cabecera y
+  se abandona con «Saltar tutorial».
+- **Hero animado**: `HeroNautico` y `PageHeaderNautico` pasan a `motion.section`
+  (entrada `y: 16 → 0`, `opacity: 0 → 1`, 0.45 s con curva editorial) y el fondo
+  marino incorpora la **aurora mediterránea** (`@keyframes aurora-drift`, 18 s)
+  con haz de luz turquesa/champán.
+- **Nuevas primitivas** en `MotionPrimitives`: `InteractiveCard`
+  (`whileHover {y:-5, scale:1.008}`, `whileTap {scale:.99}`, spring 320/26) y
+  `AnimatedTableBody` + `AnimatedRow` (cascada `staggerChildren: .04`), ya en uso
+  en los resúmenes de Comisiones y en la tabla de Clientes.
+- **Micro-interacciones**: destello diagonal *shine* en `.btn-lux:hover::after` y
+  transiciones elásticas en inputs, `.lux-pill` y `.badge-lux`. Todo se desactiva
+  con `prefers-reduced-motion`.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 **App (Next.js)** — ✅ sincronizada con el esquema v3
 
 - `utils/client.ts` y `utils/server.ts` tipados con `Database`

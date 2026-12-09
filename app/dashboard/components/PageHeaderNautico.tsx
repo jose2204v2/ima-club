@@ -1,4 +1,7 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 
 /**
@@ -20,6 +23,9 @@ export type PillNautica = {
   texto: string;
   tono?: TonoPill;
 };
+
+/** Curva editorial compartida con el resto de animaciones del sistema. */
+const EASE_ENTRADA = [0.22, 1, 0.36, 1] as const;
 
 const CLASES_PILL: Record<TonoPill, string> = {
   oro: "border-lux-champagne/50 bg-white/10 text-lux-champagne-soft",
@@ -45,8 +51,13 @@ export default function PageHeaderNautico({
   /** Reduce el padding en pantallas muy densas (operación, capitán). */
   compacto?: boolean;
 }) {
+  const reducido = useReducedMotion();
+
   return (
-    <section
+    <motion.section
+      initial={reducido ? false : { opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reducido ? 0 : 0.45, ease: EASE_ENTRADA }}
       className={`hero-nautico relative isolate overflow-hidden rounded-3xl bg-lux-navy text-white shadow-[0_34px_70px_-40px_rgba(7,26,47,0.9)] ${
         compacto ? "p-5 md:p-6" : "p-5 md:p-8"
       }`}
@@ -77,7 +88,7 @@ export default function PageHeaderNautico({
       <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-lux-champagne/50 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-champagne-soft backdrop-blur-sm">
+            <span className="hero-eyebrow inline-flex items-center gap-1.5 rounded-full border border-lux-champagne/50 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-champagne-soft backdrop-blur-sm">
               {Icono ? <Icono size={12} /> : null}
               {eyebrow}
             </span>
@@ -106,6 +117,6 @@ export default function PageHeaderNautico({
           <div className="flex shrink-0 flex-wrap items-center gap-2 md:justify-end">{acciones}</div>
         ) : null}
       </div>
-    </section>
+    </motion.section>
   );
 }

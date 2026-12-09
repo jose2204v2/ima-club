@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Anchor,
   ArrowUpRight,
@@ -74,10 +77,16 @@ export default function HeroNautico({
   accesos: AccesoRapido[];
   accion: { href: string; label: string };
 }) {
+  const reducido = useReducedMotion();
   const primerNombre = nombre.split(" ")[0] || nombre;
 
   return (
-    <section className="hero-nautico relative isolate overflow-hidden rounded-3xl bg-lux-navy p-6 text-white shadow-[0_40px_80px_-40px_rgba(7,26,47,0.9)] md:p-10">
+    <motion.section
+      initial={reducido ? false : { opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reducido ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+      className="hero-nautico relative isolate overflow-hidden rounded-3xl bg-lux-navy p-6 text-white shadow-[0_40px_80px_-40px_rgba(7,26,47,0.9)] md:p-10"
+    >
       {/* Malla luminosa turquesa (decorativa) */}
       <div
         aria-hidden="true"
@@ -103,7 +112,7 @@ export default function HeroNautico({
 
       <div className="relative z-10">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-lux-champagne/50 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-champagne-soft backdrop-blur-sm">
+          <span className="hero-eyebrow inline-flex items-center gap-1.5 rounded-full border border-lux-champagne/50 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-champagne-soft backdrop-blur-sm">
             <Anchor size={12} /> {tipoEtiqueta}
           </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/90 backdrop-blur-sm">
@@ -154,6 +163,6 @@ export default function HeroNautico({
           </Link>
         </div>
       </div>
-    </section>
+    </motion.section>
   );
 }

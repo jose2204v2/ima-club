@@ -18,7 +18,7 @@ import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { fechaHoyISO, formatearEuros } from "@/utils/operacion";
 import type { ContextoSesion } from "@/utils/sesion";
 import PageHeaderNautico from "../components/PageHeaderNautico";
-import { StaggerGrid, StaggerItem } from "../components/MotionPrimitives";
+import { StaggerGrid, StaggerItem, InteractiveCard } from "../components/MotionPrimitives";
 
 /**
  * Panel de comisiones (v3 §3.3 y §7).
@@ -239,20 +239,20 @@ export default function ComisionesPage() {
 
       <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <StaggerItem className="h-full">
-          <div className="card-luxury card-luxury-hover flex h-full flex-col rounded-2xl p-5">
+          <InteractiveCard className="card-luxury flex h-full flex-col rounded-2xl p-5">
             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
               {esAgencia && !esArmador ? "Pendiente de cobrar" : "Pendiente de pagar"}
             </p>
             <p className="text-2xl font-bold text-amber-400 mt-1">{formatearEuros(totalPendiente)}</p>
             <p className="text-xs text-slate-500 mt-1">{pendientes.length} comisión(es)</p>
-          </div>
+          </InteractiveCard>
         </StaggerItem>
         <StaggerItem className="h-full">
-          <div className="card-luxury card-luxury-hover flex h-full flex-col rounded-2xl p-5">
+          <InteractiveCard className="card-luxury flex h-full flex-col rounded-2xl p-5">
             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Liquidadas</p>
             <p className="text-2xl font-bold text-emerald-400 mt-1">{formatearEuros(totalCobrado)}</p>
             <p className="text-xs text-slate-500 mt-1">{pagadas.length} comisión(es)</p>
-          </div>
+          </InteractiveCard>
         </StaggerItem>
       </StaggerGrid>
 

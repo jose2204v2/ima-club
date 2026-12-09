@@ -15,7 +15,6 @@ import {
   CircleDollarSign,
   FileText,
   Gift,
-  HelpCircle,
   ImagePlus,
   Settings,
   Ship,
@@ -483,13 +482,6 @@ export default function TutorialModal({
     return () => document.removeEventListener("click", alHacerClic, true);
   }, [abierto, actual.objetivo, avanzar]);
 
-  const reabrir = () => {
-    setPaso(0);
-    setCaja(null);
-    setCajaMenu(null);
-    setAbierto(true);
-  };
-
   const posicion = useMemo(() => {
     if (typeof window === "undefined" || !caja) {
       return { centrada: true, estilo: {} as CSSProperties };
@@ -515,18 +507,6 @@ export default function TutorialModal({
 
   return (
     <>
-      {/* Botón flotante para reabrir el tour del rol activo */}
-      <button
-        type="button"
-        onClick={reabrir}
-        aria-label="Abrir guía interactiva"
-        title="Guía interactiva"
-        data-tour="ayuda"
-        className="fixed bottom-5 left-4 z-[9990] inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-900/10 bg-white text-lux-sea shadow-[var(--shadow-card)] transition-transform hover:-translate-y-0.5 hover:shadow-[var(--shadow-lift)] md:left-6"
-      >
-        <HelpCircle size={20} />
-      </button>
-
       {abierto && (
         <div className="pointer-events-none fixed inset-0 z-[9999]">
           {/* Fondo atenuado en cuatro paneles para dejar libre el elemento */}

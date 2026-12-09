@@ -197,6 +197,87 @@ export function AnimatedNumber({
 }
 
 /* =============================================================================
+ * 5. TARJETAS INTERACTIVAS Y FILAS DE TABLA EN CASCADA
+ * ============================================================================= */
+
+const TARJETAS = { div: motion.div, article: motion.article };
+
+/** Tarjeta con elevación sedosa al pasar el ratón y ligero “press” al pulsar. */
+export function InteractiveCard({
+  children,
+  className,
+  onClick,
+  as = "div",
+}: {
+  children: ReactNode;
+  className?: string;
+  onClick?: () => void;
+  as?: "div" | "article";
+}) {
+  const reducido = useReducedMotion();
+  const Etiqueta = TARJETAS[as];
+
+  return (
+    <Etiqueta
+      className={className}
+      onClick={onClick}
+      whileHover={reducido ? undefined : { y: -5, scale: 1.008 }}
+      whileTap={reducido ? undefined : { scale: 0.99 }}
+      transition={{ type: "spring", stiffness: 320, damping: 26, mass: 0.7 }}
+    >
+      {children}
+    </Etiqueta>
+  );
+}
+
+const filasContenedor: Variants = {
+  hidden: {},
+  show: { transition: { staggerChildren: 0.04, delayChildren: 0.02 } },
+};
+
+const filaItem: Variants = {
+  hidden: { opacity: 0, y: 10 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.32, ease: EASE_LUX } },
+};
+
+/** `tbody` animado: sus `AnimatedRow` aparecen en cascada (40 ms entre filas). */
+export function AnimatedTableBody({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  const reducido = useReducedMotion();
+
+  return (
+    <motion.tbody
+      className={className}
+      variants={filasContenedor}
+      initial={reducido ? false : "hidden"}
+      animate="show"
+    >
+      {children}
+    </motion.tbody>
+  );
+}
+
+/** Fila de tabla animada; debe vivir dentro de `AnimatedTableBody`. */
+export function AnimatedRow({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <motion.tr className={className} variants={filaItem}>
+      {children}
+    </motion.tr>
+  );
+}
+
+/* =============================================================================
  * 4. MODALES Y DRAWERS CON FÍSICA DE RESORTE
  * ============================================================================= */
 

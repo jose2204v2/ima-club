@@ -12,6 +12,7 @@ import {
 } from "@/app/actions/stripe-connect";
 import PoliticaCancelacion from "./PoliticaCancelacion";
 import FranjasHorarias from "./FranjasHorarias";
+import ContactoComercial from "./ContactoComercial";
 import { Settings } from "lucide-react";
 import PerfilFoto from "./PerfilFoto";
 import PageHeaderNautico from "../components/PageHeaderNautico";
@@ -140,6 +141,8 @@ export default function ConfigPage() {
       />
 
       <PerfilFoto />
+
+      <ContactoComercial />
 
       <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 gap-6">
         

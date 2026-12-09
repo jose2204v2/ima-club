@@ -89,6 +89,14 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `globals.css` (cristal esmerilado, sombras multicapa, botones, badges con
       punto luminoso y tablas) y migración de las pantallas internas al tema
       luminoso. Detalle en §6.2.
+- [x] **Fase 7 — Mejoras de negocio (en curso)** — **Bloque 1 completado**
+      (2026-12-09): migración `0024` con `barcos.ficha_pdf_url`,
+      `empresas.whatsapp_comercial`/`plantilla_bienvenida_lead`, la tabla
+      `barco_media_agencia` (RLS por `private.es_miembro`) y el bucket
+      `barcos-docs` (PDF 10 MB); ficha técnica PDF en Flota, modal
+      «Personalizar presentación de flota» para la agencia, WhatsApp comercial en
+      Configuración y portal del cliente con galería combinada, descarga de la
+      ficha y **WhatsApp Directo** en lugar del chat interno. Detalle en §6.2.
 
 ### 6.2 Módulos ya implementados
 
@@ -1211,6 +1219,60 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   (`aceptada`, `pendiente_pago`, `borrador`, `abierta`, `resuelta`, `tbc`, `reservado`).
 - `tsc --noEmit` pasa **sin errores** (antes fallaba por `implicit any` en
   `app/dashboard/*`).
+**Fase 7 — Bloque 1 de mejoras de negocio (`0024`)**
+
+- **`0024_fase7_media_agencia_pdf_y_whatsapp.sql`** (idempotente, aplicada vía MCP):
+  - `barcos.ficha_pdf_url text`: ficha técnica en PDF de cada embarcación.
+  - `empresas.whatsapp_comercial text` y `empresas.plantilla_bienvenida_lead text`.
+  - Tabla **`public.barco_media_agencia`** (`id`, `agencia_id → empresas`,
+    `barco_id → barcos`, `imagenes text[] NOT NULL DEFAULT '{}'`,
+    `incluir_fotos_armador`, `mostrar_ficha_pdf`, `updated_at`,
+    `UNIQUE (agencia_id, barco_id)`) con índices por `barco_id`/`agencia_id` y
+    **RLS estricto**: `SELECT/INSERT/UPDATE/DELETE` solo para
+    `private.es_miembro(agencia_id)` (o admin de plataforma); el armador no ve las
+    fotos ni las preferencias de la agencia.
+  - Bucket **`barcos-docs`** (`public = true`, 10 MB, `application/pdf`) y las
+    cuatro políticas de `storage.objects` ampliadas a
+    `('barcos-media', 'avatares', 'barcos-docs')`, manteniendo lectura pública y
+    escritura/borrado solo en la carpeta `<auth.uid()>/…`.
+- **Ficha PDF del barco (armador)**: `GestorMultimedia` gana la sección «Ficha
+  Técnica (PDF)» (subir / reemplazar / quitar, límite 10 MB, borra el PDF anterior
+  de su carpeta) con la nueva Server Action `guardarFichaTecnicaBarco`
+  (`app/actions/registros.ts`, Zod + RLS de `barcos`); la tabla de Flota indica
+  «Ficha PDF».
+- **Galería propia de la agencia**: nuevo modal **«Personalizar presentación de
+  flota»** (`app/dashboard/proposals/components/PresentacionFlota.tsx`), lanzado
+  desde la cabecera de `/dashboard/proposals` y visible solo si la empresa activa
+  es agencia. Por cada barco de sus acuerdos (los que devuelve el RLS de `barcos`)
+  sube fotos propias a `barcos-media` (`<auth.uid()>/<barco>/agencia-…`), marca
+  `incluir_fotos_armador`, `mostrar_ficha_pdf`, y puede restablecer la
+  presentación. Server Actions en **`app/actions/media-agencia.ts`**
+  (`guardarMediaAgenciaBarco` con upsert por `(agencia_id, barco_id)`,
+  `eliminarMediaAgenciaBarco`).
+- **WhatsApp comercial de la agencia**: tarjeta «WhatsApp Directo de la agencia»
+  en `/dashboard/config` (`config/ContactoComercial.tsx`) con selector de prefijo
+  internacional (`utils/telefonos.ts`), número normalizado a `+<prefijo><dígitos>`
+  y plantilla de bienvenida editable con marcadores `{nombre}`, `{barco}`,
+  `{fecha}` y `{agencia}` + vista previa. Server Action
+  `guardarContactoAgencia` (`app/actions/empresa.ts`, Zod).
+- **Portal `/client/[id]`**:
+  - La galería combina las fotos de `barco_media_agencia` (primero) con las del
+    armador solo si `incluir_fotos_armador`; sin fotos propias se usa la del
+    armador.
+  - Botón elegante **«Descargar Ficha Técnica (PDF)»** cuando existe
+    `barcos.ficha_pdf_url` y `mostrar_ficha_pdf`.
+  - **Se retira el chat interno** y entra la tarjeta **WhatsApp Directo** más un
+    botón flotante `https://wa.me/<numero>?text=…` con el mensaje pre-rellenado
+    (nombre del cliente, barco, fecha, franja y referencia de la propuesta). El
+    número sale de `empresas.whatsapp_comercial` con respaldo en
+    `cliente_contacto_telefono`; el logotipo se pinta en SVG (lucide no incluye
+    iconos de marca).
+- Tipos regenerados (`npm run db:types`: 39 tablas, 63 relaciones) y snapshot
+  actualizado; `npx tsc --noEmit` y `npm run build` con `EXIT=0`. Verificado vía
+  MCP el upsert de `barco_media_agencia` (fila de prueba borrada) y las políticas
+  de `storage.objects`/bucket `barcos-docs`.
+
+
 
 ### 6.3 Módulos en progreso (WIP)
 
@@ -1473,6 +1535,12 @@ conviene no contradecir sin motivo)_
   en `/api/stripe/cobrar`, `crearSetupIntentPago` y `enviarMensajeCliente`. Sigue
   sin token adicional: quien tenga el enlace ve la propuesta, así que en Fase 4
   conviene un token efímero por cliente y pasar el límite a un almacén compartido.
+- **Chat interno del portal retirado (Bloque 1 de la Fase 7):** `/client/[id]` ya
+  no envía mensajes; el contacto es **WhatsApp Directo**. `enviarMensajeCliente`
+  (`app/client/[id]/actions.ts`) y las tablas `conversaciones`/`mensajes` se
+  conservan porque el `ChatModal` de `/dashboard/proposals` sigue leyendo el
+  histórico; si el negocio confirma que no se usará nunca más, se pueden eliminar
+  en un bloque posterior junto con su rate limiting.
 - En el piloto los extras de la propuesta se agregan en una sola línea al armador
   (no hay detalle por extra en `propuestas`); el desglose por proveedor llegará
   cuando la UI permita elegir extras al crear la propuesta.

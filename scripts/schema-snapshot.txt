@@ -18,7 +18,8 @@
 acuerdos_agencia|id:uuid:=,armador_id:uuid:!,agencia_id:uuid:!,barcos:arr:uuid:?,flota_completa:bool:=,pct_comision:numeric:?,base_comisionable:text:?,conceptos_excluidos:arr:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
 asignaciones|id:uuid:=,reserva_id:uuid:!,usuario_id:uuid:!,puesto:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
 automatizaciones_log|id:uuid:=,tipo_evento:text:!,entidad_tipo:text:!,entidad_id:uuid:!,destinatario_email:text:?,estado:text:=,detalle:Json:=,ejecutado_el:timestamptz:=
-barcos|id:uuid:=,empresa_id:uuid:?,nombre:text:!,capacidad:int4:!,precio_base:numeric:!,descripcion:text:?,imagenes:arr:text:=,experiencias:Json:=,activo:bool:?,created_at:timestamptz:?
+barco_media_agencia|id:uuid:=,agencia_id:uuid:!,barco_id:uuid:!,imagenes:arr:text:=,incluir_fotos_armador:bool:=,mostrar_ficha_pdf:bool:=,updated_at:timestamptz:=
+barcos|id:uuid:=,empresa_id:uuid:?,nombre:text:!,capacidad:int4:!,precio_base:numeric:!,descripcion:text:?,imagenes:arr:text:=,experiencias:Json:=,activo:bool:?,created_at:timestamptz:?,ficha_pdf_url:text:?
 cambios_operativos|id:uuid:=,reserva_id:uuid:?,descripcion:text:!,solicitado_por:uuid:?,aprobado_por:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=
 clientes|id:uuid:=,nombre:text:!,apellidos:text:!,email:text:?,phone:text:?,nationality:text:?,documento:text:?,consentimiento_rgpd:bool:?,created_at:timestamptz:?,agencia_propietaria_id:uuid:?
 comisiones|id:uuid:=,reserva_id:uuid:?,agency_id:uuid:?,owner_id:uuid:?,porcentaje:numeric:?,base_amount:numeric:?,commission_amount:numeric:?,created_at:timestamptz:?,estado:text:=,pagada_el:timestamptz:?,referencia:text:?,pagada_por:uuid:?,confirmada_el:timestamptz:?
@@ -29,7 +30,7 @@ conversaciones|id:uuid:=,propuesta_id:uuid:?,client_id:uuid:?,channel:text:?,cre
 dias_libres|id:uuid:=,usuario_id:uuid:!,empresa_id:uuid:!,fecha_desde:date:!,fecha_hasta:date:!,created_at:timestamptz:=,updated_at:timestamptz:=
 disponibilidad|id:uuid:=,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,estado:enum:boat_status:?,expires_at:timestamptz:?,agencia_reservada_id:uuid:?,created_at:timestamptz:?,franja_id:uuid:?
 documentos_trabajador|id:uuid:=,membresia_id:uuid:?,usuario_id:uuid:?,tipo:text:!,archivo:text:?,caduca_el:date:?,created_at:timestamptz:=,updated_at:timestamptz:=
-empresas|id:uuid:=,nombre:text:!,stripe_account_id:text:?,created_at:timestamptz:?,tipos:arr:text:=,razon_social:text:?,cif:text:?,direccion_fiscal:text:?,brand_logo_url:text:?,brand_color:text:?,email_from:text:?,cliente_contacto_nombre:text:?,cliente_contacto_telefono:text:?,cliente_contacto_email:text:?,locale:text:=,updated_at:timestamptz:=
+empresas|id:uuid:=,nombre:text:!,stripe_account_id:text:?,created_at:timestamptz:?,tipos:arr:text:=,razon_social:text:?,cif:text:?,direccion_fiscal:text:?,brand_logo_url:text:?,brand_color:text:?,email_from:text:?,cliente_contacto_nombre:text:?,cliente_contacto_telefono:text:?,cliente_contacto_email:text:?,locale:text:=,updated_at:timestamptz:=,whatsapp_comercial:text:?,plantilla_bienvenida_lead:text:?
 extras|id:uuid:=,name:text:!,description:text:?,price:numeric:=,is_active:bool:?,created_at:timestamptz:?,empresa_proveedora_id:uuid:?
 franjas_horarias|id:uuid:=,empresa_id:uuid:?,puerto:text:?,nombre:text:!,clave:text:!,hora_inicio:time:!,hora_fin:time:!,created_at:timestamptz:=,updated_at:timestamptz:=
 incidencias|id:uuid:=,reservation_id:uuid:?,usuario_id:uuid:?,description:text:?,media_urls:Json:?,status:enum:incident_status:?,resolved_by:uuid:?,created_at:timestamptz:?,tipo:text:=,es_fuerza_mayor:bool:=,updated_at:timestamptz:=
@@ -86,6 +87,8 @@ acuerdos_agencia>agencia_id>empresas>acuerdos_agencia_agencia_id_fkey
 acuerdos_agencia>armador_id>empresas>acuerdos_agencia_armador_id_fkey
 asignaciones>reserva_id>reservas>asignaciones_reserva_id_fkey
 asignaciones>usuario_id>usuarios>asignaciones_usuario_id_fkey
+barco_media_agencia>agencia_id>empresas>barco_media_agencia_agencia_id_fkey
+barco_media_agencia>barco_id>barcos>barco_media_agencia_barco_id_fkey
 barcos>empresa_id>empresas>boats_owner_id_fkey
 cambios_operativos>aprobado_por>usuarios>cambios_operativos_aprobado_por_fkey
 cambios_operativos>reserva_id>reservas>cambios_operativos_reserva_id_fkey

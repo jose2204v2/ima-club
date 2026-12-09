@@ -1,13 +1,14 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { createAdminClient } from '@/utils/supabase-admin';
+import { normalizarTelefono } from '@/utils/telefonos';
 import PortalCliente from './PortalCliente';
+import { formatearFecha } from './formato';
 import type {
   PortalAsesor,
   PortalExperiencia,
   PortalGaleria,
   PortalLinea,
-  PortalMensaje,
   PortalPropuesta,
   PortalReserva,
   PortalTbc,
@@ -35,7 +36,9 @@ function PortalNoConfigurado() {
  * Portal público del cliente (v3 §5.2 pasos 2–4 y §6.2).
  *
  * Server Component: lee con service role y solo expone los datos permitidos
- * (propuesta, barco sin capitán, desglose, TBC y chat). No hay políticas `anon`.
+ * (propuesta, barco sin capitán, desglose, TBC, ficha PDF y WhatsApp del agente).
+ * No hay políticas `anon` (v3 §3.3). El chat interno se retiró en el Bloque 1 de
+ * la Fase 7: el contacto con el cliente es WhatsApp Directo.
  */
 export default async function ClientPortalPage({
   params,
@@ -55,7 +58,7 @@ export default async function ClientPortalPage({
   const { data: propuesta, error: propuestaError } = await admin
     .from('propuestas')
     .select(
-      'id, fecha, clave_franja, status, base_price, total_price, barco_id, agencia_id, barcos (nombre, capacidad, imagenes, experiencias), empresas (nombre)'
+      'id, fecha, clave_franja, status, base_price, total_price, barco_id, agencia_id, clientes (nombre, apellidos), barcos (nombre, capacidad, imagenes, experiencias, ficha_pdf_url), empresas (nombre, whatsapp_comercial, cliente_contacto_telefono)'
     )
     .eq('id', id)
     .maybeSingle();
@@ -84,17 +87,51 @@ export default async function ClientPortalPage({
     capacidad?: number;
     imagenes?: string[] | null;
     experiencias?: unknown;
+    ficha_pdf_url?: string | null;
   } | null;
-  const agencia = propuesta.empresas as { nombre?: string } | null;
+  const agencia = propuesta.empresas as {
+    nombre?: string;
+    whatsapp_comercial?: string | null;
+    cliente_contacto_telefono?: string | null;
+  } | null;
+  const cliente = propuesta.clientes as { nombre?: string; apellidos?: string } | null;
 
   // Fase 5: galería del barco, experiencias a bordo y asesor que firma la
   // propuesta. Todo son datos públicos del charter: nunca tarifas del armador ni
   // comisiones (v3 §3.3).
-  const galeria: PortalGaleria = (barco?.imagenes ?? []).filter(
-    (url): url is string => typeof url === 'string' && url.trim().length > 0
-  );
+  const fotosArmador = soloUrls(barco?.imagenes);
+  const mediaAgencia = await cargarMediaAgencia(admin, propuesta.agencia_id, propuesta.barco_id);
+  const fotosAgencia = soloUrls(mediaAgencia?.imagenes);
+
+  // Bloque 1: si la agencia subió fotos propias se muestran primero y, solo si
+  // `incluir_fotos_armador`, se suman las del armador. Sin fotos propias se usa
+  // la galería del armador.
+  const galeria: PortalGaleria =
+    fotosAgencia.length > 0
+      ? mediaAgencia?.incluir_fotos_armador === false
+        ? fotosAgencia
+        : [...fotosAgencia, ...fotosArmador]
+      : fotosArmador;
+
   const experiencias: PortalExperiencia[] = leerExperienciasPortal(barco?.experiencias);
   const asesor: PortalAsesor = await cargarAsesorPropuesta(admin, propuesta.agencia_id);
+
+  // Ficha técnica PDF: solo se ofrece si el armador la subió y la agencia no la
+  // ha ocultado en su presentación.
+  const fichaPdfUrl =
+    barco?.ficha_pdf_url && mediaAgencia?.mostrar_ficha_pdf !== false
+      ? barco.ficha_pdf_url
+      : null;
+
+  // WhatsApp Directo del agente: sustituye al chat interno del portal (Bloque 1).
+  const whatsappUrl = construirWhatsappPortal({
+    telefono: agencia?.whatsapp_comercial ?? agencia?.cliente_contacto_telefono,
+    cliente,
+    barcoNombre: barco?.nombre ?? 'tu embarcación',
+    fecha: propuesta.fecha,
+    claveFranja: propuesta.clave_franja,
+    propuestaId: propuesta.id,
+  });
 
   const { data: desglose } = await admin.rpc('desglose_propuesta', {
     p_propuesta_id: id,
@@ -139,27 +176,6 @@ export default async function ClientPortalPage({
     }
   }
 
-  const { data: conversacion } = await admin
-    .from('conversaciones')
-    .upsert({ propuesta_id: id }, { onConflict: 'propuesta_id' })
-    .select('id')
-    .single();
-
-  const { data: mensajesRaw } = conversacion
-    ? await admin
-        .from('mensajes')
-        .select('id, sender_type, content, created_at')
-        .eq('conversacion_id', conversacion.id)
-        .order('created_at', { ascending: true })
-    : { data: [] };
-
-  const mensajes: PortalMensaje[] = (mensajesRaw ?? []).map((mensaje) => ({
-    id: mensaje.id,
-    remitente: mensaje.sender_type ?? 'agent',
-    contenido: mensaje.content ?? '',
-    creadoEl: mensaje.created_at ?? new Date().toISOString(),
-  }));
-
   const propuestaPortal: PortalPropuesta = {
     id: propuesta.id,
     barcoNombre: barco?.nombre ?? 'Embarcación',
@@ -196,12 +212,13 @@ export default async function ClientPortalPage({
       saldoBarco={saldoBarco}
       tbc={tbc}
       reserva={reservaPortal}
-      mensajes={mensajes}
       publishableKey={publishableKey}
       checkinUrl={checkinUrl}
       galeria={galeria}
       experiencias={experiencias}
       asesor={asesor}
+      fichaPdfUrl={fichaPdfUrl}
+      whatsappUrl={whatsappUrl}
     />
   );
 }
@@ -277,3 +294,78 @@ function leerExperienciasPortal(valor: unknown): PortalExperiencia[] {
     ];
   });
 }
+
+/** URLs de imagen válidas (ignora nulos, vacíos y tipos inesperados). */
+function soloUrls(valor: unknown): string[] {
+  if (!Array.isArray(valor)) return [];
+  return valor.filter((url): url is string => typeof url === 'string' && url.trim().length > 0);
+}
+
+type MediaAgenciaPortal = {
+  imagenes: string[];
+  incluir_fotos_armador: boolean;
+  mostrar_ficha_pdf: boolean;
+};
+
+/**
+ * Presentación propia de la agencia para este barco (`barco_media_agencia`,
+ * Bloque 1). Se lee con service role: la fila solo pertenece a la agencia, pero
+ * el portal es público y necesita saber qué fotos y si mostrar la ficha PDF.
+ */
+async function cargarMediaAgencia(
+  admin: ReturnType<typeof createAdminClient>,
+  agenciaId: string | null,
+  barcoId: string | null
+): Promise<MediaAgenciaPortal | null> {
+  if (!agenciaId || !barcoId) return null;
+
+  const { data } = await admin
+    .from('barco_media_agencia')
+    .select('imagenes, incluir_fotos_armador, mostrar_ficha_pdf')
+    .eq('agencia_id', agenciaId)
+    .eq('barco_id', barcoId)
+    .maybeSingle();
+
+  if (!data) return null;
+
+  return {
+    imagenes: soloUrls(data.imagenes),
+    incluir_fotos_armador: data.incluir_fotos_armador !== false,
+    mostrar_ficha_pdf: data.mostrar_ficha_pdf !== false,
+  };
+}
+
+/**
+ * Enlace `https://wa.me/<numero>?text=…` del agente/agencia (Bloque 1).
+ *
+ * El mensaje se pre-rellena con el nombre del cliente, el barco, la fecha y la
+ * referencia de la propuesta. `wa.me` exige el número en dígitos, sin `+` ni
+ * espacios, así que se normaliza con `normalizarTelefono` y se limpia.
+ */
+function construirWhatsappPortal(datos: {
+  telefono: string | null | undefined;
+  cliente: { nombre?: string; apellidos?: string } | null;
+  barcoNombre: string;
+  fecha: string;
+  claveFranja: string;
+  propuestaId: string;
+}): string | null {
+  const limpio = normalizarTelefono(datos.telefono ?? '');
+  const digitos = limpio.replace(/\D/g, '');
+  if (digitos.length < 7) return null;
+
+  const nombreCliente = [datos.cliente?.nombre, datos.cliente?.apellidos]
+    .filter((parte): parte is string => Boolean(parte && parte.trim()))
+    .join(' ')
+    .trim();
+
+  const mensaje = [
+    `Hola${nombreCliente ? `, soy ${nombreCliente}` : ''}.`,
+    `Te escribo por la propuesta de ${datos.barcoNombre} del ${formatearFecha(datos.fecha)}`,
+    `(${datos.claveFranja}).`,
+    `Referencia: ${datos.propuestaId}`,
+  ].join(' ');
+
+  return `https://wa.me/${digitos}?text=${encodeURIComponent(mensaje)}`;
+}
+

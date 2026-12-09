@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
 import type { Database } from "@/utils/database.types";
 import ChatModal from "./components/ChatModal";
+import PresentacionFlota from "./components/PresentacionFlota";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { toast } from "sonner"; 
 import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock, Ship, FileText } from "lucide-react"; 
@@ -351,9 +352,12 @@ export default function ProposalsPage() {
         subtitulo="Crea ofertas con el desglose real y conviértelas en reservas."
         icono={FileText}
         acciones={
-          <button onClick={openModal} className="btn-lux w-full sm:w-auto">
-            <Plus size={18} /> Nueva Propuesta
-          </button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <PresentacionFlota />
+            <button onClick={openModal} className="btn-lux w-full sm:w-auto">
+              <Plus size={18} /> Nueva Propuesta
+            </button>
+          </div>
         }
       />
 

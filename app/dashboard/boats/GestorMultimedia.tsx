@@ -2,12 +2,18 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/client";
-import { guardarMultimediaBarco, type ExperienciaBarcoInput } from "@/app/actions/registros";
+import {
+  guardarFichaTecnicaBarco,
+  guardarMultimediaBarco,
+  type ExperienciaBarcoInput,
+} from "@/app/actions/registros";
 import { toast } from "sonner";
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ExternalLink,
+  FileText,
   ImagePlus,
   LoaderCircle,
   Plus,
@@ -31,8 +37,10 @@ import {
  */
 
 const BUCKET = "barcos-media";
+const BUCKET_DOCS = "barcos-docs";
 const TIPOS_PERMITIDOS = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 const TAMANO_MAXIMO = 5 * 1024 * 1024; // 5 MB (límite del bucket)
+const TAMANO_MAXIMO_PDF = 10 * 1024 * 1024; // 10 MB (límite de `barcos-docs`)
 const MAX_FOTOS = 20;
 const MAX_EXPERIENCIAS = 12;
 
@@ -88,17 +96,21 @@ export default function GestorMultimedia({
     nombre: string;
     imagenes: string[];
     experiencias: ExperienciaBarco[];
+    fichaPdfUrl: string | null;
   };
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
   const supabase = useMemo(() => createClient(), []);
   const inputFotos = useRef<HTMLInputElement>(null);
+  const inputFicha = useRef<HTMLInputElement>(null);
 
   const [imagenes, setImagenes] = useState<string[]>(barco.imagenes ?? []);
   const [experiencias, setExperiencias] = useState<ExperienciaBarco[]>(barco.experiencias ?? []);
+  const [fichaPdfUrl, setFichaPdfUrl] = useState<string | null>(barco.fichaPdfUrl ?? null);
   const [arrastrando, setArrastrando] = useState(false);
   const [subiendo, setSubiendo] = useState<{ hechas: number; total: number } | null>(null);
+  const [subiendoFicha, setSubiendoFicha] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [subiendoExp, setSubiendoExp] = useState<number | null>(null);
   const [estado, setEstado] = useState<string | null>(null);
@@ -236,6 +248,93 @@ export default function GestorMultimedia({
     }
 
     await persistir(nuevas, experiencias);
+  };
+
+  /**
+   * Ficha técnica PDF del barco (Bloque 1). Se sube al bucket `barcos-docs`
+   * (`<auth.uid()>/<barco>/ficha-<ts>.pdf`, 10 MB) y la URL pública se guarda en
+   * `barcos.ficha_pdf_url` con la Server Action.
+   */
+  const subirFicha = async (archivo: File) => {
+    setError(null);
+
+    const esPdf =
+      archivo.type === "application/pdf" || archivo.name.toLowerCase().endsWith(".pdf");
+    if (!esPdf) {
+      setError("La ficha técnica debe ser un archivo PDF.");
+      return;
+    }
+    if (archivo.size > TAMANO_MAXIMO_PDF) {
+      setError("El PDF supera los 10 MB. Comprímelo e inténtalo de nuevo.");
+      return;
+    }
+
+    setSubiendoFicha(true);
+    try {
+      const { data: sesion } = await supabase.auth.getUser();
+      const authId = sesion?.user?.id;
+      if (!authId) throw new Error("Sesión no válida: vuelve a iniciar sesión.");
+
+      const ruta = `${authId}/${barco.id}/ficha-${Date.now()}.pdf`;
+      const { error: errorSubida } = await supabase.storage
+        .from(BUCKET_DOCS)
+        .upload(ruta, archivo, { cacheControl: "3600", upsert: true, contentType: "application/pdf" });
+
+      if (errorSubida) throw new Error(errorSubida.message);
+
+      const { data: publica } = supabase.storage.from(BUCKET_DOCS).getPublicUrl(ruta);
+      const url = publica.publicUrl;
+
+      const resultado = await guardarFichaTecnicaBarco({
+        barcoId: barco.id,
+        fichaPdfUrl: url,
+      });
+
+      if (!resultado.ok) throw new Error(resultado.error);
+
+      // El PDF anterior de la carpeta propia se borra para no acumular ficheros.
+      const rutaAnterior = fichaPdfUrl ? rutaEnBucket(fichaPdfUrl, BUCKET_DOCS) : null;
+      if (rutaAnterior && rutaAnterior !== ruta) {
+        await supabase.storage.from(BUCKET_DOCS).remove([rutaAnterior]);
+      }
+
+      setFichaPdfUrl(url);
+      setEstado("Ficha técnica actualizada");
+      toast.success("Ficha técnica PDF guardada");
+      await onSaved();
+    } catch (fallo) {
+      const mensaje = fallo instanceof Error ? fallo.message : "No se pudo subir la ficha técnica.";
+      setError(mensaje);
+      toast.error(mensaje);
+    } finally {
+      setSubiendoFicha(false);
+    }
+  };
+
+  const quitarFicha = async () => {
+    setError(null);
+    setSubiendoFicha(true);
+    try {
+      const resultado = await guardarFichaTecnicaBarco({
+        barcoId: barco.id,
+        fichaPdfUrl: null,
+      });
+      if (!resultado.ok) throw new Error(resultado.error);
+
+      const ruta = fichaPdfUrl ? rutaEnBucket(fichaPdfUrl, BUCKET_DOCS) : null;
+      if (ruta) await supabase.storage.from(BUCKET_DOCS).remove([ruta]);
+
+      setFichaPdfUrl(null);
+      setEstado("Ficha técnica eliminada");
+      toast.success("Ficha técnica eliminada");
+      await onSaved();
+    } catch (fallo) {
+      const mensaje = fallo instanceof Error ? fallo.message : "No se pudo eliminar la ficha técnica.";
+      setError(mensaje);
+      toast.error(mensaje);
+    } finally {
+      setSubiendoFicha(false);
+    }
   };
 
   const actualizarExperiencia = (indice: number, cambios: Partial<ExperienciaBarco>) => {
@@ -492,6 +591,76 @@ export default function GestorMultimedia({
               y en el pase de embarque.
             </p>
           )}
+
+          {/* FICHA TÉCNICA PDF (Bloque 1 de mejoras) */}
+          <section className="rounded-2xl border border-slate-900/8 bg-white p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-lux-champagne/40 bg-lux-champagne/10 text-lux-champagne">
+                  <FileText size={18} />
+                </span>
+                <div>
+                  <p className={ETIQUETA}>Ficha Técnica (PDF)</p>
+                  <p className="text-xs text-slate-500">
+                    Documento con especificaciones del barco que el cliente puede descargar desde su
+                    propuesta (PDF de hasta 10 MB).
+                  </p>
+                  {fichaPdfUrl ? (
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] font-medium text-emerald-700">
+                      <CheckCircle2 size={12} /> Ficha publicada
+                      <a
+                        href={fichaPdfUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-lux-sea hover:text-lux-navy"
+                      >
+                        <ExternalLink size={11} /> Ver PDF
+                      </a>
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-slate-400">Sin ficha técnica subida.</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <input
+                  ref={inputFicha}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  className="hidden"
+                  onChange={(evento) => {
+                    const archivo = evento.target.files?.[0];
+                    if (archivo) void subirFicha(archivo);
+                    evento.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => inputFicha.current?.click()}
+                  disabled={subiendoFicha}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-lux-turquoise/40 bg-white px-3 py-2 text-xs font-semibold text-lux-sea transition-colors hover:bg-lux-turquoise/5 disabled:opacity-50"
+                >
+                  {subiendoFicha ? (
+                    <LoaderCircle size={14} className="animate-spin" />
+                  ) : (
+                    <UploadCloud size={14} />
+                  )}
+                  {fichaPdfUrl ? "Reemplazar PDF" : "Subir PDF"}
+                </button>
+                {fichaPdfUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => void quitarFicha()}
+                    disabled={subiendoFicha}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-900/12 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600 disabled:opacity-50"
+                  >
+                    <Trash2 size={13} /> Quitar
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </section>
 
           {/* EXPERIENCIAS A BORDO */}
           <section className="rounded-2xl border border-slate-900/8 bg-lux-ivory/70 p-4">

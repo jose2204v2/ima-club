@@ -323,6 +323,76 @@ export async function guardarMultimediaBarco(
   return { ok: true, data: { barcoId: parsed.data.barcoId, imagenes: parsed.data.imagenes } };
 }
 
+const urlArchivoSchema = z
+  .string()
+  .trim()
+  .max(1024, 'La URL del archivo es demasiado larga')
+  .refine(
+    (valor) => valor === '' || /^https?:\/\//i.test(valor),
+    'La ficha debe ser una URL válida del almacenamiento'
+  )
+  .nullable();
+
+const fichaTecnicaSchema = z.object({
+  barcoId: uuidSchema,
+  fichaPdfUrl: urlArchivoSchema,
+});
+
+export type FichaTecnicaInput = z.input<typeof fichaTecnicaSchema>;
+
+/**
+ * Ficha técnica en PDF del barco (Bloque 1 de mejoras).
+ *
+ * El armador sube el PDF desde el navegador al bucket `barcos-docs`
+ * (`<auth.uid()>/<barco>/…`, 10 MB, solo `application/pdf`); esta acción valida
+ * con Zod y guarda la URL pública en `barcos.ficha_pdf_url`. La agencia decide
+ * después si el cliente puede descargarla (`barco_media_agencia.mostrar_ficha_pdf`).
+ * Se usa el cliente de servidor con cookies: el RLS de `barcos` limita la
+ * escritura a los miembros de la empresa armadora.
+ */
+export async function guardarFichaTecnicaBarco(
+  input: FichaTecnicaInput
+): Promise<ResultadoAccion<{ barcoId: string; fichaPdfUrl: string | null }>> {
+  const parsed = fichaTecnicaSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const supabase = await createClient();
+
+  const { data: barco, error: barcoError } = await supabase
+    .from('barcos')
+    .select('id, empresa_id')
+    .eq('id', parsed.data.barcoId)
+    .maybeSingle();
+
+  if (barcoError) return { ok: false, error: barcoError.message };
+  if (!barco) return { ok: false, error: 'No tienes acceso a este barco.' };
+
+  const esDeMiEmpresa = contexto.membresias.some((m) => m.empresaId === barco.empresa_id);
+  if (!esDeMiEmpresa && !contexto.esAdminPlataforma) {
+    return { ok: false, error: 'Solo el armador puede editar la ficha técnica de su flota.' };
+  }
+
+  const fichaPdfUrl =
+    parsed.data.fichaPdfUrl && parsed.data.fichaPdfUrl !== '' ? parsed.data.fichaPdfUrl : null;
+
+  const { error } = await supabase
+    .from('barcos')
+    .update({ ficha_pdf_url: fichaPdfUrl })
+    .eq('id', parsed.data.barcoId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/boats');
+  revalidatePath('/dashboard/proposals');
+
+  return { ok: true, data: { barcoId: parsed.data.barcoId, fichaPdfUrl } };
+}
+
+
+
 /**
  * Alta de propuesta en la **agencia activa** (`propuestas.agencia_id`).
  * `precio` es el **precio base del barco** (tarifa del armador) y

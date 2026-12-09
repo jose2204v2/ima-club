@@ -18,6 +18,7 @@ type Boat = {
   descripcion: string | null;
   imagenes: string[] | null;
   experiencias: unknown;
+  ficha_pdf_url: string | null;
 };
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA
@@ -221,6 +222,11 @@ export default function BoatsPage() {
                         <span className="mt-0.5 block text-[11px] text-slate-500">
                           {leerExperiencias(boat.experiencias).length} experiencia(s)
                         </span>
+                        {boat.ficha_pdf_url ? (
+                          <span className="mt-0.5 block text-[11px] font-medium text-emerald-600">
+                            Ficha PDF
+                          </span>
+                        ) : null}
                       </td>
                       <td data-label="Capacidad" className="px-3 py-3 text-slate-300">{boat.capacidad} personas</td>
                       <td data-label="Precio" className="px-3 py-3 text-slate-300">{boat.precio_base} €</td>
@@ -295,6 +301,7 @@ export default function BoatsPage() {
             nombre: gestorBarco.nombre,
             imagenes: gestorBarco.imagenes ?? [],
             experiencias: leerExperiencias(gestorBarco.experiencias),
+            fichaPdfUrl: gestorBarco.ficha_pdf_url ?? null,
           }}
           onClose={() => setGestorBarco(null)}
           onSaved={fetchBoats}

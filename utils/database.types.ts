@@ -146,6 +146,51 @@ export type Database = {
         }
         Relationships: []
       }
+      barco_media_agencia: {
+        Row: {
+          id: string
+          agencia_id: string
+          barco_id: string
+          imagenes: string[]
+          incluir_fotos_armador: boolean
+          mostrar_ficha_pdf: boolean
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          agencia_id: string
+          barco_id: string
+          imagenes?: string[]
+          incluir_fotos_armador?: boolean
+          mostrar_ficha_pdf?: boolean
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          agencia_id?: string
+          barco_id?: string
+          imagenes?: string[]
+          incluir_fotos_armador?: boolean
+          mostrar_ficha_pdf?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "barco_media_agencia_agencia_id_fkey"
+            columns: ["agencia_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barco_media_agencia_barco_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       barcos: {
         Row: {
           id: string
@@ -158,6 +203,7 @@ export type Database = {
           experiencias: Json
           activo: boolean | null
           created_at: string | null
+          ficha_pdf_url: string | null
         }
         Insert: {
           id?: string
@@ -170,6 +216,7 @@ export type Database = {
           experiencias?: Json
           activo?: boolean | null
           created_at?: string | null
+          ficha_pdf_url?: string | null
         }
         Update: {
           id?: string
@@ -182,6 +229,7 @@ export type Database = {
           experiencias?: Json
           activo?: boolean | null
           created_at?: string | null
+          ficha_pdf_url?: string | null
         }
         Relationships: [
           {
@@ -692,6 +740,8 @@ export type Database = {
           cliente_contacto_email: string | null
           locale: string
           updated_at: string
+          whatsapp_comercial: string | null
+          plantilla_bienvenida_lead: string | null
         }
         Insert: {
           id?: string
@@ -710,6 +760,8 @@ export type Database = {
           cliente_contacto_email?: string | null
           locale?: string
           updated_at?: string
+          whatsapp_comercial?: string | null
+          plantilla_bienvenida_lead?: string | null
         }
         Update: {
           id?: string
@@ -728,6 +780,8 @@ export type Database = {
           cliente_contacto_email?: string | null
           locale?: string
           updated_at?: string
+          whatsapp_comercial?: string | null
+          plantilla_bienvenida_lead?: string | null
         }
         Relationships: []
       }

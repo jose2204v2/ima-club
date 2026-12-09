@@ -6,6 +6,7 @@ import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { esTripulacion, permisoActivo, tieneTipo } from '@/utils/sesion';
 import { asegurarMembresia, crearOEncontrarUsuario, rolDesdePuesto } from '@/utils/altas';
+import { esTelefonoInternacionalValido, limpiarTelefono } from '@/utils/telefonos';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -520,4 +521,71 @@ export async function invitarOCrearColaboradorEmpresa(
       creado: usuario.data.creado,
     },
   };
+}
+
+const contactoAgenciaSchema = z.object({
+  whatsappComercial: z
+    .string()
+    .trim()
+    .max(40, 'El número de WhatsApp es demasiado largo')
+    .refine(
+      (valor) => valor === '' || esTelefonoInternacionalValido(valor),
+      'Escribe el WhatsApp con prefijo internacional (7 a 20 caracteres, p. ej. +34 600 000 000)'
+    )
+    .optional()
+    .default(''),
+  plantillaBienvenida: z
+    .string()
+    .trim()
+    .max(600, 'La plantilla de bienvenida es demasiado larga')
+    .optional()
+    .default(''),
+});
+
+export type ContactoAgenciaInput = z.input<typeof contactoAgenciaSchema>;
+
+/**
+ * WhatsApp comercial y mensaje de bienvenida de la agencia (Bloque 1).
+ *
+ * `empresas.whatsapp_comercial` es el destino del botón «WhatsApp Directo» del
+ * portal `/client/[id]` y `empresas.plantilla_bienvenida_lead` el texto con el
+ * que la agencia abre la conversación con un lead nuevo. El número se guarda en
+ * formato internacional `+<prefijo><dígitos>` (sin espacios) y el RLS de
+ * `empresas` limita la escritura a la propia empresa.
+ */
+export async function guardarContactoAgencia(
+  input: ContactoAgenciaInput
+): Promise<ResultadoAccion<{ empresaId: string; whatsappComercial: string | null }>> {
+  const parsed = contactoAgenciaSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+  if (!tieneTipo(empresa, 'agencia') && !contexto.esAdminPlataforma) {
+    return { ok: false, error: 'Solo una agencia puede definir su WhatsApp comercial.' };
+  }
+
+  const whatsappLimpio = limpiarTelefono(parsed.data.whatsappComercial);
+  const whatsappComercial = whatsappLimpio === '' ? null : whatsappLimpio;
+  const plantilla = parsed.data.plantillaBienvenida.trim();
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('empresas')
+    .update({
+      whatsapp_comercial: whatsappComercial,
+      plantilla_bienvenida_lead: plantilla === '' ? null : plantilla,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', empresa.empresaId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/config');
+  revalidatePath('/dashboard/leads');
+
+  return { ok: true, data: { empresaId: empresa.empresaId, whatsappComercial } };
 }

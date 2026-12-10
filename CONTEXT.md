@@ -141,6 +141,12 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `utils/emails.ts` quedan intactos y `npx tsc --noEmit` pasa con 0 errores,
       por lo que los errores del panel Problems eran de un estado transitorio
       del editor y no hacía falta restaurar cierres en disco.
+      Nueva comprobación (2026-12-10): reaparecieron en el panel Problems
+      `'}' expected` (887–899) y `Cannot find name 'plantillaSeguimiento'`
+      (línea 552); en disco `plantillaBienvenidaLead` cierra correctamente
+      (956–957) y `plantillaSeguimiento` queda a nivel raíz (960).
+      `npx tsc --noEmit` y `npx eslint utils/emails.ts` pasan con 0 errores,
+      sin cambios en `utils/emails.ts`.
 
 ### 6.2 Módulos ya implementados
 

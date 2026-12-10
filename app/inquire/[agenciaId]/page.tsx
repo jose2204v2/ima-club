@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { Anchor, Clock3, Compass, ShieldCheck } from 'lucide-react';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
-import { parsearCaptacionVisual } from '@/utils/captacion-visual';
+import { parsearCaptacionVisual, resolverHeroMediaTipo } from '@/utils/captacion-visual';
 import FormularioCaptacion from './FormularioCaptacion';
 
 export const dynamic = 'force-dynamic';
@@ -71,7 +71,7 @@ export default async function InquirePage({
 
   const { data: empresa, error: empresaError } = await admin
     .from('empresas')
-    .select('id, nombre, tipos, brand_logo_url, brand_color, captacion_visual')
+    .select('id, nombre, tipos, brand_logo_url, brand_color, captacion_visual, whatsapp_comercial')
     .eq('id', empresaId)
     .maybeSingle();
 
@@ -95,13 +95,20 @@ export default async function InquirePage({
   const colorEfectivo =
     visual.paleta === 'personalizada' && visual.color_primario ? visual.color_primario : color;
   const acento = visual.color_acento;
+  const heroEsVideo = resolverHeroMediaTipo(visual.hero_media_tipo, visual.hero_imagen_url) === 'video';
 
   return (
     <div className="relative min-h-screen overflow-hidden px-4 py-12 text-lux-ink md:px-8">
       {visual.hero_imagen_url ? (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={visual.hero_imagen_url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" aria-hidden="true" />
+          {heroEsVideo ? (
+            <video src={visual.hero_imagen_url} autoPlay muted loop playsInline aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" />
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={visual.hero_imagen_url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" aria-hidden="true" />
+            </>
+          )}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-lux-ivory/60" aria-hidden="true" />
         </>
       ) : null}
@@ -177,6 +184,7 @@ export default async function InquirePage({
             color={colorEfectivo}
             colorAcento={acento}
             estiloTarjeta={visual.estilo_tarjeta}
+            whatsappComercial={empresa.whatsapp_comercial ?? null}
           />
         </section>
       </div>

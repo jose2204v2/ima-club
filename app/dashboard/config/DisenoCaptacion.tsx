@@ -5,6 +5,8 @@ import {
   Anchor,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   CreditCard,
   Eye,
@@ -15,6 +17,7 @@ import {
   RefreshCw,
   Save,
   Trash2,
+  Video,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,14 +26,18 @@ import { guardarDisenoCaptacion, obtenerDisenoCaptacionActiva } from "@/app/acti
 import {
   MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO,
   claseSuperficieTarjeta,
+  esUrlDeVideo,
   parsearCaptacionVisual,
   resolverDisenoPropuesta,
   PALETAS_CAPTACION,
   type EstiloTarjetaCaptacion,
+  type HeroMediaTipo,
   type PaletaCaptacion,
 } from "@/utils/captacion-visual";
 import {
+  ES_VIDEO,
   MIME_POR_TIPO,
+  TIPOS_HERO,
   TIPOS_IMAGEN,
   extensionSegura,
   validarArchivoSeguro,
@@ -43,8 +50,18 @@ const CAMPO =
   "min-h-11 w-full rounded-xl border border-slate-900/12 bg-white px-3 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20";
 
 const BUCKET = "barcos-media";
-const TAMANO_MAXIMO = 5 * 1024 * 1024; // 5 MB, igual que el límite del bucket
+const TAMANO_MAXIMO = 5 * 1024 * 1024; // 5 MB para imágenes (límite histórico)
+const TAMANO_MAXIMO_HERO = 25 * 1024 * 1024; // Fase 10: bucket ampliado a 25 MB para vídeo
 const MAX_GALERIA = 8;
+
+/** Glifo de WhatsApp (lucide no incluye iconos de marca): mismo SVG que el portal. */
+function WhatsappIcono({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.966 1.164-.198.199-.396.223-.693.075-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.019-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.05-.52-.099-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.999-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893A11.821 11.821 0 0 0 20.463 3.488" />
+    </svg>
+  );
+}
 
 type PestanaPrevia = "captacion" | "propuesta";
 
@@ -79,7 +96,10 @@ export default function DisenoCaptacion() {
   const [puedeGestionar, setPuedeGestionar] = useState(false);
   const [nombre, setNombre] = useState("");
   const [hero, setHero] = useState("");
+  const [heroMediaTipo, setHeroMediaTipo] = useState<HeroMediaTipo>("imagen");
   const [galeria, setGaleria] = useState<string[]>([]);
+  // Maqueta de carrusel en la preview de propuesta (Fase 10).
+  const [indiceCarruselPrevia, setIndiceCarruselPrevia] = useState(0);
   const [titulo, setTitulo] = useState("");
   const [subtitulo, setSubtitulo] = useState("");
   const [paleta, setPaleta] = useState<PaletaCaptacion>("marfil_oro");
@@ -104,6 +124,7 @@ export default function DisenoCaptacion() {
     setPuedeGestionar(true);
     setNombre(resultado.data.empresaNombre);
     setHero(visual.hero_imagen_url ?? "");
+    setHeroMediaTipo(visual.hero_media_tipo);
     setGaleria(visual.galeria_urls);
     setTitulo(visual.titulo_hero);
     setSubtitulo(visual.subtitulo_hero);
@@ -121,11 +142,15 @@ export default function DisenoCaptacion() {
     const cargarInicial = async () => { await cargar(); };
     void cargarInicial();
   }, [cargar]);
-  const subirUnaImagen = useCallback(
-    async (archivo: File, carpeta: string): Promise<{ url: string; tipo: TipoArchivoSeguro } | null> => {
+  const subirUnArchivo = useCallback(
+    async (
+      archivo: File,
+      carpeta: string,
+      opciones: { tiposPermitidos: TipoArchivoSeguro[]; tamanoMaximo: number }
+    ): Promise<{ url: string; tipo: TipoArchivoSeguro } | null> => {
       const revision = await validarArchivoSeguro(archivo, {
-        tiposPermitidos: TIPOS_IMAGEN,
-        tamanoMaximo: TAMANO_MAXIMO,
+        tiposPermitidos: opciones.tiposPermitidos,
+        tamanoMaximo: opciones.tamanoMaximo,
       });
       if (!revision.ok) {
         setError(revision.error);
@@ -170,12 +195,17 @@ export default function DisenoCaptacion() {
   const alCambiarHero = async (archivo: File) => {
     setError(null);
     setSubiendo("hero");
-    const subida = await subirUnaImagen(archivo, "hero");
+    const subida = await subirUnArchivo(archivo, "hero", {
+      tiposPermitidos: TIPOS_HERO,
+      tamanoMaximo: TAMANO_MAXIMO_HERO,
+    });
     if (subida) {
       await quitarDeStorageSiEsDelBucket(hero || null);
       setHero(subida.url);
+      const esVideo = ES_VIDEO[subida.tipo];
+      setHeroMediaTipo(esVideo ? "video" : "imagen");
       setGuardado(false);
-      toast.success("Imagen Hero subida");
+      toast.success(esVideo ? "Vídeo Hero subido" : "Imagen Hero subida");
     }
     setSubiendo(null);
   };
@@ -183,7 +213,10 @@ export default function DisenoCaptacion() {
   const alCambiarImagenPropuesta = async (archivo: File) => {
     setError(null);
     setSubiendo("propuesta");
-    const subida = await subirUnaImagen(archivo, "propuesta");
+    const subida = await subirUnArchivo(archivo, "propuesta", {
+      tiposPermitidos: TIPOS_IMAGEN,
+      tamanoMaximo: TAMANO_MAXIMO,
+    });
     if (subida) {
       await quitarDeStorageSiEsDelBucket(imagenPropuesta || null);
       setImagenPropuesta(subida.url);
@@ -208,7 +241,10 @@ export default function DisenoCaptacion() {
     setSubiendo("galeria");
     const urls: string[] = [];
     for (const archivo of seleccionados) {
-      const subida = await subirUnaImagen(archivo, "galeria");
+      const subida = await subirUnArchivo(archivo, "galeria", {
+        tiposPermitidos: TIPOS_IMAGEN,
+        tamanoMaximo: TAMANO_MAXIMO,
+      });
       if (subida) urls.push(subida.url);
     }
     setSubiendo(null);
@@ -222,6 +258,7 @@ export default function DisenoCaptacion() {
   const eliminarHero = async () => {
     await quitarDeStorageSiEsDelBucket(hero || null);
     setHero("");
+    setHeroMediaTipo("imagen");
     setGuardado(false);
   };
 
@@ -246,6 +283,7 @@ export default function DisenoCaptacion() {
     setGuardado(false);
     const resultado = await guardarDisenoCaptacion({
       hero_imagen_url: hero,
+      hero_media_tipo: heroMediaTipo,
       galeria_urls: galeria,
       titulo_hero: titulo,
       subtitulo_hero: subtitulo,
@@ -268,6 +306,7 @@ export default function DisenoCaptacion() {
     () =>
       parsearCaptacionVisual({
         hero_imagen_url: hero || null,
+        hero_media_tipo: heroMediaTipo,
         galeria_urls: galeria,
         titulo_hero: titulo,
         subtitulo_hero: subtitulo,
@@ -279,7 +318,7 @@ export default function DisenoCaptacion() {
         mensaje_cabecera_propuesta: mensajePropuesta,
         imagen_cabecera_propuesta_url: imagenPropuesta || null,
       }),
-    [hero, galeria, titulo, subtitulo, paleta, primario, acento, estilo, aplicarEnPropuesta, mensajePropuesta, imagenPropuesta]
+    [hero, heroMediaTipo, galeria, titulo, subtitulo, paleta, primario, acento, estilo, aplicarEnPropuesta, mensajePropuesta, imagenPropuesta]
   );
 
   const disenoPropuestaPrevia = useMemo(
@@ -308,11 +347,19 @@ export default function DisenoCaptacion() {
       <div className="grid gap-6 p-5 md:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] xl:items-start">
         <form onSubmit={guardar} className="space-y-4">
           <div>
-            <span className={ETIQUETA}>Imagen Hero</span>
+            <span className={ETIQUETA}>Hero: imagen o vídeo</span>
+            <div className="mb-2 grid grid-cols-2 gap-1 rounded-full border border-slate-900/10 bg-white p-1" role="tablist" aria-label="Tipo de Hero">
+              <button type="button" role="tab" aria-selected={heroMediaTipo === "imagen" && !esUrlDeVideo(hero)} onClick={() => setHeroMediaTipo("imagen")} className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${heroMediaTipo === "imagen" && !esUrlDeVideo(hero) ? "bg-lux-navy text-white shadow" : "text-slate-600 hover:text-lux-ink"}`}>
+                <ImagePlus size={12} /> Imagen
+              </button>
+              <button type="button" role="tab" aria-selected={heroMediaTipo === "video" || esUrlDeVideo(hero)} onClick={() => setHeroMediaTipo("video")} className={`inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition ${heroMediaTipo === "video" || esUrlDeVideo(hero) ? "bg-lux-navy text-white shadow" : "text-slate-600 hover:text-lux-ink"}`}>
+                <Video size={12} /> Vídeo
+              </button>
+            </div>
             <input
               ref={inputHero}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm"
               className="hidden"
               onChange={(evento) => {
                 const archivo = evento.target.files?.[0];
@@ -322,8 +369,14 @@ export default function DisenoCaptacion() {
             />
             {hero ? (
               <div className="relative overflow-hidden rounded-2xl ring-1 ring-slate-900/10">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={hero} alt="Imagen Hero de captación" className="h-44 w-full object-cover" />
+                {heroMediaTipo === "video" || esUrlDeVideo(hero) ? (
+                  <video src={hero} autoPlay muted loop playsInline className="h-44 w-full object-cover" aria-label="Vídeo Hero de captación" />
+                ) : (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={hero} alt="Imagen Hero de captación" className="h-44 w-full object-cover" />
+                  </>
+                )}
                 <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-slate-950/70 to-transparent px-3 pb-2.5 pt-8">
                   <span className="truncate text-[11px] font-medium text-white">{nombreCortoDeUrl(hero)}</span>
                   <span className="flex shrink-0 gap-1.5">
@@ -339,9 +392,9 @@ export default function DisenoCaptacion() {
               </div>
             ) : (
               <button type="button" onClick={() => inputHero.current?.click()} disabled={subiendo !== null} className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-lux-turquoise/50 bg-lux-turquoise/5 px-4 py-8 text-center transition hover:border-lux-turquoise hover:bg-lux-turquoise/10 disabled:opacity-50">
-                {subiendo === "hero" ? <LoaderCircle size={26} className="animate-spin text-lux-sea" /> : <ImagePlus size={26} className="text-lux-sea" />}
-                <span className="text-sm font-bold text-lux-ink">Subir imagen Hero</span>
-                <span className="text-xs text-slate-500">JPG, PNG, WEBP o AVIF · hasta 5 MB · se valida el contenido real</span>
+                {subiendo === "hero" ? <LoaderCircle size={26} className="animate-spin text-lux-sea" /> : heroMediaTipo === "video" ? <Video size={26} className="text-lux-sea" /> : <ImagePlus size={26} className="text-lux-sea" />}
+                <span className="text-sm font-bold text-lux-ink">{heroMediaTipo === "video" ? "Subir vídeo Hero" : "Subir imagen Hero"}</span>
+                <span className="text-xs text-slate-500">Imagen: JPG, PNG, WEBP o AVIF · Vídeo: MP4 o WEBM · hasta 25 MB · se valida el contenido real</span>
               </button>
             )}
           </div>
@@ -504,8 +557,14 @@ export default function DisenoCaptacion() {
             <div className="relative overflow-hidden rounded-3xl border border-slate-900/10 bg-lux-ivory">
               {visualPrevia.hero_imagen_url ? (
                 <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={visualPrevia.hero_imagen_url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" aria-hidden="true" />
+                  {visualPrevia.hero_media_tipo === "video" ? (
+                    <video src={visualPrevia.hero_imagen_url} autoPlay muted loop playsInline aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" />
+                  ) : (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={visualPrevia.hero_imagen_url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" aria-hidden="true" />
+                    </>
+                  )}
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-lux-ivory/60" aria-hidden="true" />
                 </>
               ) : null}
@@ -549,7 +608,10 @@ export default function DisenoCaptacion() {
                   <div className="mt-3 flex h-10 items-center justify-center rounded-xl text-sm font-bold text-white" style={{ background: fondoPrevia }}>
                     Enviar solicitud
                   </div>
-                  <p className="mt-2 text-center text-[10px] text-slate-400">Vista previa: no se envía ningún dato.</p>
+                  <a href="https://wa.me/34600000000" target="_blank" rel="noopener noreferrer" onClick={(evento) => evento.preventDefault()} className="mt-2 flex h-10 items-center justify-center gap-2 rounded-xl bg-[#25D366] text-sm font-bold text-white shadow transition hover:brightness-105">
+                    <WhatsappIcono className="h-4 w-4" /> Contactar por WhatsApp directo
+                  </a>
+                  <p className="mt-2 text-center text-[10px] text-slate-400">Vista previa: no se envía ningún dato. El botón abre WhatsApp si la agencia tiene número comercial.</p>
                 </div>
               </div>
             </div>
@@ -557,8 +619,14 @@ export default function DisenoCaptacion() {
             <div className="relative overflow-hidden rounded-3xl border border-slate-900/10 bg-lux-ivory">
               {disenoPropuestaPrevia.imagenCabecera ? (
                 <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={disenoPropuestaPrevia.imagenCabecera} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" aria-hidden="true" />
+                  {disenoPropuestaPrevia.cabeceraEsVideo ? (
+                    <video src={disenoPropuestaPrevia.imagenCabecera} autoPlay muted loop playsInline aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" />
+                  ) : (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={disenoPropuestaPrevia.imagenCabecera} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" aria-hidden="true" />
+                    </>
+                  )}
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-lux-ivory/60" aria-hidden="true" />
                 </>
               ) : null}
@@ -580,11 +648,84 @@ export default function DisenoCaptacion() {
                   </p>
                 </div>
 
+                <div className="mt-4 flex items-center gap-3 rounded-2xl border border-slate-900/8 bg-white/80 p-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: fondoPrevia }}>
+                    {(nombre || "Tu agencia").slice(0, 1).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-lux-ink">Tu asesor · {nombre || "Tu agencia"}</p>
+                    <p className="text-[11px] text-slate-500">Te acompaña en todo el charter · respuesta en menos de 24 h</p>
+                  </div>
+                  <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-[#25D366]/15 px-2 py-1 text-[10px] font-bold text-[#128C4B]">
+                    <WhatsappIcono className="h-3 w-3" /> WhatsApp
+                  </span>
+                </div>
+
                 {visualPrevia.galeria_urls[0] ? (
-                  <div className="relative mt-4 overflow-hidden rounded-2xl ring-1 ring-slate-900/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={visualPrevia.galeria_urls[0]} alt="Barco de la propuesta" className="h-32 w-full object-cover" />
-                    <span className="absolute bottom-2 left-2 rounded-full bg-slate-950/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">Barco</span>
+                  <div className="mt-3">
+                    <div className="group relative aspect-[16/10] overflow-hidden rounded-2xl ring-1 ring-slate-900/10">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        key={visualPrevia.galeria_urls[Math.min(indiceCarruselPrevia, visualPrevia.galeria_urls.length - 1)]}
+                        src={visualPrevia.galeria_urls[Math.min(indiceCarruselPrevia, visualPrevia.galeria_urls.length - 1)]}
+                        alt="Barco de la propuesta"
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/70 to-transparent" />
+                      <span className="absolute bottom-2 left-2 rounded-full bg-slate-950/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">Barco</span>
+                      <span className="absolute bottom-2 right-2 rounded-full bg-slate-950/60 px-2 py-0.5 text-[9px] font-bold text-white">
+                        {Math.min(indiceCarruselPrevia, visualPrevia.galeria_urls.length - 1) + 1}/{visualPrevia.galeria_urls.length}
+                      </span>
+                      {visualPrevia.galeria_urls.length > 1 ? (
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Foto anterior"
+                            onClick={() => setIndiceCarruselPrevia((actual) => (actual - 1 + visualPrevia.galeria_urls.length) % visualPrevia.galeria_urls.length)}
+                            className="absolute left-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow transition hover:bg-white"
+                          >
+                            <ChevronLeft size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Foto siguiente"
+                            onClick={() => setIndiceCarruselPrevia((actual) => (actual + 1) % visualPrevia.galeria_urls.length)}
+                            className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow transition hover:bg-white"
+                          >
+                            <ChevronRight size={15} />
+                          </button>
+                        </>
+                      ) : null}
+                    </div>
+                    {visualPrevia.galeria_urls.length > 1 ? (
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <div className="flex gap-1.5">
+                          {visualPrevia.galeria_urls.map((url, indice) => (
+                            <button
+                              key={`${url}-punto-${indice}`}
+                              type="button"
+                              aria-label={`Ir a la foto ${indice + 1}`}
+                              onClick={() => setIndiceCarruselPrevia(indice)}
+                              className={`h-1.5 rounded-full transition-all ${indice === Math.min(indiceCarruselPrevia, visualPrevia.galeria_urls.length - 1) ? "w-5 bg-slate-800" : "w-1.5 bg-slate-300"}`}
+                            />
+                          ))}
+                        </div>
+                        <div className="flex gap-1 overflow-x-auto">
+                          {visualPrevia.galeria_urls.slice(0, 5).map((url, indice) => (
+                            <button
+                              key={`${url}-mini-${indice}`}
+                              type="button"
+                              onClick={() => setIndiceCarruselPrevia(indice)}
+                              className={`h-9 w-14 shrink-0 overflow-hidden rounded-lg ring-2 transition ${indice === Math.min(indiceCarruselPrevia, visualPrevia.galeria_urls.length - 1) ? "ring-slate-800" : "ring-transparent opacity-70"}`}
+                              aria-label={`Miniatura ${indice + 1}`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={url} alt="" className="h-full w-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 

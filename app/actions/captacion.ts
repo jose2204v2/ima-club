@@ -8,6 +8,7 @@ import { contextoPuedeMutarFinanzas, tieneTipo } from '@/utils/sesion';
 import type { ResultadoAccion } from '@/utils/operacion';
 import type { Json } from '@/utils/database.types';
 import type { CaptacionVisual } from '@/utils/captacion-visual';
+import { resolverTemaDashboard, type TemaDashboard } from '@/utils/tema-dashboard';
 
 const COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
@@ -21,7 +22,9 @@ const urlOpcional = (mensaje: string) =>
     .default('');
 
 const captacionVisualSchema = z.object({
-  hero_imagen_url: urlOpcional('La URL de la imagen Hero no es válida'),
+  hero_imagen_url: urlOpcional('La URL del Hero no es válida'),
+  // Fase 10: el Hero puede ser una imagen o un vídeo corto (MP4/WebM).
+  hero_media_tipo: z.enum(['imagen', 'video']).optional().default('imagen'),
   galeria_urls: z
     .array(
       z
@@ -90,6 +93,131 @@ export async function obtenerDisenoCaptacionActiva(): Promise<
   };
 }
 
+const temaDashboardSchema = z.object({
+  paleta: z
+    .enum([
+      'superyacht_clasico',
+      'mediterraneo_esmeralda',
+      'oceano_profundo',
+      'borgona_lujo',
+      'personalizada',
+    ])
+    .optional()
+    .default('superyacht_clasico'),
+  estilo: z
+    .enum(['editorial_cristal', 'solido_elevado', 'compacto_ejecutivo'])
+    .optional()
+    .default('editorial_cristal'),
+  color_sidebar: z
+    .string()
+    .trim()
+    .refine((valor) => COLOR_RE.test(valor), 'Elige un color de sidebar válido')
+    .optional()
+    .default('#071A2F'),
+  color_primario: z
+    .string()
+    .trim()
+    .refine((valor) => COLOR_RE.test(valor), 'Elige un color primario válido')
+    .optional()
+    .default('#0284C7'),
+  color_acento: z
+    .string()
+    .trim()
+    .refine((valor) => COLOR_RE.test(valor), 'Elige un color de acento válido')
+    .optional()
+    .default('#C59B27'),
+});
+
+/**
+ * Guarda el tema del dashboard de la empresa activa (Fase 10) dentro de
+ * `empresas.captacion_visual.tema_dashboard`, fusionando el jsonb actual para
+ * no pisar el diseño de captación/propuesta. Vale para cualquier empresa
+ * activa (agencia, armador o proveedor), no solo agencias.
+ */
+export async function guardarTemaDashboard(
+  input: TemaDashboard
+): Promise<ResultadoAccion<{ empresaId: string; temaDashboard: TemaDashboard }>> {
+  const parsed = temaDashboardSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+  // Cambiar el aspecto del panel es configuración de empresa (igual que el
+  // diseño de captación): exige puesto con permiso de mutación.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: 'Tu usuario no tiene permiso para cambiar el tema del panel.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error: errorLectura } = await supabase
+    .from('empresas')
+    .select('captacion_visual')
+    .eq('id', empresa.empresaId)
+    .maybeSingle();
+
+  if (errorLectura) return { ok: false, error: errorLectura.message };
+
+  const actual =
+    data?.captacion_visual && typeof data.captacion_visual === 'object'
+      ? (data.captacion_visual as Record<string, unknown>)
+      : {};
+  const temaDashboard: TemaDashboard = {
+    paleta: parsed.data.paleta,
+    estilo: parsed.data.estilo,
+    color_sidebar: parsed.data.color_sidebar.trim(),
+    color_primario: parsed.data.color_primario.trim(),
+    color_acento: parsed.data.color_acento.trim(),
+  };
+  const fusionado: Record<string, unknown> = { ...actual, tema_dashboard: temaDashboard };
+
+  const { error } = await supabase
+    .from('empresas')
+    .update({
+      captacion_visual: fusionado as unknown as Json,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', empresa.empresaId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/config');
+  revalidatePath('/dashboard', 'layout');
+
+  return { ok: true, data: { empresaId: empresa.empresaId, temaDashboard } };
+}
+
+/** Tema actual de la empresa activa (para el panel de configuración). */
+export async function obtenerTemaDashboardActiva(): Promise<
+  ResultadoAccion<{ empresaId: string; empresaNombre: string; temaDashboard: TemaDashboard }>
+> {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('empresas')
+    .select('captacion_visual')
+    .eq('id', empresa.empresaId)
+    .maybeSingle();
+
+  if (error) return { ok: false, error: error.message };
+
+  return {
+    ok: true,
+    data: {
+      empresaId: empresa.empresaId,
+      empresaNombre: empresa.empresaNombre,
+      temaDashboard: resolverTemaDashboard(data?.captacion_visual ?? {}),
+    },
+  };
+}
+
 export async function guardarDisenoCaptacion(
   input: CaptacionVisualInput
 ): Promise<ResultadoAccion<{ empresaId: string; captacionVisual: CaptacionVisual }>> {
@@ -112,6 +240,7 @@ export async function guardarDisenoCaptacion(
   const datos = parsed.data;
   const captacionVisual: CaptacionVisual = {
     hero_imagen_url: datos.hero_imagen_url.trim() === '' ? null : datos.hero_imagen_url.trim(),
+    hero_media_tipo: datos.hero_media_tipo,
     galeria_urls: datos.galeria_urls.map((url) => url.trim()).filter(Boolean),
     titulo_hero: datos.titulo_hero.trim(),
     subtitulo_hero: datos.subtitulo_hero.trim(),

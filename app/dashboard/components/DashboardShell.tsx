@@ -111,9 +111,12 @@ function etiquetaTipos(membresia: MembresiaEmpresa | null): string {
 export default function DashboardShell({
   contexto,
   children,
+  variablesTema,
 }: {
   contexto: ContextoSesion;
   children: React.ReactNode;
+  /** Variables CSS del tema por empresa (Fase 10); ausente = tema por defecto. */
+  variablesTema?: Record<string, string>;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -206,7 +209,11 @@ export default function DashboardShell({
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-lux-mist text-lux-ink">
+    <div
+      className="flex h-screen overflow-hidden bg-lux-mist text-lux-ink"
+      data-lux-tema={variablesTema?.["--lux-tema-estilo"]}
+      style={variablesTema as React.CSSProperties | undefined}
+    >
       <Toaster theme="light" position="bottom-right" richColors />
 
       {/* Fondo del menú móvil */}

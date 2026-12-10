@@ -12,8 +12,32 @@ export type PaletaCaptacion =
 
 export type EstiloTarjetaCaptacion = 'cristal' | 'solido' | 'editorial';
 
+/** Tipo de medio del Hero de captación (Fase 10): imagen fija o vídeo corto. */
+export type HeroMediaTipo = 'imagen' | 'video';
+
+/** ¿La URL apunta a un contenedor de vídeo servido desde el bucket? */
+export function esUrlDeVideo(url: string | null | undefined): boolean {
+  if (!url) return false;
+  return /\.(mp4|webm)(?:[?#]|$)/i.test(url.trim());
+}
+
+/**
+ * Tipo efectivo del Hero. Si el jsonb trae `hero_media_tipo` explícito se
+ * respeta; si no (filas anteriores a la Fase 10) se infiere de la extensión
+ * de la URL para que un Hero en vídeo nunca se pinte como `<img>`.
+ */
+export function resolverHeroMediaTipo(
+  valor: unknown,
+  heroUrl?: string | null
+): HeroMediaTipo {
+  if (valor === 'video' || valor === 'imagen') return valor;
+  return esUrlDeVideo(heroUrl) ? 'video' : 'imagen';
+}
+
 export type CaptacionVisual = {
   hero_imagen_url?: string | null;
+  /** Fase 10: `video` reproduce el Hero con `<video>`; `imagen` con `<img>`. */
+  hero_media_tipo?: HeroMediaTipo;
   galeria_urls?: string[];
   titulo_hero?: string;
   subtitulo_hero?: string;
@@ -41,6 +65,7 @@ export const MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO = 'Tu propuesta de charter e
 
 export const CAPTACION_VISUAL_POR_DEFECTO: Required<CaptacionVisual> = {
   hero_imagen_url: null,
+  hero_media_tipo: 'imagen',
   galeria_urls: [],
   titulo_hero: 'Tu día en el mar, a tu manera.',
   subtitulo_hero: 'Cuéntanos cuándo quieres salir, cuántos venís y qué te apetece. Preparamos una propuesta con barco, tripulación y ruta, sin compromiso.',
@@ -72,8 +97,12 @@ export function parsearCaptacionVisual(valor: unknown): Required<CaptacionVisual
         .slice(0, 8)
     : [];
 
+  const heroUrl = texto(datos.hero_imagen_url, null);
+
   return {
-    hero_imagen_url: texto(datos.hero_imagen_url, null),
+    hero_imagen_url: heroUrl,
+    // Fase 10: tipo explícito del jsonb o inferido por extensión (legacy).
+    hero_media_tipo: resolverHeroMediaTipo(datos.hero_media_tipo, heroUrl),
     galeria_urls: galeria,
     titulo_hero: texto(datos.titulo_hero, CAPTACION_VISUAL_POR_DEFECTO.titulo_hero) ?? CAPTACION_VISUAL_POR_DEFECTO.titulo_hero,
     subtitulo_hero:
@@ -105,6 +134,8 @@ export type DisenoPropuesta = {
   estiloTarjeta: EstiloTarjetaCaptacion;
   imagenCabecera: string | null;
   mensajeCabecera: string;
+  /** Fase 10: si la cabecera es un vídeo, el portal lo pinta con `<video>`. */
+  cabeceraEsVideo: boolean;
 };
 
 /**
@@ -127,6 +158,7 @@ export function resolverDisenoPropuesta(valor: unknown, colorBaseAgencia?: strin
       estiloTarjeta: CAPTACION_VISUAL_POR_DEFECTO.estilo_tarjeta,
       imagenCabecera: null,
       mensajeCabecera: MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO,
+      cabeceraEsVideo: false,
     };
   }
 
@@ -135,13 +167,21 @@ export function resolverDisenoPropuesta(valor: unknown, colorBaseAgencia?: strin
       ? visual.color_primario
       : colorValido(colorBaseAgencia, CAPTACION_VISUAL_POR_DEFECTO.color_primario);
 
+  const imagenCabecera = visual.imagen_cabecera_propuesta_url ?? visual.hero_imagen_url;
+  const usaImagenPropia = visual.imagen_cabecera_propuesta_url !== null;
+
   return {
     aplicar: true,
     colorPrimario: primario,
     colorAcento: visual.color_acento,
     estiloTarjeta: visual.estilo_tarjeta,
-    imagenCabecera: visual.imagen_cabecera_propuesta_url ?? visual.hero_imagen_url,
+    imagenCabecera,
     mensajeCabecera: visual.mensaje_cabecera_propuesta,
+    // La imagen propia de la propuesta siempre es imagen; reutilizar el Hero
+    // solo pinta vídeo cuando el Hero es de tipo vídeo (explícito o por URL).
+    cabeceraEsVideo:
+      !usaImagenPropia &&
+      (visual.hero_media_tipo === 'video' || esUrlDeVideo(imagenCabecera)),
   };
 }
 

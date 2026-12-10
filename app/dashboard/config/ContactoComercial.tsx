@@ -15,6 +15,7 @@ import {
   CircleSlash,
   KeyRound,
   LoaderCircle,
+  Mail,
   MessageCircle,
   Save,
   ShieldCheck,
@@ -57,6 +58,16 @@ export default function ContactoComercial() {
   const [origenCredenciales, setOrigenCredenciales] = useState<
     "agencia" | "entorno" | "sin_configurar"
   >("sin_configurar");
+  // Correo transaccional Resend por empresa (Fase 10). La key nunca vuelve
+  // del servidor: solo se sabe si existe (`tieneResendKey`) y su origen.
+  const [resendApiKey, setResendApiKey] = useState("");
+  const [resendFromEmail, setResendFromEmail] = useState("");
+  const [tieneResendKey, setTieneResendKey] = useState(false);
+  const [resendKeyIlegible, setResendKeyIlegible] = useState(false);
+  const [eliminarResendKey, setEliminarResendKey] = useState(false);
+  const [origenResend, setOrigenResend] = useState<
+    "agencia" | "entorno" | "sin_configurar"
+  >("sin_configurar");
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +97,10 @@ export default function ContactoComercial() {
     setTieneMetaToken(datos.tieneMetaToken);
     setMetaTokenIlegible(datos.tokenIlegibleMeta);
     setOrigenCredenciales(datos.origenCredencialesMeta);
+    setResendFromEmail(datos.resendFromEmail ?? "");
+    setTieneResendKey(datos.tieneResendKey);
+    setResendKeyIlegible(datos.resendKeyIlegible);
+    setOrigenResend(datos.origenResend);
     setCargando(false);
   }, []);
 
@@ -113,6 +128,9 @@ export default function ContactoComercial() {
       metaWhatsappToken: metaToken,
       metaTemplateBienvenida: metaTemplate,
       eliminarMetaToken,
+      resendApiKey,
+      resendFromEmail,
+      eliminarResendKey,
     });
 
     setGuardando(false);
@@ -125,6 +143,8 @@ export default function ContactoComercial() {
 
     setMetaToken("");
     setEliminarMetaToken(false);
+    setResendApiKey("");
+    setEliminarResendKey(false);
     setGuardado(true);
     toast.success("Contacto comercial de la agencia actualizado");
     await cargar();
@@ -331,6 +351,109 @@ export default function ContactoComercial() {
                 El token guardado no se puede descifrar con la clave actual del servidor (¿se ha
                 rotado <code>APP_ENCRYPTION_KEY</code>?). Vuelve a pegar el token para reconectar
                 la API de Meta.
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        {/* CORREO TRANSACCIONAL (RESEND) — Fase 10 */}
+        <div className="rounded-xl border border-slate-900/10 bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+              <Mail size={13} className="text-lux-sea" /> Correo Transaccional (Resend)
+            </p>
+            <span
+              className={`badge-lux ${
+                origenResend === "agencia"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : origenResend === "entorno"
+                    ? "border-sky-200 bg-sky-50 text-sky-700"
+                    : "border-amber-200 bg-amber-50 text-amber-700"
+              }`}
+            >
+              {origenResend === "agencia"
+                ? "Clave de la agencia"
+                : origenResend === "entorno"
+                  ? "Clave global de la plataforma"
+                  : "Sin configurar"}
+            </span>
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            Opcional. Si pegas la API key de tu cuenta de Resend, los emails de tu agencia (bienvenida,
+            confirmación con QR y recordatorios ARM) saldrán desde tu dominio verificado. La clave se
+            guarda **cifrada** y nunca vuelve a mostrarse. Si la dejas vacía, se usa la clave global de
+            la plataforma como respaldo.
+          </p>
+
+          <div className="mt-4">
+            <label className={ETIQUETA} htmlFor="resend-from-email">
+              Email remitente verificado en Resend
+            </label>
+            <input
+              id="resend-from-email"
+              type="email"
+              value={resendFromEmail}
+              onChange={(evento) => setResendFromEmail(evento.target.value)}
+              maxLength={320}
+              placeholder="reservas@tuagencia.com"
+              className={CAMPO}
+            />
+            <p className="mt-1 text-[11px] text-slate-500">
+              Debe ser un remitente de un dominio verificado en tu cuenta de Resend. Si lo dejas en
+              blanco, se usa el email genérico de la agencia.
+            </p>
+          </div>
+
+          <div className="mt-4">
+            <label className={ETIQUETA} htmlFor="resend-api-key">
+              API key de Resend
+            </label>
+            <input
+              id="resend-api-key"
+              type="password"
+              value={resendApiKey}
+              onChange={(evento) => setResendApiKey(evento.target.value)}
+              maxLength={400}
+              autoComplete="off"
+              placeholder={
+                tieneResendKey
+                  ? "•••••••• guardada (escribe una nueva para cambiarla)"
+                  : "re_…"
+              }
+              className={CAMPO}
+              disabled={eliminarResendKey}
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <p className="flex items-center gap-1 text-[11px] text-slate-500">
+                <ShieldCheck size={12} className="text-emerald-600" />
+                {tieneResendKey
+                  ? "API key guardada cifrada (AES-256-GCM) en el servidor"
+                  : "Sin API key guardada: se usará la global de la plataforma"}
+              </p>
+              {tieneResendKey ? (
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600">
+                  <input
+                    type="checkbox"
+                    checked={eliminarResendKey}
+                    onChange={(evento) => {
+                      setEliminarResendKey(evento.target.checked);
+                      if (evento.target.checked) setResendApiKey("");
+                    }}
+                    className="h-3.5 w-3.5 rounded border-slate-300 accent-rose-600"
+                  />
+                  <CircleSlash size={12} /> Borrar clave al guardar
+                </label>
+              ) : null}
+            </div>
+
+            {resendKeyIlegible ? (
+              <p
+                role="alert"
+                className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800"
+              >
+                La API key guardada no se puede descifrar con la clave actual del servidor (¿se ha
+                rotado <code>APP_ENCRYPTION_KEY</code>?). Vuelve a pegar la key para reconectar tu
+                correo transaccional.
               </p>
             ) : null}
           </div>

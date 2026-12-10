@@ -758,6 +758,8 @@ export type Database = {
           meta_whatsapp_token: string | null
           meta_template_bienvenida: string | null
           captacion_visual: Json
+          resend_api_key: string | null
+          resend_from_email: string | null
         }
         Insert: {
           id?: string
@@ -782,6 +784,8 @@ export type Database = {
           meta_whatsapp_token?: string | null
           meta_template_bienvenida?: string | null
           captacion_visual?: Json
+          resend_api_key?: string | null
+          resend_from_email?: string | null
         }
         Update: {
           id?: string
@@ -806,6 +810,8 @@ export type Database = {
           meta_whatsapp_token?: string | null
           meta_template_bienvenida?: string | null
           captacion_visual?: Json
+          resend_api_key?: string | null
+          resend_from_email?: string | null
         }
         Relationships: []
       }

@@ -2,16 +2,21 @@ import 'server-only';
 
 import { Resend } from 'resend';
 import { createAdminClient } from '@/utils/supabase-admin';
+import { descifrarSecretoSeguro } from '@/utils/crypto';
 import { renderizarPlantillaBienvenida } from '@/utils/leads';
 import { etiquetaProveniencia } from '@/utils/proveniencia';
 
 /**
  * Emails transaccionales con Resend y branding de la empresa emisora (v3 §11).
  *
- * - `RESEND_API_KEY` se lee en runtime: si falta, el envío devuelve
- *   `{ enviado: false }` y **nunca** rompe el build ni el cobro.
- * - El remitente, el logo y el color salen de `empresas` (`email_from`,
- *   `brand_logo_url`, `brand_color`); el idioma por defecto del cliente es inglés.
+ * - La API key se resuelve **por empresa** (Fase 10): primero
+ *   `empresas.resend_api_key` (cifrada AES-256-GCM, descifrada solo en memoria)
+ *   y, si la empresa no tiene la suya, `RESEND_API_KEY` del entorno como
+ *   respaldo. Sin ninguna de las dos, el envío devuelve `{ enviado: false }`
+ *   y **nunca** rompe el build ni el cobro.
+ * - El remitente, el logo y el color salen de `empresas` (`resend_from_email`
+ *   con prioridad sobre `email_from`, `brand_logo_url`, `brand_color`); el
+ *   idioma por defecto del cliente es inglés.
  * - El email de confirmación incluye el **QR de embarque** con un token único
  *   (`reservas.checkin_token`, migración 0012).
  */
@@ -24,7 +29,12 @@ export type ResultadoEmail = {
   destinatario?: string | null;
 };
 
-/** Indica si el entorno puede enviar emails. */
+/**
+ * Indica si el **entorno** puede enviar emails (clave global de plataforma).
+ * Cada envío puede además usar la clave propia de la empresa emisora
+ * (`resolverResendEmpresa`), así que este helper ya no actúa como puerta
+ * única: lo conservan el cron ARM y los diagnósticos.
+ */
 export function emailsConfigurados(): boolean {
   return Boolean(process.env.RESEND_API_KEY);
 }
@@ -56,6 +66,53 @@ function resend(): Resend {
   return clienteResend;
 }
 
+export type ResolucionResend = {
+  cliente: Resend | null;
+  /** De dónde sale la API key: la empresa, el entorno global o ninguna. */
+  origen: 'agencia' | 'entorno' | 'sin_configurar';
+  motivo?: string;
+};
+
+/**
+ * Cliente Resend efectivo para una empresa emisora (Fase 10).
+ *
+ * Orden de resolución, igual que las credenciales de Meta:
+ *   1. `empresa.resend_api_key` (cifrada AES-256-GCM; se descifra solo en
+ *      memoria y nunca sale del servidor). Una key guardada pero ilegible
+ *      (clave de cifrado rotada) **no** cae en silencio a la global: se
+ *      devuelve el motivo para que la agencia vuelva a guardarla.
+ *   2. `RESEND_API_KEY` del entorno (respaldo de plataforma).
+ */
+export function resolverResendEmpresa(
+  empresa?: { resend_api_key?: string | null } | null
+): ResolucionResend {
+  const guardada = empresa?.resend_api_key?.trim() || null;
+
+  if (guardada) {
+    const descifrada = descifrarSecretoSeguro(guardada);
+    if (descifrada) {
+      // Instancia nueva por envío: no se cachea ninguna clave descifrada.
+      return { cliente: new Resend(descifrada), origen: 'agencia' };
+    }
+    return {
+      cliente: null,
+      origen: 'sin_configurar',
+      motivo:
+        'La API key de Resend guardada no se pudo descifrar: vuelve a guardarla en Configuración.',
+    };
+  }
+
+  if (process.env.RESEND_API_KEY) {
+    return { cliente: resend(), origen: 'entorno' };
+  }
+
+  return {
+    cliente: null,
+    origen: 'sin_configurar',
+    motivo: 'Resend no configurado (ni en la agencia ni en el entorno)',
+  };
+}
+
 const escapar = (valor: string) =>
   valor
     .replace(/&/g, '&amp;')
@@ -81,6 +138,8 @@ type Branding = {
   logo: string | null;
   color: string;
   emailFrom: string | null;
+  /** Remitente verificado en Resend por empresa (Fase 10); manda sobre `emailFrom`. */
+  resendFromEmail: string | null;
   contactoEmail: string | null;
   contactoNombre: string | null;
   contactoTelefono: string | null;
@@ -91,6 +150,7 @@ const BRANDING_POR_DEFECTO: Branding = {
   logo: null,
   color: '#2563eb',
   emailFrom: null,
+  resendFromEmail: null,
   contactoEmail: null,
   contactoNombre: null,
   contactoTelefono: null,
@@ -101,6 +161,8 @@ type EmpresaBranding = {
   brand_logo_url: string | null;
   brand_color: string | null;
   email_from: string | null;
+  resend_from_email: string | null;
+  resend_api_key: string | null;
   cliente_contacto_nombre: string | null;
   cliente_contacto_email: string | null;
   cliente_contacto_telefono: string | null;
@@ -113,16 +175,22 @@ function brandingDeEmpresa(empresa: EmpresaBranding): Branding {
     logo: empresa?.brand_logo_url ?? null,
     color: empresa?.brand_color ?? BRANDING_POR_DEFECTO.color,
     emailFrom: empresa?.email_from ?? null,
+    resendFromEmail: empresa?.resend_from_email ?? null,
     contactoEmail: empresa?.cliente_contacto_email ?? null,
     contactoNombre: empresa?.cliente_contacto_nombre ?? null,
     contactoTelefono: empresa?.cliente_contacto_telefono ?? null,
   };
 }
 
-/** Remitente con branding: usa el `email_from` de la empresa o el de pruebas de Resend. */
+/**
+ * Remitente con branding. Fase 10: manda el remitente verificado en Resend
+ * de la empresa (`resend_from_email`); si no, el `email_from` genérico y, en
+ * último término, el de pruebas de Resend.
+ */
 function remitenteDe(branding: Branding): string {
-  return branding.emailFrom
-    ? `${branding.nombre} <${branding.emailFrom}>`
+  const remitente = branding.resendFromEmail || branding.emailFrom;
+  return remitente
+    ? `${branding.nombre} <${remitente}>`
     : `${branding.nombre} <onboarding@resend.dev>`;
 }
 
@@ -134,10 +202,6 @@ function remitenteDe(branding: Branding): string {
  * no romper el cobro ni el webhook.
  */
 export async function enviarEmailConfirmacionReserva(reservaId: string): Promise<ResultadoEmail> {
-  if (!emailsConfigurados()) {
-    return { enviado: false, motivo: 'RESEND_API_KEY no configurada' };
-  }
-
   try {
     const admin = createAdminClient();
 
@@ -186,7 +250,7 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
       ? await admin
           .from('empresas')
           .select(
-            'nombre, email_from, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono'
+            'nombre, email_from, resend_from_email, resend_api_key, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono'
           )
           .eq('id', agenciaId)
           .maybeSingle()
@@ -218,8 +282,13 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
     });
 
     const remitente = remitenteDe(branding);
+    // Fase 10: cliente Resend por empresa (clave propia o respaldo global).
+    const resolucion = resolverResendEmpresa(empresa ?? null);
+    if (!resolucion.cliente) {
+      return { enviado: false, motivo: resolucion.motivo, destinatario: cliente.email };
+    }
 
-    const { data, error } = await resend().emails.send({
+    const { data, error } = await resolucion.cliente.emails.send({
       from: remitente,
       to: cliente.email,
       subject: `Booking confirmed · ${nombreBarco} · ${formatearFecha(reserva.fecha)}`,
@@ -271,10 +340,6 @@ export type DatosBienvenidaLead = {
  * `{ enviado: false, motivo }` y el alta del lead sigue su curso.
  */
 export async function enviarBienvenidaLead(datos: DatosBienvenidaLead): Promise<ResultadoEmail> {
-  if (!emailsConfigurados()) {
-    return { enviado: false, motivo: 'RESEND_API_KEY no configurada', destinatario: datos.email };
-  }
-
   const destinatario = (datos.email ?? '').trim();
   if (!destinatario) {
     return { enviado: false, motivo: 'El lead no tiene email' };
@@ -286,7 +351,7 @@ export async function enviarBienvenidaLead(datos: DatosBienvenidaLead): Promise<
     const { data: empresa } = await admin
       .from('empresas')
       .select(
-        'nombre, email_from, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono, whatsapp_comercial, plantilla_bienvenida_lead'
+        'nombre, email_from, resend_from_email, resend_api_key, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono, whatsapp_comercial, plantilla_bienvenida_lead'
       )
       .eq('id', datos.agenciaId)
       .maybeSingle();
@@ -327,7 +392,13 @@ export async function enviarBienvenidaLead(datos: DatosBienvenidaLead): Promise<
       .filter((linea) => linea !== null)
       .join('\n');
 
-    const { data, error } = await resend().emails.send(
+    // Fase 10: cliente Resend por empresa (clave propia o respaldo global).
+    const resolucion = resolverResendEmpresa(empresa ?? null);
+    if (!resolucion.cliente) {
+      return { enviado: false, motivo: resolucion.motivo, destinatario };
+    }
+
+    const { data, error } = await resolucion.cliente.emails.send(
       {
         from: remitenteDe(branding),
         to: destinatario,
@@ -375,6 +446,8 @@ type ContextoReservaArm = {
   clienteNombre: string;
   clienteEmail: string;
   branding: Branding;
+  /** API key Resend de la empresa emisora (cifrada); se descifra solo al enviar. */
+  resendApiKey: string | null;
   checkinUrl: string;
   saldoPendiente: number;
   propuestaId: string | null;
@@ -420,7 +493,7 @@ async function cargarContextoReservaArm(
     ? await admin
         .from('empresas')
         .select(
-          'nombre, email_from, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono'
+          'nombre, email_from, resend_from_email, resend_api_key, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono'
         )
         .eq('id', empresaBrandingId)
         .maybeSingle()
@@ -466,6 +539,7 @@ async function cargarContextoReservaArm(
       clienteNombre: [cliente.nombre, cliente.apellidos].filter(Boolean).join(' '),
       clienteEmail: cliente.email,
       branding: brandingDeEmpresa(empresa ?? null),
+      resendApiKey: empresa?.resend_api_key ?? null,
       checkinUrl: urlCheckin(reserva.checkin_token),
       saldoPendiente,
       propuestaId: reserva.proposal_id ?? null,
@@ -478,10 +552,6 @@ async function cargarContextoReservaArm(
  * a abonar en puerto y el pase QR de embarque.
  */
 export async function enviarRecordatorioPreCharter24h(reservaId: string): Promise<ResultadoEmail> {
-  if (!emailsConfigurados()) {
-    return { enviado: false, motivo: 'RESEND_API_KEY no configurada' };
-  }
-
   try {
     const { contexto, motivo } = await cargarContextoReservaArm(reservaId);
     if (!contexto) return { enviado: false, motivo };
@@ -495,7 +565,13 @@ export async function enviarRecordatorioPreCharter24h(reservaId: string): Promis
     }
 
     const html = plantillaRecordatorio(contexto);
-    const { data, error } = await resend().emails.send({
+    // Fase 10: cliente Resend por empresa (clave propia o respaldo global).
+    const resolucion = resolverResendEmpresa({ resend_api_key: contexto.resendApiKey });
+    if (!resolucion.cliente) {
+      return { enviado: false, motivo: resolucion.motivo, destinatario: contexto.clienteEmail };
+    }
+
+    const { data, error } = await resolucion.cliente.emails.send({
       from: remitenteDe(contexto.branding),
       to: contexto.clienteEmail,
       subject: `Your charter is tomorrow · ${contexto.barcoNombre} · ${formatearFecha(
@@ -533,10 +609,6 @@ export async function enviarRecordatorioPreCharter24h(reservaId: string): Promis
  * valorar la experiencia respondiendo al email o escribiendo a la agencia.
  */
 export async function enviarSeguimientoPostCharter24h(reservaId: string): Promise<ResultadoEmail> {
-  if (!emailsConfigurados()) {
-    return { enviado: false, motivo: 'RESEND_API_KEY no configurada' };
-  }
-
   try {
     const { contexto, motivo } = await cargarContextoReservaArm(reservaId);
     if (!contexto) return { enviado: false, motivo };
@@ -550,7 +622,13 @@ export async function enviarSeguimientoPostCharter24h(reservaId: string): Promis
     }
 
     const html = plantillaSeguimiento(contexto);
-    const { data, error } = await resend().emails.send({
+    // Fase 10: cliente Resend por empresa (clave propia o respaldo global).
+    const resolucion = resolverResendEmpresa({ resend_api_key: contexto.resendApiKey });
+    if (!resolucion.cliente) {
+      return { enviado: false, motivo: resolucion.motivo, destinatario: contexto.clienteEmail };
+    }
+
+    const { data, error } = await resolucion.cliente.emails.send({
       from: remitenteDe(contexto.branding),
       to: contexto.clienteEmail,
       subject: `Thank you for sailing with ${contexto.branding.nombre}`,

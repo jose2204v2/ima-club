@@ -215,6 +215,34 @@ body {
     linear-gradient(180deg, #071a2f 0%, #08203a 55%, #04121f 100%);
 }
 
+/* Tema por empresa (Fase 10): el shell inyecta --lux-sidebar/--lux-primary/
+   --lux-accent y data-lux-tema; sin variables se mantiene el tema de plataforma. */
+[data-lux-tema] .sidebar-lux {
+  background:
+    radial-gradient(520px 260px at 0% -10%, color-mix(in srgb, var(--lux-primary, #0284c7) 32%, transparent), transparent 62%),
+    radial-gradient(420px 260px at 110% 8%, color-mix(in srgb, var(--lux-accent, #c59b27) 20%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--lux-sidebar, #071a2f) 0%, color-mix(in srgb, var(--lux-sidebar, #071a2f) 82%, #ffffff) 55%, color-mix(in srgb, var(--lux-sidebar, #071a2f) 68%, #000000) 100%);
+}
+
+[data-lux-tema='solido_elevado'] .btn-lux {
+  background-image: linear-gradient(135deg, var(--lux-primary, #0284c7) 0%, color-mix(in srgb, var(--lux-primary, #0284c7) 78%, #ffffff) 100%);
+  box-shadow: 0 14px 30px -18px color-mix(in srgb, var(--lux-primary, #0284c7) 80%, transparent);
+}
+
+[data-lux-tema='compacto_ejecutivo'] .btn-lux {
+  background-image: linear-gradient(135deg, var(--lux-primary, #0284c7) 0%, color-mix(in srgb, var(--lux-primary, #0284c7) 85%, #000000) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+[data-lux-tema='compacto_ejecutivo'] .card-luxury {
+  padding: 1rem;
+}
+
+[data-lux-tema='solido_elevado'] .card-luxury {
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 2px 6px -4px rgba(7, 26, 47, 0.18), 0 18px 36px -28px rgba(7, 26, 47, 0.3);
+}
+
 /* Micro-animaciones y transiciones de estado */
 @keyframes fade-in-up {
   from {

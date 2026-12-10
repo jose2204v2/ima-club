@@ -124,6 +124,15 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 - [x] **Fase 9 — Personalización de captación y auditoría** — **completada** (2026-12-10): migración `0027` aplicada en BD (`empresas.captacion_visual` jsonb) y remates de UI cerrados: modal `PresentacionFlota` con `createPortal` a `document.body` (overlay `position: fixed; inset: 0; zIndex: 9998`, caja `w-full max-w-4xl max-h-[88vh]`), personalizador visual de captación en `/dashboard/config` (`DisenoCaptacion` + `app/actions/captacion.ts` + `utils/captacion-visual.ts`, con `npm run db:types` regenerado incluyendo `captacion_visual`) aplicado en `/inquire/[agenciaId]` (hero, galería, titular/subtítulo y paleta), pestaña **«Auditoría»** en `/dashboard/admin` con últimos registros de `public.registro_auditoria`, filtros por tabla/operación/usuario y comparativa `datos_anteriores` vs `datos_nuevos`. Variables de entorno incompletas documentadas en `.env.local`. Pendiente la prueba E2E del criterio §13 (tarjetas de test y webhook en Live Mode, ver §6.4 #7).
       **Ampliación (2026-12-10)**: el personalizador ya no pide URLs a mano — sube las imágenes directamente al bucket `barcos-media` con validación de Magic Bytes (hero, galería de hasta 8 fotos e imagen de cabecera de la propuesta), todo dentro del mismo jsonb `captacion_visual` (sin migración nueva). Nuevo bloque «Aplicar también en la página de propuesta y pago» con toggle, mensaje editorial e imagen propia opcional (si no hay, se reutiliza la Hero); al guardar se revalidan `/inquire/[agencia]`, `/dashboard/config` y `/client/[id]`. La página de propuesta/pago (`/client/[id]`) aplica ahora el diseño de la agencia creadora vía `resolverDisenoPropuesta()` + `PortalDiseno` (paleta, estilo de tarjeta, imagen de cabecera y mensaje; con el toggle apagado se conserva el diseño de plataforma y la lógica de pago no cambia). La tarjeta de Configuración incluye vista previa en vivo con pestañas «Formulario Captación» y «Página de Propuesta» (mock sin coste, sin guardar). Detalle en §6.2.
+- [x] **Fase 10 — Video en hero, Resend por empresa, WhatsApp en captación y tema
+      dashboard** — **completada** (2026-12-10): migración `0028`
+      (`empresas.resend_api_key`/`resend_from_email` y bucket `barcos-media` a
+      25 MB con MIME de vídeo), hero imagen/vídeo con previews mejoradas
+      (tarjeta del asesor y maqueta de carrusel), botón de WhatsApp directo en
+      el formulario público de captación y **tema de dashboard personalizable**
+      por empresa almacenado en `captacion_visual.tema_dashboard`. La API key
+      de Resend se guarda **cifrada AES-256-GCM** y nunca viaja al navegador.
+      Detalle en §6.2.
 - [x] **Mantenimiento — Limpieza ESLint/TypeScript en `app` y `utils`** —
       **completada** (2026-12-10): `npx tsc --noEmit` y `npx eslint app utils
       --format compact` sin errores ni avisos. Corregidos los 14
@@ -1570,6 +1579,81 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - Verificación: `npx tsc --noEmit` y `npx eslint app utils` con `EXIT=0` y
   `npm run build` con `BUILD_EXIT=0` / `EXIT=0`.
 
+
+**Fase 10 — Video en hero, Resend por empresa, WhatsApp en captación y tema dashboard (migración `0028`)**
+
+- `0028_fase10_video_hero_y_resend_por_empresa.sql`: `empresas.resend_api_key`
+  y `empresas.resend_from_email` (text, nullable); bucket `barcos-media`
+  ampliado a 25 MB (`26214400` bytes) con MIME
+  `image/jpeg|png|webp|avif|video/mp4|video/webm`. Tipos regenerados vía
+  `scripts/schema-snapshot.txt` + `npm run db:types`.
+- `utils/archivos-seguros.ts`: soporte `mp4`/`webm` (`TIPOS_HERO`,
+  `TIPOS_VIDEO`, `ES_VIDEO`); Magic Bytes MP4 (`ftyp` + marcas) y WEBM
+  (`1A 45 DF A3`); hero hasta 25 MB, propuesta y galería siguen en 5 MB.
+- **Resend por empresa**: `app/actions/empresa.ts` guarda la key **cifrada**
+  con `cifrarSecreto` (AES-256-GCM); campos Zod `resendApiKey` (máx 400),
+  `resendFromEmail` (email válido o vacío) y `eliminarResendKey`. 
+  `obtenerContactoAgencia` nunca expone la clave: solo devuelve
+  `resendFromEmail`, `tieneResendKey`, `resendKeyIlegible` y `origenResend`
+  (`agencia|entorno|sin_configurar`). `utils/emails.ts`:
+  `resolverResendEmpresa()` descifra solo en memoria, crea una instancia nueva
+  por envío y cae a `RESEND_API_KEY` global si la empresa no tiene key propia;
+  una key guardada pero ilegible (clave de cifrado rotada) **no** cae en
+  silencio a la global: devuelve motivo. Remitente con prioridad
+  `resend_from_email` > `email_from` > `onboarding@resend.dev`. Eliminadas las
+  puertas prematuras `emailsConfigurados()` en confirmación, bienvenida lead,
+  recordatorio 24 h y seguimiento post-charter;
+  `app/api/cron/arm-emails/route.ts` degrada por envío a
+  `{enviado:false,motivo}`. UI en
+  `app/dashboard/config/ContactoComercial.tsx`: sección «Correo Transaccional
+  (Resend)» con badge de origen, input de remitente, input password de clave,
+  nota de cifrado, checkbox «Borrar clave al guardar» y alerta si la clave
+  guardada es ilegible.
+- **Hero imagen/vídeo**: `utils/captacion-visual.ts` añade `HeroMediaTipo`,
+  `esUrlDeVideo()`, `resolverHeroMediaTipo()` (inferencia por extensión para
+  registros legacy sin `hero_media_tipo`), `hero_media_tipo` (defecto
+  `imagen`) y `DisenoPropuesta.cabeceraEsVideo` (imagen propia de propuesta =
+  siempre imagen; hero reutilizado = vídeo si tipo explícito o URL mp4/webm).
+  `app/actions/captacion.ts` persiste `hero_media_tipo: enum['imagen','video']`.
+  `DisenoCaptacion.tsx` generaliza la subida (`subirUnArchivo` con opciones;
+  hero acepta imagen/vídeo hasta `TAMANO_MAXIMO_HERO` 25 MB con `TIPOS_HERO`),
+  pestañas Imagen/Vídeo y preview con `<video autoPlay muted loop playsInline>`
+  o `<img>`; `eliminarHero` resetea a `imagen`. Render real en
+  `app/inquire/[agenciaId]/page.tsx` (`resolverHeroMediaTipo`) y en
+  `PortalCliente.tsx` (`DISENO_PLATAFORMA.cabeceraEsVideo:false`; fondo de
+  propuesta con `<video>` cuando `cabeceraEsVideo`).
+- **Previews mejoradas** en `DisenoCaptacion.tsx`: fondo de captación y de
+  propuesta con vídeo según tipo; botón WhatsApp en preview de captación
+  (placeholder `wa.me/34600000000`, `preventDefault`); tarjeta del asesor en
+  preview de propuesta y maqueta de carrusel (aspect 16/10, degradado,
+  controles `ChevronLeft/Right`, contador, puntos y miniaturas) reutilizando
+  la estructura de `CarruselBarcoLujo.tsx`.
+- **WhatsApp en captación (real)**: `whatsapp_comercial` se selecciona en
+  `inquire/[agenciaId]/page.tsx` y se pasa como prop a
+  `FormularioCaptacion.tsx`; botón «Contactar por WhatsApp directo» en el
+  formulario y en la confirmación (`https://wa.me/<solo dígitos>?text=...` con
+  nombre/personas/fecha interpolados; SVG `WhatsappIcono` reutilizado del
+  portal, lucide no incluye marcas).
+- **Tema dashboard personalizable**: `utils/tema-dashboard.ts` (paletas
+  `superyacht_clasico`, `mediterraneo_esmeralda`, `oceano_profundo`,
+  `borgona_lujo`, `personalizada`; estilos `editorial_cristal`,
+  `solido_elevado`, `compacto_ejecutivo`; `parsearTemaDashboard`,
+  `resolverTemaDashboard`, `coloresEfectivosTema`,
+  `variablesCssTemaDashboard` → `--lux-sidebar/--lux-primary/--lux-accent/--lux-tema-estilo`).
+  `guardarTemaDashboard` y `obtenerTemaDashboardActiva` en
+  `app/actions/captacion.ts` (Zod con `COLOR_RE`, exige empresa activa y
+  `contextoPuedeMutarFinanzas`, fusiona el jsonb `captacion_visual` sin pisar
+  claves previas al guardar `tema_dashboard`, revalida `/dashboard/config` y
+  `/dashboard`). UI `app/dashboard/config/TemaDashboardConfig.tsx` con preview
+  en vivo (sidebar/KPI/botón), montada en `config/page.tsx` tras
+  `DisenoCaptacion`; `app/dashboard/layout.tsx` lee `captacion_visual` de la
+  empresa activa y pasa `variablesTema` a `DashboardShell.tsx` (`style` +
+  `data-lux-tema` en la raíz); `globals.css` consume las vars en
+  `[data-lux-tema] .sidebar-lux` (con `color-mix`) y ajustes
+  `solido_elevado`/`compacto_ejecutivo` para `.btn-lux`/`.card-luxury`. Cualquier
+  fallo de lectura en el layout degrada al tema de plataforma.
+- Verificación: `npx tsc --noEmit` y `npx eslint app utils` con `EXIT=0`;
+  `npm run build` con `EXIT=0`.
 
 ### 6.3 Módulos en progreso (WIP)
 

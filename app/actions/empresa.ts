@@ -14,7 +14,7 @@ import {
 import { asegurarMembresia, crearOEncontrarUsuario, rolDesdePuesto } from '@/utils/altas';
 import { esTelefonoInternacionalValido, limpiarTelefono } from '@/utils/telefonos';
 import { resolverCredencialesMeta } from '@/utils/meta-whatsapp';
-import { cifrarSecreto } from '@/utils/crypto';
+import { cifrarSecreto, descifrarSecretoSeguro } from '@/utils/crypto';
 import { validarPasswordSegura } from '@/utils/passwords';
 import type { ResultadoAccion } from '@/utils/operacion';
 
@@ -588,6 +588,26 @@ const contactoAgenciaSchema = z.object({
     .default(''),
   /** Borra el token guardado (para desconectar la API de Meta). */
   eliminarMetaToken: z.boolean().optional().default(false),
+  // Resend por empresa (Fase 10). La API key se guarda **cifrada** y nunca
+  // vuelve al navegador; el remitente verificado manda sobre `email_from`.
+  resendApiKey: z
+    .string()
+    .trim()
+    .max(400, 'La API key de Resend es demasiado larga')
+    .optional()
+    .default(''),
+  resendFromEmail: z
+    .string()
+    .trim()
+    .max(320, 'El remitente de Resend es demasiado largo')
+    .refine(
+      (valor) => valor === '' || /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(valor),
+      'Escribe un email remitente válido (p. ej. reservas@tuagencia.com)'
+    )
+    .optional()
+    .default(''),
+  /** Borra la API key guardada (vuelve a la clave global del entorno). */
+  eliminarResendKey: z.boolean().optional().default(false),
 });
 
 export type ContactoAgenciaInput = z.input<typeof contactoAgenciaSchema>;
@@ -651,6 +671,26 @@ export async function guardarContactoAgencia(
     }
   }
 
+  // Fase 10: la API key de Resend se guarda **cifrada** igual que el token de
+  // Meta. Si el servidor no tiene clave de cifrado se avisa en vez de guardar
+  // el secreto en claro.
+  const resendKey = parsed.data.resendApiKey.trim();
+  const resendFromEmail = parsed.data.resendFromEmail.trim();
+  let resendKeyCifrada: string | null = null;
+  if (resendKey !== '') {
+    try {
+      resendKeyCifrada = cifrarSecreto(resendKey);
+    } catch (fallo) {
+      return {
+        ok: false,
+        error:
+          fallo instanceof Error
+            ? fallo.message
+            : 'No se pudo cifrar la API key de Resend en el servidor.',
+      };
+    }
+  }
+
   const supabase = await createClient();
   const { error } = await supabase
     .from('empresas')
@@ -664,6 +704,11 @@ export async function guardarContactoAgencia(
       // pegar el secreto.
       ...(metaTokenCifrado ? { meta_whatsapp_token: metaTokenCifrado } : {}),
       ...(parsed.data.eliminarMetaToken ? { meta_whatsapp_token: null } : {}),
+      // Resend (Fase 10): la key solo se sobrescribe cuando la agencia escribe
+      // una nueva (cifrada); el remitente se guarda tal cual (NULL si vacío).
+      resend_from_email: resendFromEmail === '' ? null : resendFromEmail,
+      ...(resendKeyCifrada ? { resend_api_key: resendKeyCifrada } : {}),
+      ...(parsed.data.eliminarResendKey ? { resend_api_key: null } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq('id', empresa.empresaId);
@@ -693,6 +738,14 @@ export type ContactoAgenciaActual = {
   tokenIlegibleMeta: boolean;
   /** De dónde saldrán las credenciales al enviar el WhatsApp de bienvenida. */
   origenCredencialesMeta: 'agencia' | 'entorno' | 'sin_configurar';
+  // Resend por empresa (Fase 10). La key **nunca** viaja al navegador.
+  resendFromEmail: string | null;
+  /** ¿Hay API key de Resend guardada (cifrada)? */
+  tieneResendKey: boolean;
+  /** La key guardada no se pudo descifrar (clave de cifrado rotada). */
+  resendKeyIlegible: boolean;
+  /** De dónde saldrá la API key al enviar el correo transaccional. */
+  origenResend: 'agencia' | 'entorno' | 'sin_configurar';
 };
 
 /**
@@ -716,7 +769,7 @@ export async function obtenerContactoAgencia(): Promise<ResultadoAccion<Contacto
   const { data, error } = await supabase
     .from('empresas')
     .select(
-      'nombre, whatsapp_comercial, plantilla_bienvenida_lead, meta_phone_number_id, meta_whatsapp_token, meta_template_bienvenida'
+      'nombre, whatsapp_comercial, plantilla_bienvenida_lead, meta_phone_number_id, meta_whatsapp_token, meta_template_bienvenida, resend_api_key, resend_from_email'
     )
     .eq('id', empresa.empresaId)
     .maybeSingle();
@@ -727,6 +780,19 @@ export async function obtenerContactoAgencia(): Promise<ResultadoAccion<Contacto
     meta_phone_number_id: data?.meta_phone_number_id ?? null,
     meta_whatsapp_token: data?.meta_whatsapp_token ?? null,
   });
+
+  // Resend (Fase 10): la key guardada se descifra **solo en el servidor** para
+  // saber si es legible; al navegador solo viaja `tieneResendKey` + el origen.
+  const resendGuardada = data?.resend_api_key?.trim() || null;
+  const resendDescifrada = resendGuardada ? descifrarSecretoSeguro(resendGuardada) : null;
+  const resendKeyIlegible = Boolean(resendGuardada) && resendDescifrada === null;
+  const origenResend: ContactoAgenciaActual['origenResend'] = resendDescifrada
+    ? 'agencia'
+    : resendKeyIlegible
+      ? 'sin_configurar'
+      : process.env.RESEND_API_KEY
+        ? 'entorno'
+        : 'sin_configurar';
 
   return {
     ok: true,
@@ -740,6 +806,10 @@ export async function obtenerContactoAgencia(): Promise<ResultadoAccion<Contacto
       tieneMetaToken: Boolean(data?.meta_whatsapp_token),
       tokenIlegibleMeta: credenciales.tokenIlegible,
       origenCredencialesMeta: credenciales.origen,
+      resendFromEmail: data?.resend_from_email ?? null,
+      tieneResendKey: Boolean(resendGuardada),
+      resendKeyIlegible,
+      origenResend,
     },
   };
 }

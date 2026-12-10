@@ -35,6 +35,7 @@ const DISENO_PLATAFORMA: PortalDiseno = {
   estiloTarjeta: 'cristal',
   imagenCabecera: null,
   mensajeCabecera: 'Tu propuesta de charter exclusivo',
+  cabeceraEsVideo: false,
 };
 
 /**
@@ -132,13 +133,27 @@ export default function PortalCliente({
       {/* Imagen de cabecera/ambiente de la agencia (ampliación Fase 9) */}
       {aplicarDiseno && disenoEfectivo.imagenCabecera ? (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={disenoEfectivo.imagenCabecera}
-            alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
-            aria-hidden="true"
-          />
+          {disenoEfectivo.cabeceraEsVideo ? (
+            <video
+              src={disenoEfectivo.imagenCabecera}
+              autoPlay
+              muted
+              loop
+              playsInline
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
+            />
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={disenoEfectivo.imagenCabecera}
+                alt=""
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
+                aria-hidden="true"
+              />
+            </>
+          )}
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-lux-ivory/60" aria-hidden="true" />
         </>
       ) : null}

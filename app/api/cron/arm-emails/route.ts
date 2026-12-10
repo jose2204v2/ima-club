@@ -4,7 +4,6 @@ import type { Database } from '@/utils/database.types';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import {
-  emailsConfigurados,
   enviarRecordatorioPreCharter24h,
   enviarSeguimientoPostCharter24h,
   type ResultadoEmail,
@@ -156,12 +155,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: 'No autorizado' }, { status: 401 });
   }
 
-  if (!emailsConfigurados()) {
-    return NextResponse.json(
-      { ok: false, motivo: 'RESEND_API_KEY no configurada: no se envían correos ARM.' },
-      { status: 200 }
-    );
-  }
+  // Fase 10: ya no se exige la clave global del entorno. Cada envío resuelve
+  // la clave de su empresa (propia o respaldo global) y degradando a
+  // `{ enviado: false, motivo }` si ninguna está configurada.
 
   try {
     const admin = createAdminClient();

@@ -1,5 +1,7 @@
 import { obtenerContextoConGuard } from '@/app/actions/sesion';
 import DashboardShell from './components/DashboardShell';
+import { createClient } from '@/utils/server';
+import { resolverTemaDashboard, variablesCssTemaDashboard } from '@/utils/tema-dashboard';
 
 /**
  * Layout del dashboard: resuelve el contexto multiempresa en el servidor
@@ -14,5 +16,31 @@ import DashboardShell from './components/DashboardShell';
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const contexto = await obtenerContextoConGuard();
 
-  return <DashboardShell contexto={contexto}>{children}</DashboardShell>;
+  // Fase 10: tema visual por empresa (variables CSS del shell). Se lee el
+  // jsonb de la empresa activa; cualquier fallo degrada al tema por defecto.
+  let variablesTema: Record<string, string> | undefined;
+  const empresaId = contexto.empresaActiva?.empresaId ?? contexto.empresaActivaId;
+  if (empresaId) {
+    try {
+      const supabase = await createClient();
+      const { data } = await supabase
+        .from('empresas')
+        .select('captacion_visual')
+        .eq('id', empresaId)
+        .maybeSingle();
+      if (data) {
+        variablesTema = variablesCssTemaDashboard(
+          resolverTemaDashboard(data.captacion_visual ?? {})
+        );
+      }
+    } catch {
+      variablesTema = undefined;
+    }
+  }
+
+  return (
+    <DashboardShell contexto={contexto} variablesTema={variablesTema}>
+      {children}
+    </DashboardShell>
+  );
 }

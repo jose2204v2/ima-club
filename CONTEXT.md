@@ -122,6 +122,7 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       con mayúscula, minúscula y número** (más lista negra de filtradas). Detalle
       en §6.2 y deuda restante en §6.6.
 
+- [x] **Fase 9 — Personalización de captación y auditoría** — **completada** (2026-12-10): migración `0027` (captación personalizada por agencia y auditoría de automatizaciones) y archivos de Fase 9 en el repo; variables de entorno incompletas documentadas en `.env.local`. Pendiente la prueba E2E del criterio §13 (tarjetas de test y webhook en Live Mode, ver §6.4 #7).
 ### 6.2 Módulos ya implementados
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)

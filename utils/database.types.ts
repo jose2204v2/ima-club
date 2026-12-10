@@ -305,6 +305,9 @@ export type Database = {
           consentimiento_rgpd: boolean | null
           created_at: string | null
           agencia_propietaria_id: string | null
+          proveniencia: string | null
+          proveniencia_detalle: string | null
+          referido_por: string | null
         }
         Insert: {
           id?: string
@@ -317,6 +320,9 @@ export type Database = {
           consentimiento_rgpd?: boolean | null
           created_at?: string | null
           agencia_propietaria_id?: string | null
+          proveniencia?: string | null
+          proveniencia_detalle?: string | null
+          referido_por?: string | null
         }
         Update: {
           id?: string
@@ -329,6 +335,9 @@ export type Database = {
           consentimiento_rgpd?: boolean | null
           created_at?: string | null
           agencia_propietaria_id?: string | null
+          proveniencia?: string | null
+          proveniencia_detalle?: string | null
+          referido_por?: string | null
         }
         Relationships: [
           {
@@ -745,6 +754,9 @@ export type Database = {
           updated_at: string
           whatsapp_comercial: string | null
           plantilla_bienvenida_lead: string | null
+          meta_phone_number_id: string | null
+          meta_whatsapp_token: string | null
+          meta_template_bienvenida: string | null
         }
         Insert: {
           id?: string
@@ -765,6 +777,9 @@ export type Database = {
           updated_at?: string
           whatsapp_comercial?: string | null
           plantilla_bienvenida_lead?: string | null
+          meta_phone_number_id?: string | null
+          meta_whatsapp_token?: string | null
+          meta_template_bienvenida?: string | null
         }
         Update: {
           id?: string
@@ -785,6 +800,9 @@ export type Database = {
           updated_at?: string
           whatsapp_comercial?: string | null
           plantilla_bienvenida_lead?: string | null
+          meta_phone_number_id?: string | null
+          meta_whatsapp_token?: string | null
+          meta_template_bienvenida?: string | null
         }
         Relationships: []
       }
@@ -965,6 +983,9 @@ export type Database = {
           personas: string | null
           fecha: string | null
           duracion: string | null
+          proveniencia: string | null
+          proveniencia_detalle: string | null
+          referido_por: string | null
         }
         Insert: {
           id?: string
@@ -983,6 +1004,9 @@ export type Database = {
           personas?: string | null
           fecha?: string | null
           duracion?: string | null
+          proveniencia?: string | null
+          proveniencia_detalle?: string | null
+          referido_por?: string | null
         }
         Update: {
           id?: string
@@ -1001,6 +1025,9 @@ export type Database = {
           personas?: string | null
           fecha?: string | null
           duracion?: string | null
+          proveniencia?: string | null
+          proveniencia_detalle?: string | null
+          referido_por?: string | null
         }
         Relationships: [
           {

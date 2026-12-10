@@ -338,7 +338,9 @@ export async function convertirLeadAPropuesta(
   const supabase = await createClient();
   const { data: lead, error: leadError } = await supabase
     .from('leads')
-    .select('id, agencia_id, client_id, first_name, last_name, email, phone, source, status')
+    .select(
+      'id, agencia_id, client_id, first_name, last_name, email, phone, source, status, proveniencia, proveniencia_detalle, referido_por'
+    )
     .eq('id', parsed.data.leadId)
     .maybeSingle();
 
@@ -356,14 +358,23 @@ export async function convertirLeadAPropuesta(
   // 1. Cliente: el ya vinculado al lead o el que coincida por email en la agencia.
   let clienteId = lead.client_id ?? null;
   let aviso: string | null = null;
+  let clienteExistente: {
+    id: string;
+    proveniencia: string | null;
+    proveniencia_detalle: string | null;
+    referido_por: string | null;
+  } | null = null;
 
   if (!clienteId && lead.email) {
     const { data: existente } = await supabase
       .from('clientes')
-      .select('id')
+      .select('id, proveniencia, proveniencia_detalle, referido_por')
       .eq('email', lead.email)
       .maybeSingle();
-    if (existente) clienteId = existente.id;
+    if (existente) {
+      clienteId = existente.id;
+      clienteExistente = existente;
+    }
   }
 
   if (!clienteId) {
@@ -376,9 +387,40 @@ export async function convertirLeadAPropuesta(
       telefono: normalizarTelefono(lead.phone),
       // El formulario público recoge el consentimiento de forma explícita.
       consentimientoRgpd: lead.source === 'formulario_web',
+      // Bloque 3: el cliente hereda cómo nos conoció y quién lo refirió.
+      proveniencia: lead.proveniencia ?? '',
+      provenienciaDetalle: lead.proveniencia_detalle ?? '',
+      referidoPor: lead.referido_por ?? '',
     });
     if (!creado.ok) return { ok: false, error: `No se pudo crear el cliente: ${creado.error}` };
     clienteId = creado.data.clienteId;
+  } else if (clienteExistente && lead.proveniencia) {
+    // Cliente ya existente: se completa la proveniencia que falte, sin
+    // sobrescribir lo que la agencia ya haya corregido a mano.
+    const cambios: {
+      proveniencia?: string;
+      proveniencia_detalle?: string | null;
+      referido_por?: string | null;
+    } = {};
+
+    if (!clienteExistente.proveniencia) cambios.proveniencia = lead.proveniencia;
+    if (!clienteExistente.proveniencia_detalle && lead.proveniencia_detalle) {
+      cambios.proveniencia_detalle = lead.proveniencia_detalle;
+    }
+    if (!clienteExistente.referido_por && lead.referido_por) {
+      cambios.referido_por = lead.referido_por;
+    }
+
+    if (Object.keys(cambios).length > 0) {
+      const { error: herenciaError } = await supabase
+        .from('clientes')
+        .update(cambios)
+        .eq('id', clienteExistente.id);
+
+      if (herenciaError) {
+        console.error('Herencia de proveniencia al cliente:', herenciaError.message);
+      }
+    }
   }
 
   // 2. Propuesta: precio base del barco + margen de agencia (v3 §5.2 paso 2).

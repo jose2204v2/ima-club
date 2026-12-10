@@ -2,14 +2,14 @@
 
 import { useEffect, useState, useMemo } from "react";
 import { createClient } from "@/utils/client";
-import { crearLead } from "@/app/actions/registros";
+import { actualizarLeadCRM, crearLead } from "@/app/actions/registros";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import type { Database } from "@/utils/database.types";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus, Sparkles, Trash2, X,
-  Target, Phone, Mail, Copy, Link2, ExternalLink, ArrowRight,
+  Target, Phone, Mail, Copy, Link2, ExternalLink, ArrowRight, Pencil, Check,
 } from "lucide-react";
 import ConvertirPropuestaDrawer from "./components/ConvertirPropuestaDrawer";
 import PageHeaderNautico from "../components/PageHeaderNautico";
@@ -20,6 +20,12 @@ import {
   componerTelefono,
   type PrefijoTelefono,
 } from "@/utils/telefonos";
+import {
+  PROVENIENCIAS,
+  provenienciaLegible,
+  requiereDetalleProveniencia,
+  type Proveniencia,
+} from "@/utils/proveniencia";
 
 type Lead = Database["public"]["Tables"]["leads"]["Row"];
 
@@ -59,7 +65,9 @@ export default function LeadsPage() {
   // Teléfono internacional: prefijo elegido + número nacional (Fase 4).
   const [phonePrefijo, setPhonePrefijo] = useState<PrefijoTelefono>(PREFIJO_TELEFONO_POR_DEFECTO);
   const [phone, setPhone] = useState("");
-  const [source, setSource] = useState("Instagram");
+  const [proveniencia, setProveniencia] = useState<string>("Instagram");
+  const [provenienciaDetalle, setProvenienciaDetalle] = useState("");
+  const [referidoPor, setReferidoPor] = useState("");
   const [budget, setBudget] = useState("");
   const [personas, setPersonas] = useState("");
   const [fecha, setFecha] = useState("");
@@ -70,6 +78,13 @@ export default function LeadsPage() {
   const [contexto, setContexto] = useState<ContextoSesion | null>(null);
   const [origen, setOrigen] = useState("");
   const [leadAConvertir, setLeadAConvertir] = useState<Lead | null>(null);
+
+  // Edición de proveniencia y referido del lead (Bloque 3 de la Fase 7)
+  const [leadEditando, setLeadEditando] = useState<Lead | null>(null);
+  const [editProveniencia, setEditProveniencia] = useState("");
+  const [editProvenienciaDetalle, setEditProvenienciaDetalle] = useState("");
+  const [editReferidoPor, setEditReferidoPor] = useState("");
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
 
   // Modal IA Análisis
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
@@ -116,17 +131,21 @@ export default function LeadsPage() {
       apellidos: lastName,
       email,
       telefono: componerTelefono(phonePrefijo, phone),
-      origen: source,
+      origen: proveniencia,
       presupuesto: budget ? Number(budget) : null,
       personas,
       fecha: fecha || null,
       duracion,
+      proveniencia: proveniencia as Proveniencia,
+      provenienciaDetalle,
+      referidoPor,
     });
 
     if (resultado.ok) {
       setFirstName(""); setLastName(""); setEmail(""); setPhone("");
       setPhonePrefijo(PREFIJO_TELEFONO_POR_DEFECTO);
       setBudget(""); setPersonas(""); setFecha(""); setDuracion("");
+      setProveniencia("Instagram"); setProvenienciaDetalle(""); setReferidoPor("");
       setIsModalOpen(false);
       await fetchLeads();
       toast.success("Lead creado con éxito"); 
@@ -134,6 +153,38 @@ export default function LeadsPage() {
       toast.error("Error al crear lead: " + resultado.error); 
     }
     setSaving(false);
+  };
+
+  /** Abre la edición de proveniencia y referido de un lead del CRM. */
+  const abrirEdicionProveniencia = (lead: Lead) => {
+    setLeadEditando(lead);
+    setEditProveniencia(lead.proveniencia ?? "");
+    setEditProvenienciaDetalle(lead.proveniencia_detalle ?? "");
+    setEditReferidoPor(lead.referido_por ?? "");
+  };
+
+  /** Guarda la proveniencia y el referido del lead (Server Action con Zod). */
+  const guardarProvenienciaLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!leadEditando) return;
+
+    setGuardandoEdicion(true);
+    const resultado = await actualizarLeadCRM({
+      leadId: leadEditando.id,
+      proveniencia: editProveniencia as Proveniencia,
+      provenienciaDetalle: editProvenienciaDetalle,
+      referidoPor: editReferidoPor,
+    });
+    setGuardandoEdicion(false);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success("Proveniencia y referido actualizados");
+    setLeadEditando(null);
+    await fetchLeads();
   };
 
   const handleDeleteLead = async (id: string) => {
@@ -282,9 +333,18 @@ export default function LeadsPage() {
                           <span className="min-w-0 truncate">
                             {lead.first_name} {lead.last_name}
                           </span>
-                          {lead.source ? (
+                          {provenienciaLegible(lead.proveniencia, lead.proveniencia_detalle) ? (
+                            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-lux-turquoise/40 bg-lux-turquoise/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-lux-sea">
+                              {provenienciaLegible(lead.proveniencia, lead.proveniencia_detalle)}
+                            </span>
+                          ) : lead.source ? (
                             <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-slate-900/10 bg-slate-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                               {lead.source}
+                            </span>
+                          ) : null}
+                          {lead.referido_por ? (
+                            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-lux-champagne">
+                              Ref. {lead.referido_por}
                             </span>
                           ) : null}
                         </div>
@@ -329,6 +389,9 @@ export default function LeadsPage() {
                             </button>
                           </>
                         )}
+                        <button onClick={() => abrirEdicionProveniencia(lead)} className="text-lux-sea hover:text-lux-turquoise bg-lux-turquoise/10 hover:bg-lux-turquoise/20 p-2 rounded-md transition-colors" title="Editar proveniencia y referido">
+                          <Pencil size={16} />
+                        </button>
                         <button onClick={() => handleDeleteLead(lead.id)} className="text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 p-2 rounded-md transition-colors" title="Eliminar">
                           <Trash2 size={16} />
                         </button>
@@ -393,14 +456,110 @@ export default function LeadsPage() {
                   <option value="10:00-17:00 (Full Day Mañana)" className="bg-slate-800">Día Completo (7h)</option>
                 </select>
               </div>
-              <select value={source} onChange={e => setSource(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none">
-                <option value="Instagram" className="bg-slate-800">Instagram</option>
-                <option value="Web" className="bg-slate-800">Página Web</option>
-                <option value="WhatsApp" className="bg-slate-800">WhatsApp</option>
-              </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">¿Cómo nos conoció?</label>
+                  <select value={proveniencia} onChange={e => setProveniencia(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none">
+                    {PROVENIENCIAS.map((opcion) => (
+                      <option key={opcion.valor} value={opcion.valor} className="bg-slate-800">
+                        {opcion.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Referido por</label>
+                  <input
+                    type="text"
+                    value={referidoPor}
+                    onChange={e => setReferidoPor(e.target.value)}
+                    maxLength={120}
+                    placeholder="Amigo, concierge, agencia…"
+                    className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none"
+                  />
+                </div>
+              </div>
+              {requiereDetalleProveniencia(proveniencia) && (
+                <input
+                  type="text"
+                  required
+                  value={provenienciaDetalle}
+                  onChange={e => setProvenienciaDetalle(e.target.value)}
+                  maxLength={180}
+                  placeholder="Especifica cómo nos conoció (feria, revista, evento…)"
+                  className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none"
+                />
+              )}
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>
                 <button type="submit" disabled={saving} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all disabled:opacity-50 order-1 sm:order-2">{saving ? "Guardando..." : "Guardar Lead"}</button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
+
+      {/* MODAL: PROVENIENCIA Y REFERIDO DEL LEAD (Bloque 3 de la Fase 7) */}
+      {leadEditando && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#0f172a]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="flex justify-between items-center p-6 border-b border-white/10">
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold text-white">Proveniencia y referido</h2>
+                <p className="mt-1 truncate text-xs text-slate-400">
+                  {leadEditando.first_name} {leadEditando.last_name}
+                </p>
+              </div>
+              <button onClick={() => setLeadEditando(null)} className="text-slate-400 hover:text-white transition-colors" aria-label="Cerrar"><X size={20} /></button>
+            </div>
+            <form onSubmit={guardarProvenienciaLead} className="p-6 space-y-4">
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">¿Cómo nos conoció?</label>
+                <select
+                  value={editProveniencia}
+                  onChange={e => setEditProveniencia(e.target.value)}
+                  className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none"
+                >
+                  <option value="" className="bg-slate-800">Sin dato</option>
+                  {PROVENIENCIAS.map((opcion) => (
+                    <option key={opcion.valor} value={opcion.valor} className="bg-slate-800">
+                      {opcion.etiqueta}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {requiereDetalleProveniencia(editProveniencia) && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Detalle del canal «Otro»</label>
+                  <input
+                    type="text"
+                    value={editProvenienciaDetalle}
+                    onChange={e => setEditProvenienciaDetalle(e.target.value)}
+                    maxLength={180}
+                    placeholder="Feria, revista, evento privado…"
+                    className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Referido por</label>
+                <input
+                  type="text"
+                  value={editReferidoPor}
+                  onChange={e => setEditReferidoPor(e.target.value)}
+                  maxLength={120}
+                  placeholder="Amigo, concierge, agencia colaboradora…"
+                  className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none"
+                />
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                <button type="button" onClick={() => setLeadEditando(null)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>
+                <button type="submit" disabled={guardandoEdicion} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all disabled:opacity-50 order-1 sm:order-2 inline-flex items-center justify-center gap-2">
+                  {guardandoEdicion ? "Guardando..." : (<><Check size={16} /> Guardar</>)}
+                </button>
               </div>
             </form>
           </motion.div>

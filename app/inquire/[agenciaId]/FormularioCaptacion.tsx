@@ -5,6 +5,11 @@ import { Anchor, CheckCircle2, LoaderCircle, Send } from 'lucide-react';
 import { enviarSolicitudLead } from './actions';
 import { FRANJAS_PREFERIDAS } from '@/utils/leads';
 import {
+  PROVENIENCIAS,
+  requiereDetalleProveniencia,
+  type Proveniencia,
+} from '@/utils/proveniencia';
+import {
   PREFIJOS_TELEFONO,
   PREFIJO_TELEFONO_POR_DEFECTO,
   componerTelefono,
@@ -43,6 +48,10 @@ export default function FormularioCaptacion({
   const [personas, setPersonas] = useState('2');
   const [franja, setFranja] = useState<string>('Full Day');
   const [notas, setNotas] = useState('');
+  // Bloque 3: ¿cómo nos conociste? + quién te ha referido.
+  const [proveniencia, setProveniencia] = useState('');
+  const [provenienciaDetalle, setProvenienciaDetalle] = useState('');
+  const [referidoPor, setReferidoPor] = useState('');
   const [trampa, setTrampa] = useState('');
   const [consentimiento, setConsentimiento] = useState(false);
 
@@ -72,6 +81,9 @@ export default function FormularioCaptacion({
       personas: Number(personas) || 1,
       franja: franja as (typeof FRANJAS_PREFERIDAS)[number]['valor'],
       notas,
+      proveniencia: proveniencia as Proveniencia,
+      provenienciaDetalle,
+      referidoPor,
       trampa,
     });
 
@@ -223,6 +235,70 @@ export default function FormularioCaptacion({
           </select>
         </div>
       </div>
+
+      {/* Bloque 3: ¿cómo nos conociste? y quién te ha referido */}
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div>
+          <label className={LABEL} htmlFor="proveniencia">
+            ¿Cómo nos conociste?
+          </label>
+          <select
+            id="proveniencia"
+            required
+            value={proveniencia}
+            onChange={(e) => setProveniencia(e.target.value)}
+            className={CAMPO}
+          >
+            <option value="" disabled>
+              Elige una opción
+            </option>
+            {PROVENIENCIAS.map((opcion) => (
+              <option key={opcion.valor} value={opcion.valor}>
+                {opcion.etiqueta}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {PROVENIENCIAS.find((opcion) => opcion.valor === proveniencia)?.detalle ??
+              'Nos ayuda a preparar mejor tu propuesta.'}
+          </p>
+        </div>
+
+        <div>
+          <label className={LABEL} htmlFor="referido-por">
+            Referido por
+          </label>
+          <input
+            id="referido-por"
+            value={referidoPor}
+            onChange={(e) => setReferidoPor(e.target.value)}
+            maxLength={120}
+            placeholder="Nombre de quien te recomienda"
+            className={CAMPO}
+          />
+          <p className="mt-1 text-[11px] text-slate-500">
+            Opcional: un amigo, el concierge de tu hotel o una agencia colaboradora.
+          </p>
+        </div>
+      </div>
+
+      {requiereDetalleProveniencia(proveniencia) && (
+        <div className="mt-4">
+          <label className={LABEL} htmlFor="proveniencia-detalle">
+            Cuéntanos cómo nos conociste
+          </label>
+          <input
+            id="proveniencia-detalle"
+            required
+            value={provenienciaDetalle}
+            onChange={(e) => setProvenienciaDetalle(e.target.value)}
+            maxLength={180}
+            placeholder="Feria náutica, revista, evento privado…"
+            className={CAMPO}
+          />
+        </div>
+      )}
+
       <div className="mt-4">
         <label className={LABEL} htmlFor="notas">
           Notas y preferencias

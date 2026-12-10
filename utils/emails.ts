@@ -2,6 +2,8 @@ import 'server-only';
 
 import { Resend } from 'resend';
 import { createAdminClient } from '@/utils/supabase-admin';
+import { renderizarPlantillaBienvenida } from '@/utils/leads';
+import { etiquetaProveniencia } from '@/utils/proveniencia';
 
 /**
  * Emails transaccionales con Resend y branding de la empresa emisora (v3 §11).
@@ -240,6 +242,111 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
     return {
       enviado: false,
       motivo: error instanceof Error ? error.message : 'Error desconocido al enviar el email',
+    };
+  }
+}
+
+/** Datos del alta de un lead para la bienvenida inmediata (Bloque 3). */
+export type DatosBienvenidaLead = {
+  leadId: string;
+  agenciaId: string;
+  nombre: string;
+  email: string;
+  telefono?: string | null;
+  personas?: number | null;
+  fecha?: string | null;
+  franja?: string | null;
+  proveniencia?: string | null;
+  provenienciaDetalle?: string | null;
+  referidoPor?: string | null;
+};
+
+/**
+ * Email de agradecimiento inmediato al lead recién captado (Bloque 3).
+ *
+ * Se dispara en paralelo con el WhatsApp de bienvenida desde
+ * `enviarSolicitudLead` y usa `empresas.plantilla_bienvenida_lead` (la misma que
+ * la agencia edita en `/dashboard/config`) o una plantilla elegante por defecto.
+ * Idempotente por `idempotencyKey` y nunca lanza: sin `RESEND_API_KEY` devuelve
+ * `{ enviado: false, motivo }` y el alta del lead sigue su curso.
+ */
+export async function enviarBienvenidaLead(datos: DatosBienvenidaLead): Promise<ResultadoEmail> {
+  if (!emailsConfigurados()) {
+    return { enviado: false, motivo: 'RESEND_API_KEY no configurada', destinatario: datos.email };
+  }
+
+  const destinatario = (datos.email ?? '').trim();
+  if (!destinatario) {
+    return { enviado: false, motivo: 'El lead no tiene email' };
+  }
+
+  try {
+    const admin = createAdminClient();
+
+    const { data: empresa } = await admin
+      .from('empresas')
+      .select(
+        'nombre, email_from, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono, whatsapp_comercial, plantilla_bienvenida_lead'
+      )
+      .eq('id', datos.agenciaId)
+      .maybeSingle();
+
+    const branding = brandingDeEmpresa(empresa ?? null);
+    const nombreAgente = empresa?.cliente_contacto_nombre ?? null;
+
+    const mensaje = renderizarPlantillaBienvenida(empresa?.plantilla_bienvenida_lead, {
+      nombre: datos.nombre,
+      barco: null,
+      fecha: datos.fecha ? formatearFecha(datos.fecha) : null,
+      agencia: empresa?.nombre ?? branding.nombre,
+    });
+
+    const html = plantillaBienvenidaLead({
+      branding,
+      nombre: datos.nombre,
+      mensaje,
+      fecha: datos.fecha,
+      franja: datos.franja,
+      personas: datos.personas,
+      proveniencia: datos.proveniencia,
+      provenienciaDetalle: datos.provenienciaDetalle,
+      referidoPor: datos.referidoPor,
+      whatsapp: empresa?.whatsapp_comercial ?? null,
+      agente: nombreAgente,
+    });
+
+    const texto = [
+      mensaje,
+      '',
+      datos.fecha ? `Fecha deseada: ${formatearFecha(datos.fecha)}` : null,
+      datos.franja ? `Franja preferida: ${datos.franja}` : null,
+      datos.personas ? `Invitados: ${datos.personas}` : null,
+      '',
+      `Nos vemos en Ibiza. ${branding.nombre}`,
+    ]
+      .filter((linea) => linea !== null)
+      .join('\n');
+
+    const { data, error } = await resend().emails.send(
+      {
+        from: remitenteDe(branding),
+        to: destinatario,
+        subject: `Gracias por tu solicitud · ${branding.nombre}`,
+        html,
+        text: texto,
+      },
+      { idempotencyKey: `bienvenida-lead/${datos.leadId}` }
+    );
+
+    if (error) return { enviado: false, motivo: error.message, destinatario };
+
+    return { enviado: true, id: data?.id ?? null, destinatario };
+  } catch (error) {
+    return {
+      enviado: false,
+      motivo:
+        error instanceof Error ? error.message : 'Error desconocido al enviar la bienvenida',
+      destinatario,
     };
   }
 }
@@ -712,6 +819,135 @@ function plantillaRecordatorio(datos: ContextoReservaArm): string {
               </td>
             </tr>
             ${pieEmail(branding, 'You are receiving this reminder because you have a confirmed charter')}
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+/** Filas de resumen de la solicitud del lead (solo las que tienen dato). */
+function filasSolicitudLead(datos: {
+  fecha?: string | null;
+  franja?: string | null;
+  personas?: number | null;
+  proveniencia?: string | null;
+  provenienciaDetalle?: string | null;
+  referidoPor?: string | null;
+}): string {
+  const filas: Array<[string, string]> = [];
+
+  if (datos.fecha) filas.push(['Fecha deseada', formatearFecha(datos.fecha)]);
+  if (datos.franja) filas.push(['Franja preferida', datos.franja]);
+  if (datos.personas) filas.push(['Invitados', String(datos.personas)]);
+
+  const proveniencia = etiquetaProveniencia(datos.proveniencia);
+  if (proveniencia) {
+    const detalle = (datos.provenienciaDetalle ?? '').trim();
+    filas.push([
+      'Cómo nos conociste',
+      proveniencia === 'Otro' && detalle ? `${proveniencia} · ${detalle}` : proveniencia,
+    ]);
+  }
+
+  if ((datos.referidoPor ?? '').trim()) filas.push(['Referido por', datos.referidoPor as string]);
+
+  return filas
+    .map(
+      ([etiqueta, valor]) => `<tr>
+        <td style="padding:4px 0;font-size:13px;color:#64748b;">${escapar(etiqueta)}</td>
+        <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+          valor
+        )}</td>
+      </tr>`
+    )
+    .join('');
+}
+
+/**
+ * Plantilla del email de bienvenida al lead (español, estética de lujo).
+ *
+ * Reutiliza la cabecera con branding, el bloque de contacto y el pie comunes del
+ * resto de emails transaccionales, así la agencia mantiene una sola identidad
+ * visual en toda la conversación.
+ */
+function plantillaBienvenidaLead(datos: {
+  branding: Branding;
+  nombre: string;
+  mensaje: string;
+  fecha?: string | null;
+  franja?: string | null;
+  personas?: number | null;
+  proveniencia?: string | null;
+  provenienciaDetalle?: string | null;
+  referidoPor?: string | null;
+  whatsapp?: string | null;
+  agente?: string | null;
+}): string {
+  const { branding, nombre, mensaje } = datos;
+
+  const filas = filasSolicitudLead(datos);
+
+  const whatsappDigitos = (datos.whatsapp ?? '').replace(/\D/g, '');
+  const botonWhatsapp = whatsappDigitos
+    ? `<a href="https://wa.me/${whatsappDigitos}" style="display:inline-block;background:${
+        branding.color
+      };color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 24px;border-radius:10px;margin:0 0 18px;">
+         Hablar por WhatsApp
+       </a>`
+    : '';
+
+  return `<!doctype html>
+<html lang="es">
+  <body style="margin:0;padding:0;background:#f1f5f9;font-family:Helvetica,Arial,sans-serif;color:#0f172a;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+            ${cabeceraMarca(branding)}
+            <tr>
+              <td style="padding:28px 28px 8px;">
+                <p style="margin:0 0 6px;font-size:11px;font-weight:bold;letter-spacing:0.16em;text-transform:uppercase;color:#C59B27;">
+                  Solicitud recibida
+                </p>
+                <h1 style="margin:0 0 10px;font-size:22px;">¡Gracias por escribirnos, ${escapar(
+                  nombre || 'viajero/a'
+                )}!</h1>
+                <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#334155;">
+                  ${escapar(mensaje)}
+                </p>
+
+                ${
+                  filas
+                    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:20px;">
+                         ${filas}
+                       </table>`
+                    : ''
+                }
+
+                <div style="border:1px dashed #cbd5e1;border-radius:12px;padding:16px;margin-bottom:20px;">
+                  <p style="margin:0 0 6px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">
+                    Qué pasa ahora
+                  </p>
+                  <p style="margin:0;font-size:13px;line-height:1.6;color:#334155;">
+                    ${
+                      datos.agente ? `${escapar(datos.agente)} está revisando` : 'Estamos revisando'
+                    } tu solicitud y te enviaremos una propuesta personalizada con el barco, el
+                    horario y el desglose completo del charter en menos de 24 horas.
+                  </p>
+                </div>
+
+                ${botonWhatsapp}
+                ${bloqueContacto(branding)}
+
+                <p style="margin:0 0 24px;font-size:13px;color:#64748b;line-height:1.5;">
+                  Nos vemos pronto en Ibiza. Mientras tanto, cualquier duda nos la puedes responder
+                  directamente a este correo.
+                </p>
+              </td>
+            </tr>
+            ${pieEmail(branding, 'Recibes este email porque solicitaste una propuesta de charter')}
           </table>
         </td>
       </tr>

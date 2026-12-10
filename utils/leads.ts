@@ -105,6 +105,50 @@ export function etiquetaFranjaPreferida(valor: string | null | undefined): strin
   return FRANJAS_PREFERIDAS.find((franja) => franja.valor === clave)?.etiqueta ?? clave;
 }
 
+/* =============================================================================
+ * Mensaje de bienvenida al lead (Bloque 3 de la Fase 7)
+ * ============================================================================= */
+
+/**
+ * Plantilla de bienvenida por defecto cuando la agencia no ha personalizado
+ * `empresas.plantilla_bienvenida_lead` en `/dashboard/config`.
+ * Marcadores disponibles: `{nombre}`, `{barco}`, `{fecha}` y `{agencia}`.
+ */
+export const PLANTILLA_BIENVENIDA_POR_DEFECTO =
+  '¡Hola {nombre}! Soy tu asesor en {agencia}. ¿Te ayudo a preparar tu charter de {fecha}?';
+
+export type DatosPlantillaBienvenida = {
+  nombre?: string | null;
+  barco?: string | null;
+  fecha?: string | null;
+  agencia?: string | null;
+};
+
+/**
+ * Rellena los marcadores de la plantilla de bienvenida.
+ *
+ * Si un dato no existe se usa un texto neutro en lugar de un hueco vacío, así el
+ * mismo mensaje sirve para el email (Resend) y para WhatsApp (Meta Cloud API) y
+ * la vista previa de Configuración muestra exactamente lo que recibirá el lead.
+ */
+export function renderizarPlantillaBienvenida(
+  plantilla: string | null | undefined,
+  datos: DatosPlantillaBienvenida
+): string {
+  const base = (plantilla ?? '').trim() || PLANTILLA_BIENVENIDA_POR_DEFECTO;
+  const nombre = (datos.nombre ?? '').trim() || 'viajero/a';
+  const barco = (datos.barco ?? '').trim() || 'nuestros barcos';
+  const fecha = (datos.fecha ?? '').trim() || 'tu próxima escapada';
+  const agencia = (datos.agencia ?? '').trim() || 'Boating Ibiza';
+
+  return base
+    .replace(/\{nombre\}/g, nombre)
+    .replace(/\{barco\}/g, barco)
+    .replace(/\{fecha\}/g, fecha)
+    .replace(/\{agencia\}/g, agencia);
+}
+
+
 /** Sugerencia editable que devuelve la Server Action (nada guardado todavía). */
 export type SugerenciaPropuesta = {
   leadId: string;

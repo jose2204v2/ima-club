@@ -7,6 +7,7 @@ import type { Json } from '@/utils/database.types';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { tieneTipo } from '@/utils/sesion';
 import { esTelefonoInternacionalValido, limpiarTelefono } from '@/utils/telefonos';
+import { PROVENIENCIAS_VALORES, type Proveniencia } from '@/utils/proveniencia';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -60,6 +61,35 @@ const telefonoOpcional = z
   .optional()
   .default('');
 
+/**
+ * Proveniencia («¿cómo nos conociste?»), su detalle libre y el referido
+ * (Bloque 3 de la Fase 7). Compartidos por el CRM y la conversión de leads.
+ */
+const provenienciaOpcional = z
+  .string()
+  .trim()
+  .max(60, 'La proveniencia es demasiado larga')
+  .refine(
+    (valor) => valor === '' || PROVENIENCIAS_VALORES.includes(valor as Proveniencia),
+    'Elige una proveniencia válida'
+  )
+  .optional()
+  .default('');
+
+const provenienciaDetalleOpcional = z
+  .string()
+  .trim()
+  .max(180, 'El detalle de la proveniencia es demasiado largo')
+  .optional()
+  .default('');
+
+const referidoPorOpcional = z
+  .string()
+  .trim()
+  .max(120, 'El nombre de quien refiere es demasiado largo')
+  .optional()
+  .default('');
+
 const barcoSchema = z.object({
   nombre: z.string().trim().min(2, 'El nombre del barco es obligatorio').max(120),
   capacidad: z.number().int().min(1, 'La capacidad debe ser mayor que 0').max(500),
@@ -75,6 +105,9 @@ const clienteSchema = z.object({
   // Solo se marca a `true` cuando el origen es un formulario con consentimiento
   // explícito (p. ej. la captación pública `/inquire/[agenciaId]`).
   consentimientoRgpd: z.boolean().default(false),
+  proveniencia: provenienciaOpcional,
+  provenienciaDetalle: provenienciaDetalleOpcional,
+  referidoPor: referidoPorOpcional,
 });
 
 const leadSchema = z.object({
@@ -87,6 +120,9 @@ const leadSchema = z.object({
   personas: z.string().trim().max(40).default(''),
   fecha: z.union([fechaSchema, z.literal('')]).nullable().default(null),
   duracion: z.string().trim().max(60).default(''),
+  proveniencia: provenienciaOpcional,
+  provenienciaDetalle: provenienciaDetalleOpcional,
+  referidoPor: referidoPorOpcional,
 });
 
 const propuestaSchema = z.object({
@@ -187,6 +223,9 @@ export async function crearCliente(
       email: textoONull(parsed.data.email),
       phone: textoONull(limpiarTelefono(parsed.data.telefono)),
       consentimiento_rgpd: parsed.data.consentimientoRgpd,
+      proveniencia: textoONull(parsed.data.proveniencia),
+      proveniencia_detalle: textoONull(parsed.data.provenienciaDetalle),
+      referido_por: textoONull(parsed.data.referidoPor),
     })
     .select('id')
     .single();
@@ -234,6 +273,9 @@ export async function crearLead(
       personas: textoONull(parsed.data.personas),
       fecha: parsed.data.fecha || null,
       duracion: textoONull(parsed.data.duracion),
+      proveniencia: textoONull(parsed.data.proveniencia),
+      proveniencia_detalle: textoONull(parsed.data.provenienciaDetalle),
+      referido_por: textoONull(parsed.data.referidoPor),
     })
     .select('id')
     .single();
@@ -242,6 +284,96 @@ export async function crearLead(
   if (!data) return { ok: false, error: 'La base de datos no devolvió el lead creado.' };
 
   revalidatePath('/dashboard/leads');
+  return { ok: true, data: { leadId: data.id } };
+}
+
+/* =============================================================================
+ * Proveniencia y referidos del CRM (Bloque 3 de la Fase 7)
+ * ============================================================================= */
+
+const crmProvenienciaSchema = z.object({
+  proveniencia: provenienciaOpcional,
+  provenienciaDetalle: provenienciaDetalleOpcional,
+  referidoPor: referidoPorOpcional,
+});
+
+const clienteCrmSchema = crmProvenienciaSchema.extend({ clienteId: uuidSchema });
+const leadCrmSchema = crmProvenienciaSchema.extend({ leadId: uuidSchema });
+
+export type ClienteCrmInput = z.input<typeof clienteCrmSchema>;
+export type LeadCrmInput = z.input<typeof leadCrmSchema>;
+
+/**
+ * Edita la proveniencia y el referido de un cliente del CRM.
+ *
+ * Se usa el cliente de servidor con cookies: el RLS de `clientes` limita la
+ * escritura a la agencia propietaria, así que si el cliente pertenece a otra
+ * agencia el `UPDATE` no devuelve fila y se responde con un error de negocio.
+ */
+export async function actualizarClienteCRM(
+  input: ClienteCrmInput
+): Promise<ResultadoAccion<{ clienteId: string }>> {
+  const parsed = clienteCrmSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('clientes')
+    .update({
+      proveniencia: textoONull(parsed.data.proveniencia),
+      proveniencia_detalle: textoONull(parsed.data.provenienciaDetalle),
+      referido_por: textoONull(parsed.data.referidoPor),
+    })
+    .eq('id', parsed.data.clienteId)
+    .select('id')
+    .maybeSingle();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'No tienes acceso a este cliente.' };
+
+  revalidatePath('/dashboard/clients');
+  revalidatePath('/dashboard/reports');
+
+  return { ok: true, data: { clienteId: data.id } };
+}
+
+/**
+ * Edita la proveniencia y el referido de un lead del CRM.
+ *
+ * Mantiene `leads.source` sincronizado con la proveniencia para que los
+ * informes y los leads antiguos (que solo tenían `source`) cuenten igual.
+ */
+export async function actualizarLeadCRM(
+  input: LeadCrmInput
+): Promise<ResultadoAccion<{ leadId: string }>> {
+  const parsed = leadCrmSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('leads')
+    .update({
+      proveniencia: textoONull(parsed.data.proveniencia),
+      proveniencia_detalle: textoONull(parsed.data.provenienciaDetalle),
+      referido_por: textoONull(parsed.data.referidoPor),
+      ...(parsed.data.proveniencia ? { source: parsed.data.proveniencia } : {}),
+    })
+    .eq('id', parsed.data.leadId)
+    .select('id')
+    .maybeSingle();
+
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: 'No tienes acceso a este lead.' };
+
+  revalidatePath('/dashboard/leads');
+  revalidatePath('/dashboard/reports');
+
   return { ok: true, data: { leadId: data.id } };
 }
 

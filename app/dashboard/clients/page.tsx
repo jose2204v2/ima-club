@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
-import { crearCliente } from "@/app/actions/registros";
+import { actualizarClienteCRM, crearCliente } from "@/app/actions/registros";
 import {
   PREFIJOS_TELEFONO,
   PREFIJO_TELEFONO_POR_DEFECTO,
@@ -31,6 +31,12 @@ import {
   type ResolucionIncidencia,
   type TipoIncidencia,
 } from "@/utils/incidencias";
+import {
+  PROVENIENCIAS,
+  provenienciaLegible,
+  requiereDetalleProveniencia,
+  type Proveniencia,
+} from "@/utils/proveniencia";
 
 type Client = {
   id: string;
@@ -38,6 +44,9 @@ type Client = {
   apellidos: string;
   email: string | null;
   phone: string | null;
+  proveniencia: string | null;
+  proveniencia_detalle: string | null;
+  referido_por: string | null;
 };
 
 type ReservaCliente = {
@@ -122,6 +131,10 @@ export default function ClientsPage() {
   // Teléfono internacional: prefijo elegido + número nacional (Fase 4).
   const [phonePrefijo, setPhonePrefijo] = useState<PrefijoTelefono>(PREFIJO_TELEFONO_POR_DEFECTO);
   const [phone, setPhone] = useState("");
+  // Proveniencia y referido (Bloque 3 de la Fase 7).
+  const [proveniencia, setProveniencia] = useState("");
+  const [provenienciaDetalle, setProvenienciaDetalle] = useState("");
+  const [referidoPor, setReferidoPor] = useState("");
   const [saving, setSaving] = useState(false);
 
   const supabase = useMemo(() => createClient(), []);
@@ -210,6 +223,7 @@ export default function ClientsPage() {
     setEditingId(null);
     setFirstName(""); setLastName(""); setEmail(""); setPhone("");
     setPhonePrefijo(PREFIJO_TELEFONO_POR_DEFECTO);
+    setProveniencia(""); setProvenienciaDetalle(""); setReferidoPor("");
     setIsModalOpen(true);
   };
 
@@ -221,6 +235,9 @@ export default function ClientsPage() {
     setEmail(client.email || "");
     setPhonePrefijo(prefijo);
     setPhone(numero);
+    setProveniencia(client.proveniencia ?? "");
+    setProvenienciaDetalle(client.proveniencia_detalle ?? "");
+    setReferidoPor(client.referido_por ?? "");
     setIsModalOpen(true);
   };
 
@@ -243,6 +260,20 @@ export default function ClientsPage() {
           toast.error("Error: " + updateError.message);
           return;
         }
+
+        // Proveniencia y referido con validación Zod en servidor (Bloque 3).
+        const crm = await actualizarClienteCRM({
+          clienteId: editingId,
+          proveniencia: proveniencia as Proveniencia,
+          provenienciaDetalle,
+          referidoPor,
+        });
+
+        if (!crm.ok) {
+          toast.error(crm.error);
+          return;
+        }
+
         toast.success("Cliente actualizado");
       } else {
         // Alta con la agencia activa explícita (§6.4 #13).
@@ -251,6 +282,9 @@ export default function ClientsPage() {
           apellidos: lastName,
           email,
           telefono: telefonoCompleto,
+          proveniencia: proveniencia as Proveniencia,
+          provenienciaDetalle,
+          referidoPor,
         });
 
         if (!resultado.ok) {
@@ -315,6 +349,16 @@ export default function ClientsPage() {
                             <span className="block text-[11px] font-normal text-slate-500">{c.phone}</span>
                           ) : null}
                           <span className="mt-1 flex flex-wrap items-center gap-1">
+                            {provenienciaLegible(c.proveniencia, c.proveniencia_detalle) ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-lux-turquoise/40 bg-lux-turquoise/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lux-sea">
+                                {provenienciaLegible(c.proveniencia, c.proveniencia_detalle)}
+                              </span>
+                            ) : null}
+                            {c.referido_por ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lux-champagne">
+                                Ref. {c.referido_por}
+                              </span>
+                            ) : null}
                             {(reservasPorCliente[c.id]?.length ?? 0) >= 2 ? (
                               <span className="inline-flex items-center gap-1 rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lux-champagne">
                                 <Repeat size={9} /> Cliente recurrente (
@@ -409,6 +453,49 @@ export default function ClientsPage() {
                   />
                 </div>
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">¿Cómo nos conoció?</label>
+                  <select
+                    value={proveniencia}
+                    onChange={(e) => setProveniencia(e.target.value)}
+                    className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors"
+                  >
+                    <option value="" className="bg-slate-800">Sin dato</option>
+                    {PROVENIENCIAS.map((opcion) => (
+                      <option key={opcion.valor} value={opcion.valor} className="bg-slate-800">
+                        {opcion.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">Referido por</label>
+                  <input
+                    type="text"
+                    value={referidoPor}
+                    onChange={(e) => setReferidoPor(e.target.value)}
+                    maxLength={120}
+                    placeholder="Amigo, concierge, agencia…"
+                    className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors"
+                  />
+                </div>
+              </div>
+
+              {requiereDetalleProveniencia(proveniencia) && (
+                <div>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">Detalle del canal «Otro»</label>
+                  <input
+                    type="text"
+                    value={provenienciaDetalle}
+                    onChange={(e) => setProvenienciaDetalle(e.target.value)}
+                    maxLength={180}
+                    placeholder="Feria, revista, evento privado…"
+                    className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors"
+                  />
+                </div>
+              )}
+
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>
                 <button type="submit" disabled={saving} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all disabled:opacity-50 order-1 sm:order-2">

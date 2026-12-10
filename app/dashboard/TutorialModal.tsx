@@ -6,18 +6,18 @@ import {
   Anchor,
   ArrowLeft,
   ArrowRight,
+  BarChart3,
   Bell,
   Building2,
   CalendarCheck,
-  Camera,
   Check,
   CheckSquare,
   CircleDollarSign,
-  FileText,
   Gift,
   ImagePlus,
+  MessageCircle,
+  Percent,
   Settings,
-  Ship,
   Target,
   UserCog,
   X,
@@ -105,17 +105,17 @@ const PASOS: Record<RolGuia, Paso[]> = {
     },
     {
       objetivo: "nav-leads",
-      titulo: "Leads (CRM)",
+      titulo: "Leads con proveniencia y referido",
       descripcion:
-        "Recibe solicitudes desde tu enlace público de captación y conviértelas en propuesta con un clic.",
+        "Cada solicitud llega con «¿cómo nos conociste?» (y su detalle si eligen «Otro») y con quién te refiere. Al registrarse se envía sola la bienvenida por email y por WhatsApp.",
       icono: Target,
     },
     {
       objetivo: "nav-proposals",
-      titulo: "Propuestas",
+      titulo: "Propuestas con tu galería",
       descripcion:
-        "Crea la propuesta con el desglose real y envía el portal al cliente para que pague con tarjeta.",
-      icono: FileText,
+        "Personaliza la presentación de cada barco con tus fotos y su ficha técnica en PDF, crea la propuesta con el desglose real y envía el portal al cliente.",
+      icono: ImagePlus,
     },
     {
       objetivo: "nav-reservations",
@@ -132,17 +132,24 @@ const PASOS: Record<RolGuia, Paso[]> = {
       icono: Gift,
     },
     {
-      objetivo: "nav-config",
-      titulo: "Tu foto de perfil",
+      objetivo: "contenido",
+      titulo: "Analíticas de proveniencia",
       descripcion:
-        "En «Mi Perfil y Foto» sube tu foto profesional: tu cliente la verá en la portada de la propuesta como su asesor personal.",
-      icono: Camera,
+        "En Reportes ves qué canal trae más clientes, cuántos leads acaban en reserva, el desglose de «Otro» y el ranking de quién te refiere más reservas.",
+      icono: BarChart3,
+    },
+    {
+      objetivo: "nav-config",
+      titulo: "Perfil, WhatsApp y Meta",
+      descripcion:
+        "Sube tu foto de asesor, define tu WhatsApp Directo y conecta Meta WhatsApp Cloud API para automatizar el saludo al lead.",
+      icono: MessageCircle,
     },
     {
       objetivo: "notificaciones",
       titulo: "Notificaciones",
       descripcion:
-        "Los avisos de TBC expirado, pagos confirmados e incidencias aparecen aquí al momento.",
+        "Los avisos de TBC expirado, pagos confirmados, nuevos leads e incidencias aparecen aquí al momento.",
       icono: Bell,
     },
   ],
@@ -156,9 +163,9 @@ const PASOS: Record<RolGuia, Paso[]> = {
     },
     {
       objetivo: "nav-boats",
-      titulo: "Flota y multimedia",
+      titulo: "Flota, galería y ficha PDF",
       descripcion:
-        "Da de alta tus barcos y abre «Fotos y experiencias»: arrastra varias fotos a la vez, marca la portada principal y crea las experiencias que verá el cliente en su propuesta.",
+        "Da de alta tus barcos y abre «Fotos y experiencias»: arrastra varias fotos a la vez, marca la portada principal, crea las experiencias y sube la ficha técnica en PDF que la agencia ofrece al cliente.",
       icono: ImagePlus,
     },
     {
@@ -183,11 +190,18 @@ const PASOS: Record<RolGuia, Paso[]> = {
       icono: CheckSquare,
     },
     {
-      objetivo: "nav-config",
-      titulo: "Tu foto de perfil",
+      objetivo: "nav-comisiones",
+      titulo: "Comisiones mensuales separadas",
       descripcion:
-        "En «Mi Perfil y Foto» sube tu foto profesional y tus datos: aparece en el panel, en el equipo y en las propuestas que diseñas al cliente.",
-      icono: Camera,
+        "Cada armador tiene su propia cuenta, agrupada por mes, con historial línea a línea. Marca el mes pagado con fecha y referencia en un clic.",
+      icono: Percent,
+    },
+    {
+      objetivo: "nav-config",
+      titulo: "Enganche, foto y perfil",
+      descripcion:
+        "En «Condiciones de Reserva y Enganche» defines el % de depósito y los minutos de TBC sin tocar código; en «Mi Perfil y Foto» subes tu foto profesional.",
+      icono: Settings,
     },
     {
       objetivo: "notificaciones",

@@ -1,10 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { createClient } from "@/utils/client";
-import { obtenerContextoSesion } from "@/app/actions/sesion";
-import { guardarContactoAgencia } from "@/app/actions/empresa";
-import { tieneTipo } from "@/utils/sesion";
+import { useCallback, useEffect, useState } from "react";
+import { obtenerContactoAgencia, guardarContactoAgencia } from "@/app/actions/empresa";
+import { PLANTILLA_BIENVENIDA_POR_DEFECTO, renderizarPlantillaBienvenida } from "@/utils/leads";
 import {
   PREFIJOS_TELEFONO,
   componerTelefono,
@@ -12,33 +10,52 @@ import {
   type PrefijoTelefono,
 } from "@/utils/telefonos";
 import { toast } from "sonner";
-import { CheckCircle2, LoaderCircle, MessageCircle, Save } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleSlash,
+  KeyRound,
+  LoaderCircle,
+  MessageCircle,
+  Save,
+  ShieldCheck,
+} from "lucide-react";
 
 /**
- * WhatsApp comercial y mensaje de bienvenida de la agencia (Bloque 1).
+ * WhatsApp comercial y mensaje de bienvenida de la agencia (Bloque 1) más la
+ * configuración de **Meta WhatsApp Cloud API** (Bloque 3).
  *
  * `empresas.whatsapp_comercial` alimenta el botón «WhatsApp Directo» del portal
- * `/client/[id]` y `empresas.plantilla_bienvenida_lead` el primer mensaje con el
- * que la agencia abre la conversación con un lead nuevo. Solo se muestra cuando
- * la empresa activa es una agencia (o el admin de plataforma).
+ * `/client/[id]`; `empresas.plantilla_bienvenida_lead` es el texto del email y
+ * del WhatsApp automático que recibe el lead al registrarse; y
+ * `meta_phone_number_id` / `meta_whatsapp_token` / `meta_template_bienvenida`
+ * conectan la agencia con la Cloud API de Meta. Si no se configuran, la
+ * automatización usa las variables de entorno globales
+ * (`META_PHONE_NUMBER_ID` y `META_WHATSAPP_TOKEN`).
+ *
+ * El token **nunca** se devuelve al navegador: `obtenerContactoAgencia` solo
+ * informa de si existe (`tieneMetaToken`) y de qué credenciales se usarán.
  */
 
 const ETIQUETA = "mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500";
 const CAMPO =
   "min-h-11 w-full rounded-xl border border-slate-900/12 bg-white px-3 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20";
 
-const PLANTILLA_POR_DEFECTO =
-  "¡Hola {nombre}! Soy tu asesor en {agencia}. ¿Te ayudo a preparar tu charter de {fecha}?";
-
 export default function ContactoComercial() {
-  const supabase = useMemo(() => createClient(), []);
-
   const [puedeGestionar, setPuedeGestionar] = useState(false);
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [empresaNombre, setEmpresaNombre] = useState("");
   const [prefijo, setPrefijo] = useState<PrefijoTelefono>("+34");
   const [numero, setNumero] = useState("");
   const [plantilla, setPlantilla] = useState("");
+  // Meta WhatsApp Cloud API (Bloque 3)
+  const [metaPhoneNumberId, setMetaPhoneNumberId] = useState("");
+  const [metaToken, setMetaToken] = useState("");
+  const [metaTemplate, setMetaTemplate] = useState("");
+  const [tieneMetaToken, setTieneMetaToken] = useState(false);
+  const [eliminarMetaToken, setEliminarMetaToken] = useState(false);
+  const [origenCredenciales, setOrigenCredenciales] = useState<
+    "agencia" | "entorno" | "sin_configurar"
+  >("sin_configurar");
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,31 +63,29 @@ export default function ContactoComercial() {
 
   const cargar = useCallback(async () => {
     setCargando(true);
-    const contexto = await obtenerContextoSesion();
-    const empresa = contexto?.empresaActiva ?? null;
-    const autorizado = Boolean(contexto?.esAdminPlataforma) || tieneTipo(empresa, "agencia");
+    const resultado = await obtenerContactoAgencia();
 
-    setPuedeGestionar(autorizado);
-    if (!autorizado || !empresa) {
+    if (!resultado.ok) {
+      setPuedeGestionar(false);
       setCargando(false);
       return;
     }
 
-    setEmpresaId(empresa.empresaId);
-    setEmpresaNombre(empresa.empresaNombre);
+    const datos = resultado.data;
+    setPuedeGestionar(true);
+    setEmpresaId(datos.empresaId);
+    setEmpresaNombre(datos.empresaNombre);
 
-    const { data } = await supabase
-      .from("empresas")
-      .select("whatsapp_comercial, plantilla_bienvenida_lead")
-      .eq("id", empresa.empresaId)
-      .maybeSingle();
-
-    const telefono = separarTelefono(data?.whatsapp_comercial ?? "");
+    const telefono = separarTelefono(datos.whatsappComercial ?? "");
     setPrefijo(telefono.prefijo);
     setNumero(telefono.numero);
-    setPlantilla(data?.plantilla_bienvenida_lead ?? PLANTILLA_POR_DEFECTO);
+    setPlantilla(datos.plantillaBienvenida ?? PLANTILLA_BIENVENIDA_POR_DEFECTO);
+    setMetaPhoneNumberId(datos.metaPhoneNumberId ?? "");
+    setMetaTemplate(datos.metaTemplateBienvenida ?? "");
+    setTieneMetaToken(datos.tieneMetaToken);
+    setOrigenCredenciales(datos.origenCredencialesMeta);
     setCargando(false);
-  }, [supabase]);
+  }, []);
 
   useEffect(() => {
     void cargar();
@@ -89,6 +104,10 @@ export default function ContactoComercial() {
     const resultado = await guardarContactoAgencia({
       whatsappComercial: whatsappCompleto,
       plantillaBienvenida: plantilla,
+      metaPhoneNumberId,
+      metaWhatsappToken: metaToken,
+      metaTemplateBienvenida: metaTemplate,
+      eliminarMetaToken,
     });
 
     setGuardando(false);
@@ -99,8 +118,11 @@ export default function ContactoComercial() {
       return;
     }
 
+    setMetaToken("");
+    setEliminarMetaToken(false);
     setGuardado(true);
     toast.success("Contacto comercial de la agencia actualizado");
+    await cargar();
   };
 
   if (cargando || !puedeGestionar) return null;
@@ -170,7 +192,7 @@ export default function ContactoComercial() {
             rows={3}
             maxLength={600}
             className="w-full resize-none rounded-xl border border-slate-900/12 bg-white px-3 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20"
-            placeholder={PLANTILLA_POR_DEFECTO}
+            placeholder={PLANTILLA_BIENVENIDA_POR_DEFECTO}
           />
           <p className="mt-1 text-[11px] text-slate-500">
             Puedes usar los marcadores{" "}
@@ -186,12 +208,114 @@ export default function ContactoComercial() {
             Vista previa del mensaje
           </p>
           <p className="mt-1 text-sm text-slate-700">
-            {(plantilla || PLANTILLA_POR_DEFECTO)
-              .replace(/\{nombre\}/g, "María")
-              .replace(/\{barco\}/g, "Sunseeker 68")
-              .replace(/\{fecha\}/g, "12/07/2027")
-              .replace(/\{agencia\}/g, empresaNombre || "tu agencia")}
+            {renderizarPlantillaBienvenida(plantilla, {
+              nombre: "María",
+              barco: "Sunseeker 68",
+              fecha: "12/07/2027",
+              agencia: empresaNombre || "tu agencia",
+            })}
           </p>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            Es el mismo texto del email de agradecimiento y del WhatsApp automático que recibe el
+            lead en cuanto envía el formulario.
+          </p>
+        </div>
+
+        {/* META WHATSAPP CLOUD API (Bloque 3) */}
+        <div className="rounded-xl border border-slate-900/10 bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+              <KeyRound size={13} className="text-lux-sea" /> Meta WhatsApp Cloud API
+            </p>
+            <span
+              className={`badge-lux ${
+                origenCredenciales === "agencia"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : origenCredenciales === "entorno"
+                    ? "border-sky-200 bg-sky-50 text-sky-700"
+                    : "border-amber-200 bg-amber-50 text-amber-700"
+              }`}
+            >
+              {origenCredenciales === "agencia"
+                ? "Credenciales de la agencia"
+                : origenCredenciales === "entorno"
+                  ? "Credenciales globales de la plataforma"
+                  : "Sin configurar"}
+            </span>
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+            Opcional. Si no lo configuras, la bienvenida automática usa las credenciales globales
+            del servidor y, si tampoco existen, el lead se guarda igual (solo no se envía el
+            WhatsApp).
+          </p>
+
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={ETIQUETA} htmlFor="meta-phone-number-id">
+                Phone Number ID
+              </label>
+              <input
+                id="meta-phone-number-id"
+                value={metaPhoneNumberId}
+                onChange={(evento) => setMetaPhoneNumberId(evento.target.value)}
+                maxLength={60}
+                placeholder="123456789012345"
+                className={CAMPO}
+              />
+            </div>
+            <div>
+              <label className={ETIQUETA} htmlFor="meta-template-bienvenida">
+                Plantilla aprobada (opcional)
+              </label>
+              <input
+                id="meta-template-bienvenida"
+                value={metaTemplate}
+                onChange={(evento) => setMetaTemplate(evento.target.value)}
+                maxLength={120}
+                placeholder="bienvenida_charter"
+                className={CAMPO}
+              />
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <label className={ETIQUETA} htmlFor="meta-whatsapp-token">
+              Token permanente de Meta
+            </label>
+            <input
+              id="meta-whatsapp-token"
+              type="password"
+              value={metaToken}
+              onChange={(evento) => setMetaToken(evento.target.value)}
+              maxLength={600}
+              autoComplete="off"
+              placeholder={
+                tieneMetaToken ? "•••••••• guardado (escribe uno nuevo para cambiarlo)" : "EAAG…"
+              }
+              className={CAMPO}
+              disabled={eliminarMetaToken}
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <p className="flex items-center gap-1 text-[11px] text-slate-500">
+                <ShieldCheck size={12} className="text-emerald-600" />
+                {tieneMetaToken ? "Token guardado en servidor" : "Sin token guardado"}
+              </p>
+              {tieneMetaToken ? (
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600">
+                  <input
+                    type="checkbox"
+                    checked={eliminarMetaToken}
+                    onChange={(evento) => {
+                      setEliminarMetaToken(evento.target.checked);
+                      if (evento.target.checked) setMetaToken("");
+                    }}
+                    className="h-3.5 w-3.5 rounded border-slate-300 accent-rose-600"
+                  />
+                  <CircleSlash size={12} /> Borrar token al guardar
+                </label>
+              ) : null}
+            </div>
+          </div>
         </div>
 
         {error ? (

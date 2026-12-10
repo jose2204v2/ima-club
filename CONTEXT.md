@@ -89,8 +89,8 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `globals.css` (cristal esmerilado, sombras multicapa, botones, badges con
       punto luminoso y tablas) y migración de las pantallas internas al tema
       luminoso. Detalle en §6.2.
-- [x] **Fase 7 — Mejoras de negocio (en curso)** — **Bloques 1 y 2 completados**
-      (2026-12-09):
+- [x] **Fase 7 — Mejoras de negocio** — **completada** (2026-12-10), con sus tres
+      bloques entregados:
       - **Bloque 1** (`0024`): `barcos.ficha_pdf_url`,
         `empresas.whatsapp_comercial`/`plantilla_bienvenida_lead`, la tabla
         `barco_media_agencia` (RLS por `private.es_miembro`) y el bucket
@@ -103,7 +103,15 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
         RPC `comisiones_ledger`; **enganche/TBC editables** por el armador en
         Configuración, **comisiones mensuales separadas por armador** con historial,
         **contratiempos** con historial y cliente recurrente en Clientes y
-        **«Repetir última reserva»** con margen en Propuestas. Detalle en §6.2.
+        **«Repetir última reserva»** con margen en Propuestas.
+      - **Bloque 3** (`0026`): `proveniencia`, `proveniencia_detalle` y
+        `referido_por` en `leads` y `clientes` (con backfill desde `leads.source`),
+        selector «¿Cómo nos conociste?» con detalle obligatorio en «Otro» y campo
+        «Referido por» en el formulario público y en el CRM, herencia automática del
+        lead al cliente en `convertirLeadAPropuesta`, **automatización instantánea**
+        de bienvenida por **Resend + Meta WhatsApp Cloud API** (con log en
+        `automatizaciones_log` y configuración Meta por agencia) y **analíticas de
+        proveniencia y ranking de referidos** en `/dashboard/reports`. Detalle en §6.2.
 
 ### 6.2 Módulos ya implementados
 
@@ -1347,7 +1355,77 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 
 
-### 6.3 Módulos en progreso (WIP)
+**Fase 7 — Bloque 3: proveniencia, referidos y automatización Meta (`0026`)**
+
+- **`0026_fase7_referidos_proveniencia_y_meta_api.sql`** (idempotente):
+  - `leads` y `clientes`: `proveniencia text`, `proveniencia_detalle text` y
+    `referido_por text`, con índices por canal y por referidor.
+  - **Backfill** de los leads históricos desde `leads.source` (`Instagram`,
+    `WhatsApp`, `Web`/`formulario_web` → `Web / Buscador`, `referido`/
+    `recomendación`, `hotel`/`concierge`, `agencia`) sin sobrescribir nunca un
+    valor ya informado.
+  - `empresas`: `meta_phone_number_id`, `meta_whatsapp_token` (solo servidor) y
+    `meta_template_bienvenida`, opcionales y con respaldo en las variables de
+    entorno `META_PHONE_NUMBER_ID` / `META_WHATSAPP_TOKEN`.
+  - Tipos regenerados con `npm run db:types` y snapshot actualizado.
+- **`utils/proveniencia.ts`** (puro): catálogo de canales (`Instagram`,
+  `WhatsApp`, `Web / Buscador`, `Recomendación / Referido`, `Hotel / Concierge`,
+  `Agencia colaboradora`, `Otro`), `normalizarProveniencia` (traduce también los
+  `leads.source` heredados), `etiquetaProveniencia`, `requiereDetalleProveniencia`
+  y `provenienciaLegible` (canal + detalle de «Otro»).
+- **`utils/meta-whatsapp.ts`** (`server-only`): `resolverCredencialesMeta` (agencia
+  → entorno, con origen `agencia`/`entorno`/`sin_configurar`),
+  `whatsappConfigurado` y `enviarWhatsAppCloudApi` contra
+  `https://graph.facebook.com/v21.0/<phoneNumberId>/messages` con texto libre o
+  **plantilla aprobada** (`meta_template_bienvenida`), timeout de 10 s y
+  degradación elegante: sin credenciales o con error de Meta devuelve
+  `{ enviado: false, motivo }` y **nunca** lanza.
+- **`utils/emails.ts`**: `enviarBienvenidaLead` (Resend, `idempotencyKey`
+  `bienvenida-lead/<leadId>`) con la plantilla de la agencia
+  (`empresas.plantilla_bienvenida_lead`) o una elegante por defecto, resumen de la
+  solicitud (fecha, franja, invitados, canal y referido), botón de WhatsApp y el
+  branding/contacto de siempre. `renderizarPlantillaBienvenida` y
+  `PLANTILLA_BIENVENIDA_POR_DEFECTO` viven en `utils/leads.ts` y los comparten
+  email, WhatsApp y la vista previa de Configuración.
+- **Automatización instantánea** en `app/inquire/[agenciaId]/actions.ts`: tras
+  crear el lead y la notificación interna se disparan **en paralelo** con
+  `Promise.allSettled` el email de agradecimiento y el WhatsApp de bienvenida, y
+  cada resultado se audita en `automatizaciones_log` con `tipo_evento`
+  `bienvenida_lead_email` y `bienvenida_lead_whatsapp` (`entidad_tipo = 'lead'`,
+  `estado` `ejecutado`/`error`, detalle con proveedor, plantilla, `email_id`/`wamid`
+  y motivo). Un proveedor caído **nunca** bloquea el alta del lead.
+- **Formulario público `/inquire/[agenciaId]`**: selector **«¿Cómo nos conociste?»**
+  obligatorio, campo **«Cuéntanos cómo nos conociste»** que aparece y se exige
+  cuando el canal es `Otro`, y campo **«Referido por»** (amigo, concierge o agencia
+  colaboradora). El resumen de la notificación interna incluye canal y referido.
+- **CRM `/dashboard/leads` y `/dashboard/clients`**: alta con proveniencia,
+  detalle y referido, chips de canal (`Otro · motivo`) y `Ref. <nombre>` en la
+  tabla, y edición posterior con Server Actions Zod (`actualizarLeadCRM` /
+  `actualizarClienteCRM` en `app/actions/registros.ts`, que resincronizan
+  `leads.source` y revalidan `/dashboard/reports`).
+- **Herencia en `convertirLeadAPropuesta`** (`app/actions/leads.ts`): el cliente
+  creado recibe `proveniencia`, `proveniencia_detalle` y `referido_por` del lead;
+  si el cliente ya existía se completan solo los campos vacíos, sin sobrescribir
+  lo que la agencia haya corregido a mano.
+- **`/dashboard/config` (`ContactoComercial.tsx`)**: tarjeta **Meta WhatsApp Cloud
+  API** con `Phone Number ID`, plantilla aprobada y token de tipo *password*;
+  `obtenerContactoAgencia` (nueva Server Action) devuelve la configuración **sin
+  el token** (`tieneMetaToken`) e indica qué credenciales se usarán, y
+  `guardarContactoAgencia` solo sobrescribe el token cuando se escribe uno nuevo
+  (con opción de borrarlo).
+- **`/dashboard/reports`**: rediseño *Superyacht Charter* con `PageHeaderNautico`,
+  KPI en `.card-luxury-hover` y dos analíticas nuevas:
+  **proveniencia de clientes y leads** (barras horizontales animadas con volumen,
+  clientes, leads, leads convertidos a reserva, reservas, ingresos y tasa de
+  conversión por canal, más el desglose de los motivos de `Otro`) y **ranking de
+  referidos** (`referido_por` con clientes, leads, reservas e ingresos). Se
+  mantiene el ranking de flota por ingresos, ahora en tema luminoso.
+- **Tour interactivo (`TutorialModal.tsx`)**: la guía de agencia suma los pasos de
+  proveniencia/referidos, galería y ficha PDF por barco, analíticas y
+  WhatsApp/Meta; la de armador incorpora galería + ficha PDF, **comisiones
+  mensuales separadas** y **enganche/TBC** en Configuración.
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
 
 - Portal público del cliente (`/client/[id]`): ✅ server-side con service role
   (`0007`) y **pago con tarjeta** (`0008`). Requiere

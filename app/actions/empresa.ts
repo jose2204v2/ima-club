@@ -7,6 +7,7 @@ import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { esTripulacion, permisoActivo, tieneTipo } from '@/utils/sesion';
 import { asegurarMembresia, crearOEncontrarUsuario, rolDesdePuesto } from '@/utils/altas';
 import { esTelefonoInternacionalValido, limpiarTelefono } from '@/utils/telefonos';
+import { resolverCredencialesMeta } from '@/utils/meta-whatsapp';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -540,6 +541,28 @@ const contactoAgenciaSchema = z.object({
     .max(600, 'La plantilla de bienvenida es demasiado larga')
     .optional()
     .default(''),
+  // Meta WhatsApp Cloud API (Bloque 3). Todos opcionales: si la agencia no los
+  // configura se usan las variables de entorno globales de la plataforma.
+  metaPhoneNumberId: z
+    .string()
+    .trim()
+    .max(60, 'El Phone Number ID es demasiado largo')
+    .optional()
+    .default(''),
+  metaWhatsappToken: z
+    .string()
+    .trim()
+    .max(600, 'El token de Meta es demasiado largo')
+    .optional()
+    .default(''),
+  metaTemplateBienvenida: z
+    .string()
+    .trim()
+    .max(120, 'El nombre de la plantilla es demasiado largo')
+    .optional()
+    .default(''),
+  /** Borra el token guardado (para desconectar la API de Meta). */
+  eliminarMetaToken: z.boolean().optional().default(false),
 });
 
 export type ContactoAgenciaInput = z.input<typeof contactoAgenciaSchema>;
@@ -555,7 +578,13 @@ export type ContactoAgenciaInput = z.input<typeof contactoAgenciaSchema>;
  */
 export async function guardarContactoAgencia(
   input: ContactoAgenciaInput
-): Promise<ResultadoAccion<{ empresaId: string; whatsappComercial: string | null }>> {
+): Promise<
+  ResultadoAccion<{
+    empresaId: string;
+    whatsappComercial: string | null;
+    metaPhoneNumberId: string | null;
+  }>
+> {
   const parsed = contactoAgenciaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
 
@@ -571,6 +600,9 @@ export async function guardarContactoAgencia(
   const whatsappLimpio = limpiarTelefono(parsed.data.whatsappComercial);
   const whatsappComercial = whatsappLimpio === '' ? null : whatsappLimpio;
   const plantilla = parsed.data.plantillaBienvenida.trim();
+  const metaPhoneNumberId = parsed.data.metaPhoneNumberId.trim();
+  const metaTemplate = parsed.data.metaTemplateBienvenida.trim();
+  const metaToken = parsed.data.metaWhatsappToken.trim();
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -578,6 +610,12 @@ export async function guardarContactoAgencia(
     .update({
       whatsapp_comercial: whatsappComercial,
       plantilla_bienvenida_lead: plantilla === '' ? null : plantilla,
+      meta_phone_number_id: metaPhoneNumberId === '' ? null : metaPhoneNumberId,
+      meta_template_bienvenida: metaTemplate === '' ? null : metaTemplate,
+      // El token solo se sobrescribe cuando la agencia escribe uno nuevo: así
+      // puede cambiar el número o la plantilla sin volver a pegar el secreto.
+      ...(metaToken !== '' ? { meta_whatsapp_token: metaToken } : {}),
+      ...(parsed.data.eliminarMetaToken ? { meta_whatsapp_token: null } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq('id', empresa.empresaId);
@@ -587,7 +625,72 @@ export async function guardarContactoAgencia(
   revalidatePath('/dashboard/config');
   revalidatePath('/dashboard/leads');
 
-  return { ok: true, data: { empresaId: empresa.empresaId, whatsappComercial } };
+  return {
+    ok: true,
+    data: { empresaId: empresa.empresaId, whatsappComercial, metaPhoneNumberId: metaPhoneNumberId || null },
+  };
+}
+
+/** Configuración de contacto/Meta que consume `/dashboard/config`. */
+export type ContactoAgenciaActual = {
+  empresaId: string;
+  empresaNombre: string;
+  whatsappComercial: string | null;
+  plantillaBienvenida: string | null;
+  metaPhoneNumberId: string | null;
+  metaTemplateBienvenida: string | null;
+  /** ¿Hay token guardado? El secreto nunca viaja al navegador. */
+  tieneMetaToken: boolean;
+  /** De dónde saldrán las credenciales al enviar el WhatsApp de bienvenida. */
+  origenCredencialesMeta: 'agencia' | 'entorno' | 'sin_configurar';
+};
+
+/**
+ * Lee la configuración de contacto de la agencia activa (Bloque 3).
+ *
+ * Devuelve el WhatsApp comercial, la plantilla de bienvenida y los campos de
+ * Meta Cloud API **sin el token**: el navegador solo sabe si existe
+ * (`tieneMetaToken`) y qué credenciales se usarán (`origenCredencialesMeta`).
+ */
+export async function obtenerContactoAgencia(): Promise<ResultadoAccion<ContactoAgenciaActual>> {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+  if (!tieneTipo(empresa, 'agencia') && !contexto.esAdminPlataforma) {
+    return { ok: false, error: 'Solo una agencia tiene contacto comercial.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('empresas')
+    .select(
+      'nombre, whatsapp_comercial, plantilla_bienvenida_lead, meta_phone_number_id, meta_whatsapp_token, meta_template_bienvenida'
+    )
+    .eq('id', empresa.empresaId)
+    .maybeSingle();
+
+  if (error) return { ok: false, error: error.message };
+
+  const credenciales = resolverCredencialesMeta({
+    meta_phone_number_id: data?.meta_phone_number_id ?? null,
+    meta_whatsapp_token: data?.meta_whatsapp_token ?? null,
+  });
+
+  return {
+    ok: true,
+    data: {
+      empresaId: empresa.empresaId,
+      empresaNombre: data?.nombre ?? empresa.empresaNombre,
+      whatsappComercial: data?.whatsapp_comercial ?? null,
+      plantillaBienvenida: data?.plantilla_bienvenida_lead ?? null,
+      metaPhoneNumberId: data?.meta_phone_number_id ?? null,
+      metaTemplateBienvenida: data?.meta_template_bienvenida ?? null,
+      tieneMetaToken: Boolean(data?.meta_whatsapp_token),
+      origenCredencialesMeta: credenciales.origen,
+    },
+  };
 }
 const configArmadorSchema = z.object({
   pctDeposito: z

@@ -1,4 +1,0 @@
-﻿app/api/stripe/cobrar/route.ts(185,17): error TS2561: Object literal may only specify known properties, but 'stripe_account' does not exist in type 'RequestOptions'. Did you mean to write 'stripeAccount'?
-app/api/stripe/cobrar/route.ts(308,13): error TS2561: Object literal may only specify known properties, but 'stripe_account' does not exist in type 'RequestOptions'. Did you mean to write 'stripeAccount'?
-app/api/stripe/cobrar/route.ts(328,13): error TS2561: Object literal may only specify known properties, but 'stripe_account' does not exist in type 'RequestOptions'. Did you mean to write 'stripeAccount'?
-app/api/stripe/cobrar/route.ts(359,15): error TS2561: Object literal may only specify known properties, but 'stripe_account' does not exist in type 'RequestOptions'. Did you mean to write 'stripeAccount'?

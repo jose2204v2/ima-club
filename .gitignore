@@ -42,3 +42,13 @@ next-env.d.ts
 
 # archivos temporales de la terminal
 .tmp-*
+
+# salidas temporales de verificación en la raíz (tsc/eslint/build/push)
+/build.log
+/lint.log
+/out.log
+/push.txt
+/tsc.txt
+/lint.txt
+/tsc-out.txt
+/tsc-out-utf8.txt

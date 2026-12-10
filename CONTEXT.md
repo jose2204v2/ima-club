@@ -123,6 +123,19 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       en §6.2 y deuda restante en §6.6.
 
 - [x] **Fase 9 — Personalización de captación y auditoría** — **completada** (2026-12-10): migración `0027` aplicada en BD (`empresas.captacion_visual` jsonb) y remates de UI cerrados: modal `PresentacionFlota` con `createPortal` a `document.body` (overlay `position: fixed; inset: 0; zIndex: 9998`, caja `w-full max-w-4xl max-h-[88vh]`), personalizador visual de captación en `/dashboard/config` (`DisenoCaptacion` + `app/actions/captacion.ts` + `utils/captacion-visual.ts`, con `npm run db:types` regenerado incluyendo `captacion_visual`) aplicado en `/inquire/[agenciaId]` (hero, galería, titular/subtítulo y paleta), pestaña **«Auditoría»** en `/dashboard/admin` con últimos registros de `public.registro_auditoria`, filtros por tabla/operación/usuario y comparativa `datos_anteriores` vs `datos_nuevos`. Variables de entorno incompletas documentadas en `.env.local`. Pendiente la prueba E2E del criterio §13 (tarjetas de test y webhook en Live Mode, ver §6.4 #7).
+- [x] **Mantenimiento — Limpieza ESLint/TypeScript en `app` y `utils`** —
+      **completada** (2026-12-10): `npx tsc --noEmit` y `npx eslint app utils
+      --format compact` sin errores ni avisos. Corregidos los 14
+      `react-hooks/set-state-in-effect` (carga inicial envuelta en función
+      `async` dentro del efecto o derivación en render), el `useCallback` sin
+      usar y el `exhaustive-deps` de `barcosVisibles` (ahora `useMemo`) en
+      `ConvertirPropuestaDrawer.tsx`, y el import faltante de `useMemo` en
+      `app/client/[id]/PagoUnico.tsx`. Sin cambios de lógica de negocio ni de
+      SQL. Nota: ESLint 9 ya no incluye el formatter `compact`, así que se
+      añadió `eslint-formatter-compact` como devDependency para poder usar
+      `--format compact`. Commit `c82a0b7`
+      (`chore(lint): limpiar avisos de ESLint y TypeScript`).
+
 ### 6.2 Módulos ya implementados
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)

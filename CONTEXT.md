@@ -147,6 +147,11 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       (956–957) y `plantillaSeguimiento` queda a nivel raíz (960).
       `npx tsc --noEmit` y `npx eslint utils/emails.ts` pasan con 0 errores,
       sin cambios en `utils/emails.ts`.
+      Nueva verificación (2026-12-10): en disco `plantillaBienvenidaLead`
+      (línea 875) devuelve su HTML completo usando `nombre`, `mensaje`,
+      `filas` y `botonWhatsapp`, y `plantillaSeguimiento` (línea 960) queda
+      a nivel raíz del módulo; `npx tsc --noEmit` y
+      `npx eslint utils/emails.ts` pasan con `0 errors, 0 warnings`.
 
 ### 6.2 Módulos ya implementados
 

@@ -355,6 +355,7 @@ export type Database = {
           referencia: string | null
           pagada_por: string | null
           confirmada_el: string | null
+          declarada_por_agencia: boolean
         }
         Insert: {
           id?: string
@@ -370,6 +371,7 @@ export type Database = {
           referencia?: string | null
           pagada_por?: string | null
           confirmada_el?: string | null
+          declarada_por_agencia?: boolean
         }
         Update: {
           id?: string
@@ -385,6 +387,7 @@ export type Database = {
           referencia?: string | null
           pagada_por?: string | null
           confirmada_el?: string | null
+          declarada_por_agencia?: boolean
         }
         Relationships: [
           {
@@ -880,6 +883,8 @@ export type Database = {
           tipo: string
           es_fuerza_mayor: boolean
           updated_at: string
+          cliente_id: string | null
+          resolucion: string
         }
         Insert: {
           id?: string
@@ -893,6 +898,8 @@ export type Database = {
           tipo?: string
           es_fuerza_mayor?: boolean
           updated_at?: string
+          cliente_id?: string | null
+          resolucion?: string
         }
         Update: {
           id?: string
@@ -906,8 +913,17 @@ export type Database = {
           tipo?: string
           es_fuerza_mayor?: boolean
           updated_at?: string
+          cliente_id?: string | null
+          resolucion?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "incidencias_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "incidents_reported_by_fkey"
             columns: ["usuario_id"]
@@ -1925,6 +1941,30 @@ export type Database = {
         Returns: {
           pago_id: string
           importe: number
+        }[]
+      }
+      comisiones_ledger: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          comision_id: string
+          reserva_id: string | null
+          estado: string
+          porcentaje: number | null
+          base_amount: number | null
+          commission_amount: number | null
+          creada_el: string | null
+          pagada_el: string | null
+          confirmada_el: string | null
+          referencia: string | null
+          declarada_por_agencia: boolean
+          owner_id: string | null
+          owner_nombre: string | null
+          agency_id: string | null
+          agency_nombre: string | null
+          barco_nombre: string | null
+          fecha_charter: string | null
+          clave_franja: string | null
+          cliente_nombre: string | null
         }[]
       }
       desglose_propuesta: {

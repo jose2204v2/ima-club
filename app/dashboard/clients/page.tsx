@@ -12,15 +12,82 @@ import {
 } from "@/utils/telefonos";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
-import { UserPlus, Pencil, Users, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  History,
+  Pencil,
+  Repeat,
+  Ship,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { AnimatedRow, AnimatedTableBody } from "../components/MotionPrimitives";
+import {
+  ETIQUETA_RESOLUCION_INCIDENCIA,
+  ETIQUETA_TIPO_INCIDENCIA,
+  type ResolucionIncidencia,
+  type TipoIncidencia,
+} from "@/utils/incidencias";
+
 type Client = {
   id: string;
   nombre: string;
   apellidos: string;
   email: string | null;
   phone: string | null;
+};
+
+type ReservaCliente = {
+  id: string;
+  cliente_id: string | null;
+  fecha: string;
+  clave_franja: string;
+  status: string | null;
+  barco_id: string | null;
+  total_price: number;
+};
+
+type IncidenciaCliente = {
+  id: string;
+  cliente_id: string | null;
+  reservation_id: string | null;
+  tipo: string;
+  resolucion: string;
+  description: string | null;
+  created_at: string | null;
+  es_fuerza_mayor: boolean;
+};
+
+type Barco = { id: string; nombre: string };
+
+/** Fecha `YYYY-MM-DD` → `dd/mm/aaaa` (sin depender de la zona horaria). */
+function fechaLegible(fecha: string | null): string {
+  if (!fecha) return "—";
+  const [anio, mes, dia] = fecha.slice(0, 10).split("-");
+  if (!anio || !mes || !dia) return fecha;
+  return `${dia}/${mes}/${anio}`;
+}
+
+const etiquetaTipo = (tipo: string): string =>
+  ETIQUETA_TIPO_INCIDENCIA[tipo as TipoIncidencia] ?? tipo;
+
+const etiquetaResolucion = (resolucion: string): string =>
+  ETIQUETA_RESOLUCION_INCIDENCIA[resolucion as ResolucionIncidencia] ?? resolucion;
+
+const colorResolucion = (resolucion: string): string => {
+  switch (resolucion) {
+    case "pendiente":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700";
+    case "reprogramada":
+      return "border-blue-500/30 bg-blue-500/10 text-blue-700";
+    case "penalizacion":
+      return "border-orange-500/30 bg-orange-500/10 text-orange-700";
+    default:
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700";
+  }
 };
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA
@@ -38,6 +105,12 @@ export default function ClientsPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reservasPorCliente, setReservasPorCliente] = useState<Record<string, ReservaCliente[]>>({});
+  const [incidenciasPorCliente, setIncidenciasPorCliente] = useState<
+    Record<string, IncidenciaCliente[]>
+  >({});
+  const [barcos, setBarcos] = useState<Barco[]>([]);
+  const [detalleCliente, setDetalleCliente] = useState<Client | null>(null);
   
   // Estados para el Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -59,8 +132,70 @@ export default function ClientsPage() {
       .select("*")
       .order("nombre", { ascending: true });
 
-    if (error) setError(error.message);
-    else setClients(data || []);
+    if (error) {
+      setError(error.message);
+      setLoading(false);
+      return;
+    }
+
+    const cartera = data || [];
+    setClients(cartera);
+
+    const ids = cartera.map((cliente) => cliente.id);
+
+    if (ids.length > 0) {
+      // Historial de reservas y contratiempos por cliente (Bloque 2, v3 §8 y §10).
+      const [reservasRes, incidenciasRes] = await Promise.all([
+        supabase
+          .from("reservas")
+          .select("id, cliente_id, fecha, clave_franja, status, barco_id, total_price")
+          .in("cliente_id", ids)
+          .order("fecha", { ascending: false }),
+        supabase
+          .from("incidencias")
+          .select(
+            "id, cliente_id, reservation_id, tipo, resolucion, description, created_at, es_fuerza_mayor"
+          )
+          .in("cliente_id", ids)
+          .order("created_at", { ascending: false }),
+      ]);
+
+      const reservas = (reservasRes.data ?? []) as ReservaCliente[];
+
+      const porCliente: Record<string, ReservaCliente[]> = {};
+      reservas.forEach((reserva) => {
+        if (!reserva.cliente_id) return;
+        const actuales = porCliente[reserva.cliente_id] ?? [];
+        actuales.push(reserva);
+        porCliente[reserva.cliente_id] = actuales;
+      });
+      setReservasPorCliente(porCliente);
+
+      const incidencias = (incidenciasRes.data ?? []) as IncidenciaCliente[];
+      const incidenciasPorId: Record<string, IncidenciaCliente[]> = {};
+      incidencias.forEach((incidencia) => {
+        if (!incidencia.cliente_id) return;
+        const actuales = incidenciasPorId[incidencia.cliente_id] ?? [];
+        actuales.push(incidencia);
+        incidenciasPorId[incidencia.cliente_id] = actuales;
+      });
+      setIncidenciasPorCliente(incidenciasPorId);
+
+      const barcoIds = Array.from(
+        new Set(reservas.map((reserva) => reserva.barco_id).filter((id): id is string => Boolean(id)))
+      );
+
+      if (barcoIds.length > 0) {
+        const { data: barcosData } = await supabase
+          .from("barcos")
+          .select("id, nombre")
+          .in("id", barcoIds);
+        setBarcos(barcosData ?? []);
+      } else {
+        setBarcos([]);
+      }
+    }
+
     setLoading(false);
   }, [supabase]);
 
@@ -179,6 +314,20 @@ export default function ClientsPage() {
                           {c.phone ? (
                             <span className="block text-[11px] font-normal text-slate-500">{c.phone}</span>
                           ) : null}
+                          <span className="mt-1 flex flex-wrap items-center gap-1">
+                            {(reservasPorCliente[c.id]?.length ?? 0) >= 2 ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lux-champagne">
+                                <Repeat size={9} /> Cliente recurrente (
+                                {reservasPorCliente[c.id].length} reservas)
+                              </span>
+                            ) : null}
+                            {(incidenciasPorCliente[c.id]?.length ?? 0) > 0 ? (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-600">
+                                <AlertTriangle size={9} />{" "}
+                                {incidenciasPorCliente[c.id].length} contratiempo(s)
+                              </span>
+                            ) : null}
+                          </span>
                         </span>
                       </td>
                       <td data-label="Email" className="px-3 py-3 text-slate-300">
@@ -186,6 +335,13 @@ export default function ClientsPage() {
                       </td>
                       <td data-label="Teléfono" className="px-3 py-3 text-slate-300">{c.phone || "—"}</td>
                       <td data-label="Acciones" className="px-3 py-3 text-right opacity-80 group-hover:opacity-100 transition-opacity">
+                        <button 
+                          onClick={() => setDetalleCliente(c)}
+                          className="text-amber-600 hover:text-amber-700 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors"
+                          title="Historial de reservas y contratiempos"
+                        >
+                          <History size={16} />
+                        </button>
                         <button 
                           onClick={() => openEditModal(c)}
                           className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors"
@@ -261,6 +417,157 @@ export default function ClientsPage() {
               </div>
             </form>
           </motion.div>
+        </div>
+      )}
+
+      {/* HISTORIAL DEL CLIENTE: RESERVAS + CONTRATIEMPOS (Bloque 2) */}
+      {detalleCliente && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0f172a]/95 shadow-2xl backdrop-blur-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 p-5">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                  Historial del cliente
+                </p>
+                <h2 className="mt-1 truncate font-display text-xl font-bold text-white">
+                  {detalleCliente.nombre} {detalleCliente.apellidos}
+                </h2>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {(reservasPorCliente[detalleCliente.id]?.length ?? 0) >= 2 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lux-champagne">
+                      <Repeat size={9} /> Cliente recurrente (
+                      {reservasPorCliente[detalleCliente.id].length} reservas)
+                    </span>
+                  ) : (
+                    <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+                      {reservasPorCliente[detalleCliente.id]?.length ?? 0} reserva(s)
+                    </span>
+                  )}
+                  {(incidenciasPorCliente[detalleCliente.id]?.length ?? 0) > 0 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-300">
+                      <AlertTriangle size={9} />{" "}
+                      {incidenciasPorCliente[detalleCliente.id].length} contratiempo(s)
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetalleCliente(null)}
+                className="text-slate-400 transition-colors hover:text-white"
+                aria-label="Cerrar"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="custom-scrollbar flex-1 space-y-5 overflow-y-auto p-5">
+              <section>
+                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
+                  <CalendarDays size={15} className="text-blue-400" /> Reservas
+                </h3>
+                {(reservasPorCliente[detalleCliente.id]?.length ?? 0) === 0 ? (
+                  <p className="rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-xs text-slate-400">
+                    Este cliente todavía no tiene reservas.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {reservasPorCliente[detalleCliente.id].map((reserva) => (
+                      <li
+                        key={reserva.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5"
+                      >
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5 text-sm font-medium text-white">
+                            <Ship size={13} className="text-slate-400" />
+                            {barcos.find((barco) => barco.id === reserva.barco_id)?.nombre ??
+                              "Barco"}
+                          </span>
+                          <span className="mt-0.5 block text-[11px] text-slate-400">
+                            {fechaLegible(reserva.fecha)} · {reserva.clave_franja} ·{" "}
+                            {Number(reserva.total_price ?? 0).toLocaleString("es-ES")} €
+                          </span>
+                        </span>
+                        <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+                          {(reserva.status ?? "pendiente").replace("_", " ")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section>
+                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
+                  <AlertTriangle size={15} className="text-rose-400" /> Contratiempos registrados
+                </h3>
+                {(incidenciasPorCliente[detalleCliente.id]?.length ?? 0) === 0 ? (
+                  <p className="rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-xs text-slate-400">
+                    Sin contratiempos: este cliente no tiene No-Shows ni incidencias registradas.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {incidenciasPorCliente[detalleCliente.id].map((incidencia) => {
+                      const reserva = incidencia.reservation_id
+                        ? reservasPorCliente[detalleCliente.id]?.find(
+                            (fila) => fila.id === incidencia.reservation_id
+                          )
+                        : null;
+
+                      return (
+                        <li
+                          key={incidencia.id}
+                          className="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                              <AlertTriangle size={13} className="text-rose-400" />
+                              {etiquetaTipo(incidencia.tipo)}
+                              {incidencia.es_fuerza_mayor ? (
+                                <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300">
+                                  Fuerza mayor
+                                </span>
+                              ) : null}
+                            </p>
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${colorResolucion(
+                                incidencia.resolucion
+                              )}`}
+                            >
+                              {etiquetaResolucion(incidencia.resolucion)}
+                            </span>
+                          </div>
+                          {incidencia.description ? (
+                            <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                              {incidencia.description}
+                            </p>
+                          ) : null}
+                          <p className="mt-1 text-[10px] text-slate-500">
+                            {reserva
+                              ? `Reserva del ${fechaLegible(reserva.fecha)} · ${reserva.clave_franja}`
+                              : "Reserva no disponible"}
+                            {incidencia.created_at
+                              ? ` · registrado el ${fechaLegible(incidencia.created_at)}`
+                              : ""}
+                          </p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            </div>
+
+            <div className="shrink-0 border-t border-white/10 bg-white/5 p-4">
+              <button
+                type="button"
+                onClick={() => setDetalleCliente(null)}
+                className="w-full rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/15"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

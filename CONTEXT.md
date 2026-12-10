@@ -89,14 +89,21 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `globals.css` (cristal esmerilado, sombras multicapa, botones, badges con
       punto luminoso y tablas) y migración de las pantallas internas al tema
       luminoso. Detalle en §6.2.
-- [x] **Fase 7 — Mejoras de negocio (en curso)** — **Bloque 1 completado**
-      (2026-12-09): migración `0024` con `barcos.ficha_pdf_url`,
-      `empresas.whatsapp_comercial`/`plantilla_bienvenida_lead`, la tabla
-      `barco_media_agencia` (RLS por `private.es_miembro`) y el bucket
-      `barcos-docs` (PDF 10 MB); ficha técnica PDF en Flota, modal
-      «Personalizar presentación de flota» para la agencia, WhatsApp comercial en
-      Configuración y portal del cliente con galería combinada, descarga de la
-      ficha y **WhatsApp Directo** en lugar del chat interno. Detalle en §6.2.
+- [x] **Fase 7 — Mejoras de negocio (en curso)** — **Bloques 1 y 2 completados**
+      (2026-12-09):
+      - **Bloque 1** (`0024`): `barcos.ficha_pdf_url`,
+        `empresas.whatsapp_comercial`/`plantilla_bienvenida_lead`, la tabla
+        `barco_media_agencia` (RLS por `private.es_miembro`) y el bucket
+        `barcos-docs` (PDF 10 MB); ficha técnica PDF en Flota, modal
+        «Personalizar presentación de flota» para la agencia, WhatsApp comercial en
+        Configuración y portal del cliente con galería combinada, descarga de la
+        ficha y **WhatsApp Directo** en lugar del chat interno.
+      - **Bloque 2** (`0025`): `incidencias.cliente_id`/`resolucion` con trigger
+        desde la reserva, tipo `no_show`, `comisiones.declarada_por_agencia` y la
+        RPC `comisiones_ledger`; **enganche/TBC editables** por el armador en
+        Configuración, **comisiones mensuales separadas por armador** con historial,
+        **contratiempos** con historial y cliente recurrente en Clientes y
+        **«Repetir última reserva»** con margen en Propuestas. Detalle en §6.2.
 
 ### 6.2 Módulos ya implementados
 
@@ -1271,6 +1278,72 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   actualizado; `npx tsc --noEmit` y `npm run build` con `EXIT=0`. Verificado vía
   MCP el upsert de `barco_media_agencia` (fila de prueba borrada) y las políticas
   de `storage.objects`/bucket `barcos-docs`.
+**Fase 7 — Bloque 2: enganche editable, comisiones mensuales y contratiempos (`0025`)**
+
+- **`0025_fase7_enganche_comisiones_mensuales_contratiempos.sql`** (idempotente,
+  aplicada vía MCP):
+  - `incidencias.cliente_id uuid REFERENCES clientes(id) ON DELETE SET NULL` +
+    índice `incidencias_cliente_idx`, y `incidencias.resolucion text NOT NULL
+    DEFAULT 'pendiente'` con check (`reprogramada`, `reembolso_fuerza_mayor`,
+    `sin_reembolso_noshow`, `penalizacion`, `pendiente`).
+  - Check de `incidencias.tipo` ampliado a `meteorologia`, **`no_show`**,
+    `averia`, `retraso_cliente` y `otro`.
+  - Trigger `incidencias_cliente_reserva_bi` →
+    `private.incidencias_cliente_desde_reserva()`: toda incidencia con
+    `reservation_id` hereda `reservas.cliente_id` (verificado con un INSERT de
+    prueba + ROLLBACK) y backfill de las históricas.
+  - `comisiones.declarada_por_agencia boolean NOT NULL DEFAULT false`: la agencia
+    puede declarar el cobro cuando el armador le pagó lo debido.
+  - **`public.comisiones_ledger()`** (`SECURITY DEFINER`, `search_path = ''`,
+    `EXECUTE` solo `authenticated`): libro de comisiones con nombres resueltos
+    (armador, agencia, barco, fecha, franja y cliente) filtrado por
+    `private.reserva_visible_empresa`. El nombre del cliente **solo** se devuelve
+    a la agencia dueña, así el armador no ve la cartera de la agencia.
+- **Enganche editable por el armador** (`/dashboard/config`):
+  - Tarjeta **«Condiciones de Reserva y Enganche»** (`config/ConfigArmador.tsx`,
+    visible solo si la empresa activa es armador) que lee `config_armador`
+    (`pct_deposito`, `minutos_tbc`), ofrece presets 30 % / 50 % / 100 %, un ejemplo
+    calculado y el aviso de que **el 100 % del enganche se cobra en el Stripe del
+    armador** (`application_fee` solo para la tasa de la plataforma).
+  - Server Action **`guardarConfigArmador`** (`app/actions/empresa.ts`, Zod 1–100 %
+    y 5–1440 min, upsert por `empresa_id`). Ningún valor queda fijo en el código:
+    `private.lineas_propuesta` y `public.reservar_tbc` leen la fila.
+- **Comisiones mensuales por armador** (`/dashboard/comisiones` rediseñada):
+  - Cada armador es un **bloque independiente** («Cuenta con {armador}») y dentro
+    de él las comisiones se agrupan por **mes `YYYY-MM`** con total, estado mensual
+    (`pendiente` / `pagada_armador` / `pagada` / `anulada`) e historial línea por
+    línea (fecha de charter, barco, cliente, base comisionable, % aplicado,
+    importe, fecha de pago, referencia y si la declaró la agencia).
+  - Se filtran siempre por la **empresa activa**: nunca se mezclan cuentas de
+    armadores distintos, ni siquiera con varias membresías.
+  - **Armador**: liquida el mes completo o una línea concreta (fecha + referencia)
+    con `marcarComisionesPagadasArmador`.
+  - **Agencia**: `declararCobroArmadorAgencia` (deja constancia de cuándo le pagó
+    el armador, `declarada_por_agencia = true`) y `confirmarComisionesRecibidas`
+    (`pagada_armador` → `pagada`). Las tres acciones validan con Zod, comprueban
+    que **todo el lote** pertenece al mismo armador/agencia y revalidan la ruta.
+- **Anti-contratiempos ligado a reserva y cliente**:
+  - `utils/incidencias.ts`: tipos con etiqueta de negocio (`Meteorología / No
+    zarpó`, `Cliente no asistió (No-Show)`, `Avería`, `Retraso grave`) y
+    `RESOLUCIONES_INCIDENCIA` con su descripción.
+  - `ReportarIncidenciaModal.tsx`: formulario «Declarar contratiempo» con tipo +
+    resolución (auto-sugiere No-Show → sin reembolso, fuerza mayor → reembolso,
+    etc.); `abrirIncidencia` (Zod) guarda `resolucion` y el trigger rellena el
+    cliente.
+  - `/dashboard/clients`: insignia **«Cliente recurrente (X reservas)»** desde 2
+    reservas, chip de **contratiempos** y modal de **historial** con las reservas
+    (barco, fecha, franja, importe, estado) y los contratiempos (tipo, resolución,
+    fuerza mayor, descripción, reserva asociada).
+- **«Repetir última reserva» en `/dashboard/proposals`**: al elegir un cliente con
+  reservas previas se muestra su última reserva (fecha, base y margen) y el botón
+  precarga barco, franja, precio base y margen (`precioForzado` evita que el
+  cálculo por tarifas lo sobrescriba); el modal incorpora el **margen de agencia**
+  y el total al cliente, que se envía en `crearPropuesta` (`margenAgencia`).
+- Tipos regenerados (`npm run db:types`: 39 tablas, 9 enums, 64 relaciones, 15
+  funciones) y snapshot actualizado; `npx tsc --noEmit` y `npm run build` con
+  `EXIT=0`.
+
+
 
 
 

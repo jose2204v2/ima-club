@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { createClient } from '@/utils/server';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
-import { TIPOS_INCIDENCIA, ETIQUETA_TIPO_INCIDENCIA } from '@/utils/incidencias';
+import { TIPOS_INCIDENCIA, ETIQUETA_TIPO_INCIDENCIA, RESOLUCIONES_INCIDENCIA } from '@/utils/incidencias';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -34,6 +34,11 @@ const TIPOS = TIPOS_INCIDENCIA.map((tipo) => tipo.valor) as [
   ...(typeof TIPOS_INCIDENCIA)[number]['valor'][],
 ];
 
+const RESOLUCIONES = RESOLUCIONES_INCIDENCIA.map((resolucion) => resolucion.valor) as [
+  (typeof RESOLUCIONES_INCIDENCIA)[number]['valor'],
+  ...(typeof RESOLUCIONES_INCIDENCIA)[number]['valor'][],
+];
+
 const abrirIncidenciaSchema = z.object({
   reservaId: uuidSchema,
   tipo: z.enum(TIPOS),
@@ -43,6 +48,7 @@ const abrirIncidenciaSchema = z.object({
     .min(5, 'Describe la incidencia con al menos 5 caracteres')
     .max(2000, 'La descripciÃ³n es demasiado larga'),
   esFuerzaMayor: z.boolean().optional().default(false),
+  resolucion: z.enum(RESOLUCIONES).default('pendiente'),
 });
 
 const resolverIncidenciaSchema = z.object({
@@ -61,6 +67,7 @@ function revalidarIncidencias() {
   revalidatePath('/dashboard/capitan');
   revalidatePath('/dashboard/reservations');
   revalidatePath('/dashboard/admin');
+  revalidatePath('/dashboard/clients');
 }
 
 type DatosReserva = {
@@ -85,7 +92,7 @@ export async function abrirIncidencia(
   if (!contexto) return { ok: false, error: 'SesiÃ³n no vÃ¡lida.' };
 
   const supabase = await createClient();
-  const { reservaId, tipo, descripcion, esFuerzaMayor } = parsed.data;
+  const { reservaId, tipo, descripcion, esFuerzaMayor, resolucion } = parsed.data;
 
   // El RLS de `reservas` decide si el usuario puede ver la reserva.
   const { data: reserva, error: reservaError } = await supabase
@@ -144,6 +151,7 @@ export async function abrirIncidencia(
       description: descripcion,
       tipo,
       es_fuerza_mayor: esFuerzaMayor,
+      resolucion,
       status: 'abierta',
     })
     .select('id')
@@ -205,6 +213,7 @@ export async function abrirIncidencia(
       clave_franja: reserva.clave_franja,
       tipo,
       es_fuerza_mayor: esFuerzaMayor,
+      resolucion,
       notificados: destinatarios.size,
     },
   });

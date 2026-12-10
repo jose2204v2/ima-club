@@ -589,3 +589,71 @@ export async function guardarContactoAgencia(
 
   return { ok: true, data: { empresaId: empresa.empresaId, whatsappComercial } };
 }
+const configArmadorSchema = z.object({
+  pctDeposito: z
+    .number()
+    .min(1, 'El enganche mínimo es del 1 %')
+    .max(100, 'El enganche máximo es del 100 %'),
+  minutosTbc: z
+    .number()
+    .int('Los minutos de retención deben ser un número entero')
+    .min(5, 'La retención mínima es de 5 minutos')
+    .max(1440, 'La retención máxima es de 24 horas (1440 minutos)'),
+});
+
+export type ConfigArmadorInput = z.input<typeof configArmadorSchema>;
+
+/**
+ * Condiciones de reserva del armador (Bloque 2, v3 §5 y §6).
+ *
+ * `config_armador.pct_deposito` es el **enganche** que se cobra en la página de
+ * pago única y `config_armador.minutos_tbc` la retención de la franja. Ninguno
+ * de los dos está fijo en el código: `private.lineas_propuesta` y
+ * `public.reservar_tbc` los leen de esta fila.
+ *
+ * El importe del enganche va **directo al Stripe del armador**; la plataforma
+ * solo retiene su tasa de servicio como *application fee* (§6.2).
+ */
+export async function guardarConfigArmador(
+  input: ConfigArmadorInput
+): Promise<ResultadoAccion<{ empresaId: string; pctDeposito: number; minutosTbc: number }>> {
+  const parsed = configArmadorSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+  if (!tieneTipo(empresa, 'armador') && !contexto.esAdminPlataforma) {
+    return { ok: false, error: 'Solo una empresa armadora puede definir sus condiciones de reserva.' };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from('config_armador').upsert(
+    {
+      empresa_id: empresa.empresaId,
+      pct_deposito: parsed.data.pctDeposito,
+      minutos_tbc: parsed.data.minutosTbc,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'empresa_id' }
+  );
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/config');
+  revalidatePath('/dashboard/boats');
+  revalidatePath('/dashboard/proposals');
+  revalidatePath('/dashboard/rates');
+
+  return {
+    ok: true,
+    data: {
+      empresaId: empresa.empresaId,
+      pctDeposito: parsed.data.pctDeposito,
+      minutosTbc: parsed.data.minutosTbc,
+    },
+  };
+}
+

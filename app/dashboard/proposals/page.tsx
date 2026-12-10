@@ -7,7 +7,7 @@ import ChatModal from "./components/ChatModal";
 import PresentacionFlota from "./components/PresentacionFlota";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { toast } from "sonner"; 
-import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock, Ship, FileText } from "lucide-react"; 
+import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock, Ship, FileText, Repeat } from "lucide-react"; 
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
@@ -23,6 +23,16 @@ type Boat = Pick<Row<"barcos">, "id" | "nombre"> & { imagenes?: string[] | null 
 type Proposal = Row<"propuestas"> & {
   clientes: { nombre: string; apellidos: string } | null;
   barcos: { nombre: string } | null;
+};
+
+/** Última reserva del cliente: base para «Repetir última reserva» (Bloque 2). */
+type UltimaReserva = {
+  reservaId: string;
+  barcoId: string | null;
+  fecha: string;
+  claveFranja: string;
+  precioBase: number;
+  margen: number;
 };
 
 const isOverlapping = (slot1: string, slot2: string) => {
@@ -72,7 +82,14 @@ export default function ProposalsPage() {
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [timeSlot, setTimeSlot] = useState("");
   const [price, setPrice] = useState("");
+  const [margen, setMargen] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // «Repetir última reserva» (Bloque 2): precio base y margen de la última
+  // reserva del cliente seleccionado. `precioForzado` evita que el cálculo por
+  // tarifas sobrescriba el precio base heredado.
+  const [ultimaReserva, setUltimaReserva] = useState<UltimaReserva | null>(null);
+  const [precioForzado, setPrecioForzado] = useState<number | null>(null);
 
   const [appliedRateInfo, setAppliedRateInfo] = useState<string | null>(null);
 
@@ -227,6 +244,13 @@ export default function ProposalsPage() {
         setAppliedRateInfo(null);
         return;
       }
+
+      // «Repetir última reserva»: se conserva el precio base heredado.
+      if (precioForzado !== null) {
+        setPrice(precioForzado.toString());
+        return;
+      }
+
       const rate = findApplicableRate(rates, selectedBoat, date, timeSlot);
       if (rate) {
         const finalPrice = calculateFinalPrice(rate.price, Number(rate.discount_pct ?? 0));
@@ -240,12 +264,75 @@ export default function ProposalsPage() {
 
     const timer = setTimeout(calculatePrice, 0);
     return () => clearTimeout(timer);
-  }, [isModalOpen, selectedBoat, date, timeSlot, rates]);
+  }, [isModalOpen, selectedBoat, date, timeSlot, rates, precioForzado]);
+
+  // Última reserva del cliente seleccionado (botón «Repetir última reserva»).
+  useEffect(() => {
+    let isMounted = true;
+
+    if (!isModalOpen || !selectedClient) {
+      setUltimaReserva(null);
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    const cargarUltimaReserva = async () => {
+      const { data } = await supabase
+        .from("reservas")
+        .select("id, barco_id, fecha, clave_franja, total_price, propuestas (base_price, total_price)")
+        .eq("cliente_id", selectedClient)
+        .order("fecha", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!isMounted || !data) {
+        if (isMounted) setUltimaReserva(null);
+        return;
+      }
+
+      const propuesta = data.propuestas as { base_price?: number; total_price?: number } | null;
+      const total = Number(propuesta?.total_price ?? data.total_price ?? 0);
+      const precioBase = Number(propuesta?.base_price ?? data.total_price ?? 0);
+
+      setUltimaReserva({
+        reservaId: data.id,
+        barcoId: data.barco_id,
+        fecha: data.fecha,
+        claveFranja: data.clave_franja,
+        precioBase,
+        margen: Math.max(Math.round((total - precioBase) * 100) / 100, 0),
+      });
+    };
+
+    void cargarUltimaReserva();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isModalOpen, selectedClient, supabase]);
+
+  const repetirUltimaReserva = () => {
+    if (!ultimaReserva) return;
+
+    setPrecioForzado(ultimaReserva.precioBase);
+    setPrice(String(ultimaReserva.precioBase));
+    setMargen(ultimaReserva.margen > 0 ? String(ultimaReserva.margen) : "");
+    if (ultimaReserva.barcoId) setSelectedBoat(ultimaReserva.barcoId);
+    setTimeSlot(ultimaReserva.claveFranja);
+    setAppliedRateInfo(
+      `Última reserva del ${ultimaReserva.fecha}: precio base y margen precargados. Elige la nueva fecha.`
+    );
+    toast.success("Última reserva precargada", {
+      description: "Se ha copiado el barco, la franja, el precio base y el margen.",
+    });
+  };
 
   const openModal = () => {
     setSelectedClient(""); setSelectedBoat("");
     setDate(new Date().toISOString().split("T")[0]);
     setTimeSlot(""); setPrice(""); setBlockedSlots([]); setAppliedRateInfo(null);
+    setMargen(""); setPrecioForzado(null); setUltimaReserva(null);
     setIsModalOpen(true);
   };
 
@@ -275,6 +362,7 @@ export default function ProposalsPage() {
       fecha: date,
       claveFranja: timeSlot,
       precio: Number(price),
+      margenAgencia: Number(margen) || 0,
     });
 
     if (!creada.ok) {
@@ -471,11 +559,30 @@ export default function ProposalsPage() {
                   <option value="">Selecciona un cliente...</option>
                   {clients.map(c => <option key={c.id} value={c.id} className="bg-slate-800">{c.nombre} {c.apellidos}</option>)}
                 </select>
+
+                {ultimaReserva ? (
+                  <div className="mt-2 rounded-xl border border-lux-champagne/40 bg-lux-champagne/10 p-3">
+                    <p className="text-[11px] font-semibold text-slate-200">
+                      Última reserva: {ultimaReserva.fecha} · {ultimaReserva.claveFranja}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      Base {ultimaReserva.precioBase.toLocaleString("es-ES")} € · Margen{" "}
+                      {ultimaReserva.margen.toLocaleString("es-ES")} €
+                    </p>
+                    <button
+                      type="button"
+                      onClick={repetirUltimaReserva}
+                      className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-lux-champagne to-lux-sea px-3 py-1.5 text-[11px] font-bold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5"
+                    >
+                      <Repeat size={12} /> Repetir última reserva
+                    </button>
+                  </div>
+                ) : null}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-1">Barco</label>
-                  <select required value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
+                  <select required value={selectedBoat} onChange={(e) => { setSelectedBoat(e.target.value); setPrecioForzado(null); }} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
                     <option value="">Selecciona...</option>
                     {boats.map(b => {
                       const ocupado = availableBoatIds !== null && !availableBoatIds.has(b.id);
@@ -501,7 +608,7 @@ export default function ProposalsPage() {
                             key={b.id}
                             type="button"
                             disabled={ocupado}
-                            onClick={() => setSelectedBoat(b.id)}
+                            onClick={() => { setSelectedBoat(b.id); setPrecioForzado(null); }}
                             title={ocupado ? `${b.nombre} (ocupado)` : b.nombre}
                             className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
                               activo
@@ -533,7 +640,7 @@ export default function ProposalsPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-1">Fecha</label>
-                  <input type="date" required value={date} min={new Date().toISOString().split("T")[0]} onChange={(e) => setDate(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
+                  <input type="date" required value={date} min={new Date().toISOString().split("T")[0]} onChange={(e) => { setDate(e.target.value); setPrecioForzado(null); }} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
                 </div>
               </div>
               <div>
@@ -551,7 +658,7 @@ export default function ProposalsPage() {
                       const isBlocked = blockedSlots.includes(franja.clave);
                       const isSelected = timeSlot === franja.clave;
                       return (
-                        <button key={franja.id} type="button" disabled={isBlocked} onClick={() => setTimeSlot(franja.clave)}
+                        <button key={franja.id} type="button" disabled={isBlocked} onClick={() => { setTimeSlot(franja.clave); setPrecioForzado(null); }}
                           className={`px-2 py-2.5 text-xs font-medium rounded-lg border transition-all duration-200 text-center ${
                             isBlocked ? "bg-red-500/10 text-red-500/50 border-red-500/20 cursor-not-allowed line-through" 
                             : isSelected ? "bg-blue-600 text-white border-blue-500 shadow-[0_0_10px_rgba(37,99,235,0.3)]"
@@ -566,9 +673,32 @@ export default function ProposalsPage() {
                 )}
               </div>
 
+              {/* MARGEN DE AGENCIA Y TOTAL AL CLIENTE (Bloque 2) */}
+              <div>
+                <label className="block text-sm font-medium text-slate-300 mb-1">
+                  Margen de agencia (€)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={margen}
+                  onChange={(e) => setMargen(e.target.value)}
+                  placeholder="0"
+                  className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors"
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Total al cliente:{" "}
+                  <span className="font-semibold text-white">
+                    {(Number(price || 0) + Number(margen || 0)).toLocaleString("es-ES")} €
+                  </span>{" "}
+                  (precio base + margen de la agencia)
+                </p>
+              </div>
+
               {/* CAMPO DE PRECIO AUTOMÁTICO */}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">Precio Total (€)</label>
+                <label className="block text-sm font-medium text-slate-300 mb-1">Precio base del barco (€)</label>
                 <div className="relative">
                   <input type="number" readOnly value={price} className="w-full bg-white/5 text-emerald-400 font-bold text-lg px-4 py-2.5 rounded-lg border border-white/10 cursor-not-allowed" placeholder="Esperando cálculo..." />
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">

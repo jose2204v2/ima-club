@@ -13,6 +13,7 @@ import {
 import PoliticaCancelacion from "./PoliticaCancelacion";
 import FranjasHorarias from "./FranjasHorarias";
 import ContactoComercial from "./ContactoComercial";
+import ConfigArmador from "./ConfigArmador";
 import { Settings } from "lucide-react";
 import PerfilFoto from "./PerfilFoto";
 import PageHeaderNautico from "../components/PageHeaderNautico";
@@ -218,6 +219,8 @@ export default function ConfigPage() {
         </StaggerItem>
 
       </StaggerGrid>
+
+      <ConfigArmador />
 
       {/* Stripe Connect */}
       <div className="surface lux-elevated rounded-2xl overflow-hidden">

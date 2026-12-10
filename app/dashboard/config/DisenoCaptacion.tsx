@@ -30,8 +30,8 @@ export default function DisenoCaptacion() {
   const [error, setError] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(false);
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
     const resultado = await obtenerDisenoCaptacionActiva();
     if (!resultado.ok) { setPuedeGestionar(false); setCargando(false); return; }
     const visual = parsearCaptacionVisual(resultado.data.captacionVisual);
@@ -48,7 +48,12 @@ export default function DisenoCaptacion() {
     setCargando(false);
   }, []);
 
-  useEffect(() => { void cargar(); }, [cargar]);
+  useEffect(() => {
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
+  }, [cargar]);
 
   const guardar = async (evento: React.FormEvent) => {
     evento.preventDefault();

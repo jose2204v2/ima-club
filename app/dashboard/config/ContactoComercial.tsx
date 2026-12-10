@@ -62,8 +62,8 @@ export default function ContactoComercial() {
   const [error, setError] = useState<string | null>(null);
   const [guardado, setGuardado] = useState(false);
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
     const resultado = await obtenerContactoAgencia();
 
     if (!resultado.ok) {
@@ -90,7 +90,10 @@ export default function ContactoComercial() {
   }, []);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const whatsappCompleto = componerTelefono(prefijo, numero);

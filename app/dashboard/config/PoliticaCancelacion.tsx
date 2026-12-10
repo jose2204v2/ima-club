@@ -28,8 +28,8 @@ export default function PoliticaCancelacion() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
     const contextoActual = await obtenerContextoSesion();
     setContexto(contextoActual);
 
@@ -64,7 +64,10 @@ export default function PoliticaCancelacion() {
   }, [supabase]);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const actualizarTramo = (indice: number, campo: keyof TramoForm, valor: string) => {

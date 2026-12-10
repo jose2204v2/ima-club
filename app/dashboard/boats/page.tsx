@@ -6,7 +6,7 @@ import { crearBarco } from "@/app/actions/registros";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Pencil, Trash2, Ship, X, ImagePlus, Images } from "lucide-react";
-import GestorMultimedia, { leerExperiencias, type ExperienciaBarco } from "./GestorMultimedia";
+import GestorMultimedia, { leerExperiencias } from "./GestorMultimedia";
 import PageHeaderNautico from "../components/PageHeaderNautico";
 
 type Boat = {

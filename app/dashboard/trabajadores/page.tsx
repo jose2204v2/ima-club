@@ -100,8 +100,8 @@ export default function TrabajadoresPage() {
   const [colPassword, setColPassword] = useState("");
   const [colPuesto, setColPuesto] = useState<string>("capitán");
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
     setError(null);
 
     const contextoActual = await obtenerContextoSesion();
@@ -177,7 +177,10 @@ export default function TrabajadoresPage() {
   }, [supabase]);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const handleToggle = async (fila: Fila) => {

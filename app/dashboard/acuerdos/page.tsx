@@ -34,8 +34,9 @@ export default function AcuerdosPage() {
   const [base, setBase] = useState<string>("solo_barco");
   const [guardando, setGuardando] = useState<string | null>(null);
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true` y las
+  // recargas tras mutar no deben disparar un setState síncrono en el efecto.
   const cargar = useCallback(async () => {
-    setCargando(true);
     setError(null);
 
     const [contextoActual, acuerdosRes] = await Promise.all([
@@ -56,7 +57,10 @@ export default function AcuerdosPage() {
   }, [supabase]);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const empresaActiva = contexto?.empresaActiva ?? null;

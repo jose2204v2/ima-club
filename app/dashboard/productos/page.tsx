@@ -38,8 +38,8 @@ export default function ProductosPage() {
   const [precio, setPrecio] = useState("");
   const [visibilidad, setVisibilidad] = useState("solo_agencia");
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
     setError(null);
 
     const [contextoActual, productosRes] = await Promise.all([
@@ -60,7 +60,10 @@ export default function ProductosPage() {
   }, [supabase]);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const empresaActiva = contexto?.empresaActiva ?? null;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
@@ -11,7 +11,6 @@ import {
   CreditCard,
   Download,
   FileText,
-  MessageCircle,
 } from 'lucide-react';
 import PagoUnico from './PagoUnico';
 import CarruselBarcoLujo from './CarruselBarcoLujo';
@@ -63,12 +62,14 @@ export default function PortalCliente({
 }) {
   const router = useRouter();
   const [pagoAbierto, setPagoAbierto] = useState(false);
-  const [montado, setMontado] = useState(false);
-
-  // Se marca tras la hidratación: solo entonces el reloj del navegador es fiable.
-  useEffect(() => {
-    setMontado(true);
-  }, []);
+  // Instante actual solo en el navegador (en el servidor vale `null`): así el
+  // HTML inicial y el primer render del cliente coinciden y el reloj nunca se
+  // lee durante el render. Al hidratar, React pasa de `null` al valor real.
+  const ahoraMs = useSyncExternalStore(
+    () => () => {},
+    () => Date.now(),
+    () => null
+  );
 
   const confirmada = Boolean(
     reserva?.estado && ['confirmada', 'en_curso', 'completada', 'pagada'].includes(reserva.estado)
@@ -82,14 +83,12 @@ export default function PortalCliente({
     ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(checkinUrl)}`
     : null;
 
-  // `new Date()` durante el render no es determinista: el reloj del servidor (UTC
-  // en Vercel) y el del navegador pueden caer a distinto lado de la expiración y
-  // React lanzaría #418. Antes de montar se usa el estado que ya llega del
-  // servidor; ya en el navegador se compara con la hora real.
+  // La comparación con el reloj solo usa el valor del navegador (`ahoraMs`);
+  // antes de hidratar se asume vigente, igual que antes.
   const expiraElMs = tbc?.expiraEl ? new Date(tbc.expiraEl).getTime() : null;
   const tbcVigente =
     tbc?.estado === 'tbc' &&
-    (montado ? expiraElMs !== null && expiraElMs > Date.now() : true);
+    (ahoraMs !== null ? expiraElMs !== null && expiraElMs > ahoraMs : true);
 
   // v3 §5.1–§5.2: el cliente puede pagar mientras el TBC siga vigente y la
   // propuesta no esté confirmada. Pagar NO acepta la propuesta: la reserva se

@@ -97,8 +97,9 @@ export default function CapitanPage() {
   const [urlMetodo, setUrlMetodo] = useState("");
   const [guardandoMetodo, setGuardandoMetodo] = useState(false);
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true` y al
+  // cambiar de fecha el efecto recarga sin setState síncrono en su cuerpo.
   const cargarSalidas = useCallback(async () => {
-    setCargando(true);
     setError(null);
 
     const { data, error: rpcError } = await supabase.rpc('operacion_salidas', {
@@ -117,7 +118,10 @@ export default function CapitanPage() {
   }, [supabase, fecha]);
 
   useEffect(() => {
-    void cargarSalidas();
+    const cargarInicial = async () => {
+      await cargarSalidas();
+    };
+    void cargarInicial();
   }, [cargarSalidas]);
 
   /**

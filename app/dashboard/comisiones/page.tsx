@@ -169,8 +169,9 @@ export default function ComisionesPage() {
   const [fechaPago, setFechaPago] = useState(() => fechaHoyISO());
   const [referencia, setReferencia] = useState("");
 
+  // Sin `setCargando(true)` al inicio (ver nota en acuerdos): la carga inicial
+  // nace en `true` y así no hay setState síncrono en el efecto de carga.
   const cargar = useCallback(async () => {
-    setCargando(true);
     setError(null);
 
     const [contextoActual, ledger] = await Promise.all([
@@ -191,7 +192,10 @@ export default function ComisionesPage() {
   }, [supabase]);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const empresaActivaId = contexto?.empresaActivaId ?? null;

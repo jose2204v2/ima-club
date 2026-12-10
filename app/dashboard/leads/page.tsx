@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useSyncExternalStore } from "react";
 import { createClient } from "@/utils/client";
 import { actualizarLeadCRM, crearLead } from "@/app/actions/registros";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
@@ -76,7 +76,13 @@ export default function LeadsPage() {
 
   // Enlace público de captación + conversión asistida a propuesta
   const [contexto, setContexto] = useState<ContextoSesion | null>(null);
-  const [origen, setOrigen] = useState("");
+  // Origen del navegador solo tras hidratar (en el servidor vale ""): el
+  // enlace público no participa en la hidratación y no necesita un efecto.
+  const origen = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => ""
+  );
   const [leadAConvertir, setLeadAConvertir] = useState<Lead | null>(null);
 
   // Edición de proveniencia y referido del lead (Bloque 3 de la Fase 7)
@@ -93,11 +99,6 @@ export default function LeadsPage() {
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
 
   const supabase = useMemo(() => createClient(), []);
-
-  // El enlace público se arma en cliente para no romper la hidratación.
-  useEffect(() => {
-    setOrigen(window.location.origin);
-  }, []);
 
   useEffect(() => {
     let isMounted = true;

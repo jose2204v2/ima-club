@@ -99,17 +99,6 @@ const colorResolucion = (resolucion: string): string => {
   }
 };
 
-// VARIANTES PARA LA ANIMACIÓN EN CASCADA
-const container = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.05 } }
-};
-
-const item = {
-  hidden: { opacity: 0, x: -20 },
-  show: { opacity: 1, x: 0 }
-};
-
 export default function ClientsPage() {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);

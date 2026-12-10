@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Bot, Copy, LoaderCircle, Ship, Sparkles, Wand2, X } from 'lucide-react';
 import { createClient } from '@/utils/client';
@@ -62,16 +62,18 @@ export default function ConvertirPropuestaDrawer({
   const [aviso, setAviso] = useState<string | null>(null);
   const [exito, setExito] = useState<ConversionLeadResultado | null>(null);
 
-  const cargarTarifas = useCallback(async () => {
-    const { data } = await supabase
-      .from('tarifas')
-      .select('*, temporadas (name, start_date, end_date)');
-    setTarifas((data ?? []) as Rate[]);
-  }, [supabase]);
-
   useEffect(() => {
-    cargarTarifas();
-  }, [cargarTarifas]);
+    let activo = true;
+    void (async () => {
+      const { data } = await supabase
+        .from('tarifas')
+        .select('*, temporadas (name, start_date, end_date)');
+      if (activo) setTarifas((data ?? []) as Rate[]);
+    })();
+    return () => {
+      activo = false;
+    };
+  }, [supabase]);
 
   // Portada de cada barco visible bajo RLS (galería del armador, Fase 5).
   useEffect(() => {
@@ -91,11 +93,18 @@ export default function ConvertirPropuestaDrawer({
     };
   }, [supabase]);
 
+  // Sin fecha o franja no hay flota que consultar: la lista se vacía en el
+  // render derivando desde el estado (sin reset síncrono en el efecto).
+  const barcosVisibles = useMemo(
+    () => (fecha && franja ? barcos : []),
+    [fecha, franja, barcos]
+  );
+  const cargandoBarcosVisible = fecha && franja ? cargandoBarcos : false;
+
   // Flota autorizada por los acuerdos y libre en esa fecha + franja.
   useEffect(() => {
     let activo = true;
     if (!fecha || !franja) {
-      setBarcos([]);
       return () => {
         activo = false;
       };
@@ -146,11 +155,13 @@ export default function ConvertirPropuestaDrawer({
     };
   }, [fecha, franja, supabase]);
 
+  // Sin barco elegido mandan las franjas por defecto (derivado en el render).
+  const franjasVisibles = barcoId ? franjas : FRANJAS_POR_DEFECTO;
+
   // Franjas reales del armador del barco elegido (catálogo como respaldo).
   useEffect(() => {
     let activo = true;
     if (!barcoId) {
-      setFranjas(FRANJAS_POR_DEFECTO);
       return () => {
         activo = false;
       };
@@ -179,8 +190,8 @@ export default function ConvertirPropuestaDrawer({
         ) / 100
       );
     }
-    return barcos.find((barco) => barco.id === barcoId)?.precioBase ?? null;
-  }, [barcoId, fecha, franja, tarifas, barcos]);
+    return barcosVisibles.find((barco) => barco.id === barcoId)?.precioBase ?? null;
+  }, [barcoId, fecha, franja, tarifas, barcosVisibles]);
 
   const elegirBarco = (id: string) => {
     setBarcoId(id);
@@ -189,7 +200,7 @@ export default function ConvertirPropuestaDrawer({
     const precio = tarifa
       ? Math.round(calculateFinalPrice(Number(tarifa.price), Number(tarifa.discount_pct ?? 0)) * 100) /
         100
-      : barcos.find((barco) => barco.id === id)?.precioBase;
+      : barcosVisibles.find((barco) => barco.id === id)?.precioBase;
     if (precio) setPrecioBase(String(precio));
   };
 
@@ -445,7 +456,7 @@ export default function ConvertirPropuestaDrawer({
                   {franjas.every((opcion) => opcion.clave !== franja) && (
                     <option value={franja}>{formatearClaveFranja(franja).horas}</option>
                   )}
-                  {franjas.map((opcion) => {
+                  {franjasVisibles.map((opcion) => {
                     const detalle = formatearClaveFranja(opcion.clave);
                     return (
                       <option key={opcion.id} value={opcion.clave}>
@@ -468,17 +479,17 @@ export default function ConvertirPropuestaDrawer({
                 onChange={(e) => elegirBarco(e.target.value)}
                 className={CAMPO}
               >
-                <option value="">{cargandoBarcos ? 'Buscando barcos…' : 'Elige un barco'}</option>
-                {barcos.map((barco) => (
+                <option value="">{cargandoBarcosVisible ? 'Buscando barcos…' : 'Elige un barco'}</option>
+                {barcosVisibles.map((barco) => (
                   <option key={barco.id} value={barco.id}>
                     {barco.nombre} · {barco.capacidad} pax · {barco.precioBase} €
                   </option>
                 ))}
               </select>
 
-              {barcos.length > 0 && (
+              {barcosVisibles.length > 0 && (
                 <div className="custom-scrollbar mt-2 flex gap-2 overflow-x-auto pb-1">
-                  {barcos.map((barco) => {
+                  {barcosVisibles.map((barco) => {
                     const foto = portadas[barco.id];
                     const activo = barcoId === barco.id;
                     return (

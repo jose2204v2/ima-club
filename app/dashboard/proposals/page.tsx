@@ -27,6 +27,7 @@ type Proposal = Row<"propuestas"> & {
 
 /** Última reserva del cliente: base para «Repetir última reserva» (Bloque 2). */
 type UltimaReserva = {
+  clienteId: string;
   reservaId: string;
   barcoId: string | null;
   fecha: string;
@@ -267,11 +268,17 @@ export default function ProposalsPage() {
   }, [isModalOpen, selectedBoat, date, timeSlot, rates, precioForzado]);
 
   // Última reserva del cliente seleccionado (botón «Repetir última reserva»).
+  // El estado guardado solo vale para el cliente con el que se cargó: al cerrar
+  // el modal o cambiar de cliente se ignora en el render (sin efecto/reset).
+  const ultimaReservaVisible =
+    isModalOpen && selectedClient && ultimaReserva?.clienteId === selectedClient
+      ? ultimaReserva
+      : null;
+
   useEffect(() => {
     let isMounted = true;
 
     if (!isModalOpen || !selectedClient) {
-      setUltimaReserva(null);
       return () => {
         isMounted = false;
       };
@@ -296,6 +303,7 @@ export default function ProposalsPage() {
       const precioBase = Number(propuesta?.base_price ?? data.total_price ?? 0);
 
       setUltimaReserva({
+        clienteId: selectedClient,
         reservaId: data.id,
         barcoId: data.barco_id,
         fecha: data.fecha,
@@ -313,15 +321,15 @@ export default function ProposalsPage() {
   }, [isModalOpen, selectedClient, supabase]);
 
   const repetirUltimaReserva = () => {
-    if (!ultimaReserva) return;
+    if (!ultimaReservaVisible) return;
 
-    setPrecioForzado(ultimaReserva.precioBase);
-    setPrice(String(ultimaReserva.precioBase));
-    setMargen(ultimaReserva.margen > 0 ? String(ultimaReserva.margen) : "");
-    if (ultimaReserva.barcoId) setSelectedBoat(ultimaReserva.barcoId);
-    setTimeSlot(ultimaReserva.claveFranja);
+    setPrecioForzado(ultimaReservaVisible.precioBase);
+    setPrice(String(ultimaReservaVisible.precioBase));
+    setMargen(ultimaReservaVisible.margen > 0 ? String(ultimaReservaVisible.margen) : "");
+    if (ultimaReservaVisible.barcoId) setSelectedBoat(ultimaReservaVisible.barcoId);
+    setTimeSlot(ultimaReservaVisible.claveFranja);
     setAppliedRateInfo(
-      `Última reserva del ${ultimaReserva.fecha}: precio base y margen precargados. Elige la nueva fecha.`
+      `Última reserva del ${ultimaReservaVisible.fecha}: precio base y margen precargados. Elige la nueva fecha.`
     );
     toast.success("Última reserva precargada", {
       description: "Se ha copiado el barco, la franja, el precio base y el margen.",
@@ -560,14 +568,14 @@ export default function ProposalsPage() {
                   {clients.map(c => <option key={c.id} value={c.id} className="bg-slate-800">{c.nombre} {c.apellidos}</option>)}
                 </select>
 
-                {ultimaReserva ? (
+                {ultimaReservaVisible ? (
                   <div className="mt-2 rounded-xl border border-lux-champagne/40 bg-lux-champagne/10 p-3">
                     <p className="text-[11px] font-semibold text-slate-200">
-                      Última reserva: {ultimaReserva.fecha} · {ultimaReserva.claveFranja}
+                      Última reserva: {ultimaReservaVisible.fecha} · {ultimaReservaVisible.claveFranja}
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-400">
-                      Base {ultimaReserva.precioBase.toLocaleString("es-ES")} € · Margen{" "}
-                      {ultimaReserva.margen.toLocaleString("es-ES")} €
+                      Base {ultimaReservaVisible.precioBase.toLocaleString("es-ES")} € · Margen{" "}
+                      {ultimaReservaVisible.margen.toLocaleString("es-ES")} €
                     </p>
                     <button
                       type="button"

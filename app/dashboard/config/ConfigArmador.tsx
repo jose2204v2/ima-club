@@ -41,8 +41,8 @@ export default function ConfigArmador() {
   const [guardado, setGuardado] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
     const contexto = await obtenerContextoSesion();
     const empresa = contexto?.empresaActiva ?? null;
     const autorizado = Boolean(contexto?.esAdminPlataforma) || tieneTipo(empresa, "armador");
@@ -67,7 +67,10 @@ export default function ConfigArmador() {
   }, [supabase]);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const pctNumero = Number(pctDeposito);

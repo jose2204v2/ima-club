@@ -179,19 +179,19 @@ export function AnimatedNumber({
   const animado = useTransform(suave, (actual: number) => formatearNumero(actual, formato));
   const [texto, setTexto] = useState(() => formatearNumero(value, formato));
 
+  // Con movimiento reducido el valor se muestra tal cual, derivado en el
+  // render (sin efecto). Con animación, el muelle alimenta `texto` por evento.
   useEffect(() => {
-    if (reducido) {
-      setTexto(formatearNumero(value, formato));
-      return;
-    }
-    objetivo.set(value);
-  }, [objetivo, reducido, value, formato]);
+    if (!reducido) objetivo.set(value);
+  }, [objetivo, reducido, value]);
 
   useEffect(() => animado.on("change", (siguiente) => setTexto(siguiente)), [animado]);
 
+  const textoVisible = reducido ? formatearNumero(value, formato) : texto;
+
   return (
     <span className={className} aria-label={formatearNumero(value, formato)}>
-      {texto}
+      {textoVisible}
     </span>
   );
 }

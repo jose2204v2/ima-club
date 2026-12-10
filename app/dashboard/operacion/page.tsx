@@ -86,8 +86,9 @@ export default function OperacionPage() {
   const [salidasCalendario, setSalidasCalendario] = useState<SalidaOperacion[]>([]);
   const [cargandoCalendario, setCargandoCalendario] = useState(false);
 
+  // Sin `setCargando(true)` al inicio (ver capitan): la carga inicial nace en
+  // `true` y al cambiar de fecha no hay setState síncrono en el efecto.
   const cargarSalidas = useCallback(async () => {
-    setCargando(true);
     setError(null);
 
     const { data, error: rpcError } = await supabase.rpc('operacion_salidas', {
@@ -106,7 +107,10 @@ export default function OperacionPage() {
   }, [supabase, fecha]);
 
   useEffect(() => {
-    void cargarSalidas();
+    const cargarInicial = async () => {
+      await cargarSalidas();
+    };
+    void cargarInicial();
   }, [cargarSalidas]);
 
   /**

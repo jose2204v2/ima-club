@@ -370,9 +370,13 @@ export default function TutorialModal({
     setAbierto(true);
   }, [solicitudApertura]);
 
-  useEffect(() => {
+  // Al cambiar de rol se reinicia el paso: patrón recomendado por React
+  // (guardar la prop anterior durante el render, sin efecto).
+  const [rolPrevio, setRolPrevio] = useState(rol);
+  if (rol !== rolPrevio) {
+    setRolPrevio(rol);
     setPaso(0);
-  }, [rol]);
+  }
 
   const actual = pasos[Math.min(paso, pasos.length - 1)];
   const esUltimo = paso >= pasos.length - 1;
@@ -427,8 +431,9 @@ export default function TutorialModal({
     const elemento = document.querySelector<HTMLElement>(`[data-tour="${actual.objetivo}"]`);
     elemento?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
 
-    medir();
-    const temporizadores = [120, 340, 700, 1200].map((retraso) =>
+    // La primera medición va en un temporizador (callback): nunca como
+    // setState síncrono dentro del cuerpo del efecto.
+    const temporizadores = [0, 120, 340, 700, 1200].map((retraso) =>
       window.setTimeout(medir, retraso)
     );
 

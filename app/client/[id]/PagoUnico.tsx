@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import type { Stripe } from '@stripe/stripe-js';
@@ -68,19 +68,21 @@ function FormularioPago({
   const [ok, setOk] = useState(false);
 
   // Cada cuenta conectada necesita su propia instancia de Stripe.js para
-  // completar la autenticación del banco sobre su PaymentIntent.
-  const stripesPorCuenta = useMemo(() => new Map<string, Promise<Stripe | null>>(), []);
+  // completar la autenticación del banco sobre su PaymentIntent. La caché vive
+  // en un ref (fuera del render) para no mutar valores derivados de hooks.
+  const stripesPorCuenta = useRef(new Map<string, Promise<Stripe | null>>());
 
   const stripeDeCuenta = useCallback(
     (stripeAccount: string) => {
-      const existente = stripesPorCuenta.get(stripeAccount);
+      const cache = stripesPorCuenta.current;
+      const existente = cache.get(stripeAccount);
       if (existente) return existente;
 
       const instancia = loadStripe(publishableKey, { stripeAccount });
-      stripesPorCuenta.set(stripeAccount, instancia);
+      cache.set(stripeAccount, instancia);
       return instancia;
     },
-    [publishableKey, stripesPorCuenta]
+    [publishableKey]
   );
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {

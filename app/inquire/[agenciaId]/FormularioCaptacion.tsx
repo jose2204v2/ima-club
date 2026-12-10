@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Anchor, CheckCircle2, LoaderCircle, Send } from 'lucide-react';
 import { enviarSolicitudLead } from './actions';
 import { FRANJAS_PREFERIDAS } from '@/utils/leads';
@@ -60,17 +60,19 @@ export default function FormularioCaptacion({
   const [trampa, setTrampa] = useState('');
   const [consentimiento, setConsentimiento] = useState(false);
 
-  const [hoy, setHoy] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
 
-  // El mínimo del calendario se calcula tras montar para no desajustar la
-  // hidratación entre servidor (UTC) y navegador (Europe/Madrid).
-  useEffect(() => {
-    const formateador = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' });
-    setHoy(formateador.format(new Date()));
-  }, []);
+  // El mínimo del calendario solo vale en el navegador (en el servidor ""):
+  // así no se desajusta la hidratación entre servidor (UTC) y navegador
+  // (Europe/Madrid), sin leer la fecha en un efecto.
+  const hoy = useSyncExternalStore(
+    () => () => {},
+    () =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date()),
+    () => ''
+  );
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

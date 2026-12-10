@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Anchor,
@@ -233,17 +233,18 @@ export default function ItinerarioCalendar({
   vacio?: string;
   tourId?: string;
 }) {
-  // El día real se resuelve tras montar para no desajustar la hidratación (#418).
-  const [hoy, setHoy] = useState<string | null>(null);
-  const [ancla, setAncla] = useState<string | null>(null);
+  // El día real solo existe en el navegador (en el servidor vale `null`): así
+  // el HTML inicial y el primer render coinciden (#418) sin leer la fecha en
+  // un efecto. Al hidratar, React entrega el valor real del navegador.
+  const hoy = useSyncExternalStore(
+    () => () => {},
+    () => fechaHoyISO(),
+    () => null
+  );
+  const [anclaGuardada, setAncla] = useState<string | null>(null);
+  const ancla = anclaGuardada ?? hoy;
   const [alcance, setAlcance] = useState<AlcanceCalendario>("mes");
   const [eventoAbierto, setEventoAbierto] = useState<EventoItinerario | null>(null);
-
-  useEffect(() => {
-    const actual = fechaHoyISO();
-    setHoy(actual);
-    setAncla((previo) => previo ?? actual);
-  }, []);
 
   const eventosPorDia = useMemo(() => {
     const mapa = new Map<string, EventoItinerario[]>();

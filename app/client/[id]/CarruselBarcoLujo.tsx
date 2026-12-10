@@ -38,14 +38,18 @@ export default function CarruselBarcoLujo({
   const total = fotos.length;
   const [indice, setIndice] = useState(0);
   const [pausado, setPausado] = useState(false);
-  const [reducido, setReducido] = useState(false);
+  // La preferencia del sistema se lee en el initializer (solo cliente: este
+  // carrusel se monta en el portal, sin SSR del valor) y se sigue con el listener.
+  const [reducido, setReducido] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
+  );
   const temporizadorToque = useRef<number | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const consulta = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReducido(consulta.matches);
-
     const alCambiar = () => setReducido(consulta.matches);
     consulta.addEventListener('change', alCambiar);
     return () => consulta.removeEventListener('change', alCambiar);

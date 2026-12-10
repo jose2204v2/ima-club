@@ -43,9 +43,8 @@ export default function PerfilFoto() {
   const [estado, setEstado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
-
     const contexto = await obtenerContextoSesion();
     const { data: sesion } = await supabase.auth.getUser();
 
@@ -72,7 +71,10 @@ export default function PerfilFoto() {
   }, [supabase]);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const guardarPerfil = async (urlFoto: string | null, mensajeExito: string) => {

@@ -59,8 +59,6 @@ export type ExperienciaBarco = {
 };
 
 const ETIQUETA = "mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500";
-const CAMPO =
-  "min-h-11 w-full rounded-xl border border-slate-900/12 bg-white px-3 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20";
 
 /** Normaliza el jsonb `barcos.experiencias` a una lista segura para la UI. */
 export function leerExperiencias(valor: unknown): ExperienciaBarco[] {

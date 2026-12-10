@@ -46,8 +46,8 @@ export default function FranjasHorarias() {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [form, setForm] = useState(FORM_INICIAL);
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
     const contextoActual = await obtenerContextoSesion();
     setContexto(contextoActual);
 
@@ -77,7 +77,10 @@ export default function FranjasHorarias() {
   }, []);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const actualizarCampo = (campo: keyof typeof FORM_INICIAL, valor: string) => {

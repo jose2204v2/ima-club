@@ -98,8 +98,8 @@ export default function PresentacionFlota() {
 
   const barcoActual = barcos.find((barco) => barco.id === seleccionado) ?? null;
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
     const contexto = await obtenerContextoSesion();
     const empresa = contexto?.empresaActiva ?? null;
     const autorizado = Boolean(contexto?.esAdminPlataforma) || tieneTipo(empresa, "agencia");
@@ -148,7 +148,10 @@ export default function PresentacionFlota() {
   }, [supabase]);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const abrir = () => {
@@ -236,7 +239,7 @@ export default function PresentacionFlota() {
 
     for (let indice = 0; indice < validos.length; indice += 1) {
       const { archivo, tipo } = validos[indice];
-      const ruta = `${authId}/${barcoActual.id}/agencia-${Date.now()}-${indice}.${extensionSegura(tipo)}`;
+      const ruta = `${authId}/${barcoActual.id}/agencia-${crypto.randomUUID()}-${indice}.${extensionSegura(tipo)}`;
 
       const { error: errorSubida } = await supabase.storage.from(BUCKET).upload(ruta, archivo, {
         cacheControl: "3600",

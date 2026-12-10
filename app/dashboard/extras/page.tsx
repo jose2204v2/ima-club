@@ -43,8 +43,8 @@ export default function ExtrasPage() {
   const [guardando, setGuardando] = useState(false);
   const [procesando, setProcesando] = useState<string | null>(null);
 
+  // Sin `setCargando(true)` al inicio: la carga inicial nace en `true`.
   const cargar = useCallback(async () => {
-    setCargando(true);
     setError(null);
 
     const [contextoActual, extrasRes, configRes] = await Promise.all([
@@ -72,7 +72,10 @@ export default function ExtrasPage() {
   }, [supabase]);
 
   useEffect(() => {
-    void cargar();
+    const cargarInicial = async () => {
+      await cargar();
+    };
+    void cargarInicial();
   }, [cargar]);
 
   const empresaActiva = contexto?.empresaActiva ?? null;

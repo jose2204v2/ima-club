@@ -26,6 +26,7 @@ import ItinerarioCalendar, {
   type VistaItinerario,
 } from "../components/ItinerarioCalendar";
 import { horasDeClaveFranja } from "@/utils/operacion";
+import HistorialMovimientos from "../components/HistorialMovimientos";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
@@ -485,6 +486,8 @@ export default function ReservationsPage() {
           vacio="No hay reservas en este mes o semana."
         />
       )}
+
+      <HistorialMovimientos limite={50} titulo="Historial Unificado de Movimientos" />
 
       {isModalOpen && selectedRes && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">

@@ -1,0 +1,15 @@
+error: pathspec 'abonos' did not match any file(s) known to git
+error: pathspec 'parciales' did not match any file(s) known to git
+error: pathspec 'de' did not match any file(s) known to git
+error: pathspec 'comisiones,' did not match any file(s) known to git
+error: pathspec 'historial' did not match any file(s) known to git
+error: pathspec 'unificado' did not match any file(s) known to git
+error: pathspec 'de' did not match any file(s) known to git
+error: pathspec 'movimientos' did not match any file(s) known to git
+error: pathspec 'y' did not match any file(s) known to git
+error: pathspec 'vistas' did not match any file(s) known to git
+error: pathspec 'calendario' did not match any file(s) known to git
+error: pathspec 'capitan'' did not match any file(s) known to git
+COMMIT_EXIT=0  
+Everything up-to-date
+PUSH_EXIT=0 

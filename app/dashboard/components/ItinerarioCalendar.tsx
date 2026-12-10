@@ -31,7 +31,8 @@ import {
  */
 
 export type VistaItinerario = "lista" | "calendario";
-export type AlcanceCalendario = "mes" | "semana";
+export type AlcanceCalendario = "dia" | "semana" | "mes";
+export type FiltroEstadoCalendario = "todas" | "pendientes" | "completadas";
 
 export type EventoItinerario = {
   id: string;
@@ -244,11 +245,20 @@ export default function ItinerarioCalendar({
   const [anclaGuardada, setAncla] = useState<string | null>(null);
   const ancla = anclaGuardada ?? hoy;
   const [alcance, setAlcance] = useState<AlcanceCalendario>("mes");
+  const [filtroEstado, setFiltroEstado] = useState<FiltroEstadoCalendario>("todas");
   const [eventoAbierto, setEventoAbierto] = useState<EventoItinerario | null>(null);
+
+  const eventosFiltrados = useMemo(() => {
+    if (filtroEstado === "todas") return eventos;
+    if (filtroEstado === "completadas") {
+      return eventos.filter((e) => ["completada", "pagada"].includes((e.estado ?? "").toLowerCase()));
+    }
+    return eventos.filter((e) => !["completada", "pagada"].includes((e.estado ?? "").toLowerCase()));
+  }, [eventos, filtroEstado]);
 
   const eventosPorDia = useMemo(() => {
     const mapa = new Map<string, EventoItinerario[]>();
-    for (const evento of eventos) {
+    for (const evento of eventosFiltrados) {
       const lista = mapa.get(evento.fecha) ?? [];
       lista.push(evento);
       mapa.set(evento.fecha, lista);
@@ -259,10 +269,14 @@ export default function ItinerarioCalendar({
       );
     }
     return mapa;
-  }, [eventos]);
+  }, [eventosFiltrados]);
 
   const rango = useMemo(() => {
     const base = diaLocal(ancla ?? hoy ?? "2026-01-01");
+
+    if (alcance === "dia") {
+      return { inicio: base, fin: base, dias: [base] };
+    }
 
     if (alcance === "semana") {
       const inicio = sumarDias(base, -indiceLunes(base));
@@ -296,6 +310,10 @@ export default function ItinerarioCalendar({
   const mover = useCallback(
     (direccion: -1 | 1) => {
       const base = diaLocal(ancla ?? hoy ?? fechaHoyISO());
+      if (alcance === "dia") {
+        setAncla(isoDeFecha(sumarDias(base, direccion)));
+        return;
+      }
       if (alcance === "semana") {
         setAncla(isoDeFecha(sumarDias(base, 7 * direccion)));
         return;
@@ -321,6 +339,8 @@ export default function ItinerarioCalendar({
   const titulo = useMemo(() => {
     const base = diaLocal(ancla ?? hoy ?? "2026-01-01");
 
+    if (alcance === "dia") return tituloFecha(isoDeFecha(base));
+
     if (alcance === "semana") {
       const inicio = sumarDias(base, -indiceLunes(base));
       const fin = sumarDias(inicio, 6);
@@ -334,8 +354,8 @@ export default function ItinerarioCalendar({
   }, [alcance, ancla, hoy]);
 
   const eventosDelRango = useMemo(
-    () => eventos.filter((evento) => evento.fecha >= inicioISO && evento.fecha <= finISO),
-    [eventos, inicioISO, finISO]
+    () => eventosFiltrados.filter((evento) => evento.fecha >= inicioISO && evento.fecha <= finISO),
+    [eventosFiltrados, inicioISO, finISO]
   );
 
   if (!hoy) {
@@ -367,7 +387,7 @@ export default function ItinerarioCalendar({
             <button
               type="button"
               onClick={() => mover(-1)}
-              aria-label={alcance === "semana" ? "Semana anterior" : "Mes anterior"}
+              aria-label={alcance === "dia" ? "Día anterior" : alcance === "semana" ? "Semana anterior" : "Mes anterior"}
               className="rounded-l-xl p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-lux-ink"
             >
               <ChevronLeft size={16} />
@@ -382,7 +402,7 @@ export default function ItinerarioCalendar({
             <button
               type="button"
               onClick={() => mover(1)}
-              aria-label={alcance === "semana" ? "Semana siguiente" : "Mes siguiente"}
+              aria-label={alcance === "dia" ? "Día siguiente" : alcance === "semana" ? "Semana siguiente" : "Mes siguiente"}
               className="rounded-r-xl p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-lux-ink"
             >
               <ChevronRight size={16} />
@@ -396,8 +416,9 @@ export default function ItinerarioCalendar({
           >
             {(
               [
-                { valor: "mes", etiqueta: "Mes", icono: CalendarDays },
+                { valor: "dia", etiqueta: "Día", icono: LayoutList },
                 { valor: "semana", etiqueta: "Semana", icono: CalendarRange },
+                { valor: "mes", etiqueta: "Mes", icono: CalendarDays },
               ] as const
             ).map((opcion) => {
               const Icono = opcion.icono;
@@ -420,12 +441,79 @@ export default function ItinerarioCalendar({
               );
             })}
           </div>
+
+          <div
+            role="group"
+            aria-label="Filtro por estado"
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-900/10 bg-white p-1"
+          >
+            {(
+              [
+                { valor: "todas", etiqueta: "Todas" },
+                { valor: "pendientes", etiqueta: "Pendientes" },
+                { valor: "completadas", etiqueta: "Completadas" },
+              ] as const
+            ).map((opcion) => {
+              const activa = filtroEstado === opcion.valor;
+              return (
+                <button
+                  key={opcion.valor}
+                  type="button"
+                  onClick={() => setFiltroEstado(opcion.valor)}
+                  aria-pressed={activa}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    activa
+                      ? "bg-lux-turquoise/10 text-lux-sea"
+                      : "text-slate-500 hover:text-lux-ink"
+                  }`}
+                >
+                  {opcion.etiqueta}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </header>
 
       {cargando ? (
         <div className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500">
           <LoaderCircle size={16} className="animate-spin" /> Cargando salidas…
+        </div>
+      ) : alcance === "dia" ? (
+        <div className="space-y-2 p-3 md:p-4">
+          {(eventosPorDia.get(isoDeFecha(baseAncla)) ?? []).length === 0 ? (
+            <p className="px-1 py-8 text-center text-sm text-slate-400">{vacio}</p>
+          ) : (
+            (eventosPorDia.get(isoDeFecha(baseAncla)) ?? []).map((evento) => {
+              const estilo = estiloEstado(evento.estado);
+              return (
+                <button
+                  key={evento.id}
+                  type="button"
+                  onClick={() => setEventoAbierto(evento)}
+                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl border p-3 text-left transition-transform hover:-translate-y-0.5 ${estilo.chip}`}
+                >
+                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${estilo.punto}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1 text-sm font-bold">
+                      <Clock size={13} />
+                      {evento.horaInicio ?? "—"}
+                      {evento.horaFin ? `–${evento.horaFin}` : ""}
+                      <span className="ml-1 font-semibold">{evento.barco}</span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs opacity-80">
+                      {evento.cliente ?? "Sin titular"}
+                      {evento.pasajeros ? ` · ${evento.pasajeros} pax` : ""}
+                      {evento.empresa ? ` · ${evento.empresa}` : ""}
+                    </span>
+                  </span>
+                  <span className="lux-pill border border-current/20 bg-white/60 text-[10px] font-bold uppercase">
+                    {estilo.etiqueta}
+                  </span>
+                </button>
+              );
+            })
+          )}
         </div>
       ) : alcance === "mes" ? (
         <div className="overflow-x-auto">

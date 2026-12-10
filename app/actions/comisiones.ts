@@ -166,6 +166,101 @@ export async function confirmarComisionRecibida(
 
   return { ok: true, data: { comisionId, estado: 'pagada' } };
 }
+
+/* ---------------------------------------------------------------------------
+ * Abonos parciales (Fase 11)
+ * ------------------------------------------------------------------------- */
+const abonoSchema = z.object({
+  comisionId: uuidSchema,
+  monto: z.number().positive('El importe del abono debe ser mayor que cero').max(1000000),
+  referencia: z.string().trim().max(120).optional(),
+  notas: z.string().trim().max(500).optional(),
+});
+export type RegistrarAbonoInput = z.input<typeof abonoSchema>;
+
+/**
+ * Registra un abono parcial o total. Armador = pagando; Agencia = declarando
+ * lo recibido. Inserta en `comision_abonos`, suma a `monto_pagado` y actualiza
+ * el estado. El trigger de `comision_abonos` registra el movimiento y notifica
+ * a la contraparte (sin importes al capitán).
+ */
+export async function registrarAbonoComision(
+  input: RegistrarAbonoInput
+): Promise<ResultadoAccion<{ comisionId: string; estado: string; montoPagado: number; pendiente: number }>> {
+  const parsed = abonoSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+  if (!contextoPuedeMutarFinanzas(contexto)) return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  const supabase = await createClient();
+  const { comisionId, monto, referencia, notas } = parsed.data;
+  const montoRedondeado = Math.round(monto * 100) / 100;
+
+  const { data: comision, error: comisionError } = await supabase
+    .from('comisiones')
+    .select('id, owner_id, agency_id, estado, commission_amount, monto_pagado')
+    .eq('id', comisionId).maybeSingle();
+  if (comisionError) return { ok: false, error: comisionError.message };
+  if (!comision) return { ok: false, error: 'No tienes acceso a esta comisión.' };
+  if (comision.estado === 'anulada' || comision.estado === 'pagada') {
+    return { ok: false, error: 'Esta comisión ya está cerrada.' };
+  }
+
+  const esArmador = contexto.membresias.some((m) => m.empresaId === comision.owner_id);
+  const esAgencia = contexto.membresias.some((m) => m.empresaId === comision.agency_id);
+  if (!esArmador && !esAgencia) {
+    return { ok: false, error: 'Solo el armador o la agencia de esta comisión pueden registrar un abono.' };
+  }
+  const rolActor = esArmador ? 'armador' : 'agencia';
+  const empresaEmisoraId = esArmador ? comision.owner_id : comision.agency_id;
+
+  const total = Number(comision.commission_amount ?? 0);
+  const pagadoPrevio = Number(comision.monto_pagado ?? 0);
+  const pendientePrevio = Math.round((total - pagadoPrevio) * 100) / 100;
+  if (pendientePrevio <= 0) return { ok: false, error: 'Esta comisión no tiene saldo pendiente.' };
+  if (montoRedondeado > pendientePrevio) {
+    return { ok: false, error: `El abono supera el pendiente (${pendientePrevio.toFixed(2)} €).` };
+  }
+
+  const { error: abonoError } = await supabase.from('comision_abonos').insert({
+    comision_id: comisionId,
+    empresa_emisora_id: empresaEmisoraId,
+    rol_actor: rolActor,
+    monto: montoRedondeado,
+    referencia: referencia?.trim() ? referencia.trim() : null,
+    notas: notas?.trim() ? notas.trim() : null,
+  });
+  if (abonoError) return { ok: false, error: abonoError.message };
+
+  const nuevoPagado = Math.round((pagadoPrevio + montoRedondeado) * 100) / 100;
+  const nuevoPendiente = Math.round((total - nuevoPagado) * 100) / 100;
+  let nuevoEstado = comision.estado;
+  if (nuevoPendiente <= 0) {
+    nuevoEstado = 'pagada';
+  } else if (rolActor === 'armador') {
+    nuevoEstado = 'pagada_armador';
+  } else {
+    nuevoEstado = comision.estado === 'pagada_armador' ? 'pagada_armador' : 'parcial';
+  }
+
+  const cambios: Record<string, unknown> = {
+    monto_pagado: nuevoPagado,
+    estado: nuevoEstado,
+    referencia: referencia?.trim() ? referencia.trim() : undefined,
+    pagada_por: contexto.usuarioId,
+    pagada_el: new Date().toISOString(),
+  };
+  if (nuevoEstado === 'pagada') cambios.confirmada_el = new Date().toISOString();
+  if (rolActor === 'agencia') cambios.declarada_por_agencia = true;
+
+  const { error } = await supabase.from('comisiones').update(cambios).eq('id', comisionId);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/comisiones');
+  revalidatePath('/dashboard/reservations');
+  return { ok: true, data: { comisionId, estado: nuevoEstado, montoPagado: nuevoPagado, pendiente: nuevoPendiente } };
+}
+
 const loteSchema = z.object({
   comisionesIds: z
     .array(uuidSchema)

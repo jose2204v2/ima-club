@@ -76,8 +76,8 @@ const PASOS: Record<RolGuia, Paso[]> = {
     },
     {
       objetivo: "nav-comisiones",
-      titulo: "Comisiones de la plataforma",
-      descripcion: "Controla las comisiones pendientes de liquidar y su estado en dos pasos.",
+      titulo: "Comisiones y abonos parciales",
+      descripcion: "Controla las comisiones pendientes y registra abonos parciales: el estado pasa a «Parcial» hasta liquidar el total, con su historial de movimientos.",
       icono: CircleDollarSign,
     },
     {
@@ -121,7 +121,7 @@ const PASOS: Record<RolGuia, Paso[]> = {
       objetivo: "nav-reservations",
       titulo: "Reservas con vista Lista y Calendario",
       descripcion:
-        "Alterna entre la lista y el itinerario tipo Google Calendar (mes o semana) y abre cada salida para ver su resumen.",
+        "Alterna entre la lista y el itinerario (Día, Semana o Mes) con filtros Todas/Pendientes/Completadas, y consulta el historial unificado de movimientos.",
       icono: CheckSquare,
     },
     {
@@ -186,14 +186,14 @@ const PASOS: Record<RolGuia, Paso[]> = {
       objetivo: "nav-operacion",
       titulo: "Operación diaria",
       descripcion:
-        "Salidas del día con tripulación, check-in y saldo pendiente. También con vista Calendario mes/semana.",
+        "Salidas del día con tripulación, check-in y saldo pendiente. También con vista Calendario Día/Semana/Mes.",
       icono: CheckSquare,
     },
     {
       objetivo: "nav-comisiones",
-      titulo: "Comisiones mensuales separadas",
+      titulo: "Comisiones con abonos parciales",
       descripcion:
-        "Cada armador tiene su propia cuenta, agrupada por mes, con historial línea a línea. Marca el mes pagado con fecha y referencia en un clic.",
+        "Cada armador tiene su cuenta por mes. Registra pagos totales o abonos parciales con fecha y referencia; la barra muestra pagado/pendiente y el historial recoge cada movimiento.",
       icono: Percent,
     },
     {
@@ -216,7 +216,7 @@ const PASOS: Record<RolGuia, Paso[]> = {
       objetivo: "nav-capitan",
       titulo: "Tu vista de capitán",
       descripcion:
-        "Aquí solo ves tus salidas asignadas: check-in con QR, pendiente de cobro y tu propina privada. Nunca precios ni comisiones.",
+        "Aquí solo ves tus salidas asignadas en vistas Día, Semana y Mes: check-in con QR, pendiente de cobro y tu propina privada. Nunca precios ni comisiones.",
       icono: Anchor,
     },
     {

@@ -133,6 +133,18 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       por empresa almacenado en `captacion_visual.tema_dashboard`. La API key
       de Resend se guarda **cifrada AES-256-GCM** y nunca viaja al navegador.
       Detalle en §6.2.
+- [x] **Fase 11 — Abonos parciales de comisiones, historial unificado de
+      movimientos y vistas Día/Semana/Mes del calendario** — **completada**
+      (2026-12-10): migración `0029` aplicada en BD con `comisiones.monto_pagado`
+      (backfill de las `pagada`), `comision_abonos` y `movimientos_historial` con
+      RLS, función `private.fn_movimiento_historial()` con triggers en `reservas`,
+      `pagos`, `comisiones` y `comision_abonos` (notifica a agencia/armador con
+      importes y al capitán solo el título, sin importes) y `comisiones_ledger()`
+      recreada con `monto_pagado`. Server Action `registrarAbonoComision`, panel
+      `HistorialMovimientos` en Comisiones y Reservas, abonos con barra
+      Pagado/Pendiente en `/dashboard/comisiones`, `ItinerarioCalendar` con vistas
+      Día/Semana/Mes y filtros Todas/Pendientes/Completadas (el capitán nunca ve
+      importes) y tutorial actualizado. Detalle en §6.2.
 - [x] **Mantenimiento — Limpieza ESLint/TypeScript en `app` y `utils`** —
       **completada** (2026-12-10): `npx tsc --noEmit` y `npx eslint app utils
       --format compact` sin errores ni avisos. Corregidos los 14
@@ -167,9 +179,10 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
 
-- **38 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
-  `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing` y
-  `automatizaciones_log`, conservadas/añadidas a propósito (ver §6.2 y §6.6).
+- **41 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+  `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing`,
+  `automatizaciones_log`, `barco_media_agencia`, `comision_abonos` y
+  `movimientos_historial`, conservadas/añadidas a propósito (ver §6.2 y §6.6).
 - `membresias` (N:M usuario–empresa, v3 §4 #3) poblada: los 3 usuarios semilla
   están vinculados a **IMA Club** con `puesto` heredado de `usuarios.role` y
   `activo = true`. `empresas` tiene **IMA Club** (agencia) y **Marc** (armador).
@@ -191,8 +204,8 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   + ruta Ibiza city→Formentera).
 - Auditoría: `registro_auditoria` + `fn_registrar_auditoria` + triggers en
   tablas sensibles.
-- Tipos TypeScript en `utils/database.types.ts` (37 tablas, 9 enums,
-  56 relaciones) regenerables con `npm run db:types`.
+- Tipos TypeScript en `utils/database.types.ts` (41 tablas, 9 enums,
+  69 relaciones) regenerables con `npm run db:types`.
 - Limpieza legada: `propinas_cerradas`, `extras_servicios`, `reservas_extras` y
   `acceso_barcos` eliminadas (vacías y sin equivalente en v3 §4).
 
@@ -1654,6 +1667,56 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   fallo de lectura en el layout degrada al tema de plataforma.
 - Verificación: `npx tsc --noEmit` y `npx eslint app utils` con `EXIT=0`;
   `npm run build` con `EXIT=0`.
+
+**Fase 11 — Abonos parciales de comisiones, historial unificado de movimientos y vistas Día/Semana/Mes del calendario (migración `0029`)**
+
+- `0029_fase11_abonos_comisiones_y_historial_movimientos.sql` (aplicada en BD vía MCP):
+  - `comisiones.monto_pagado numeric(10,2) NOT NULL DEFAULT 0` con backfill
+    (`monto_pagado = commission_amount` donde `estado = 'pagada'` y aún a 0).
+  - `comision_abonos` (RLS por `private.es_miembro` de agencia/armador o
+    `private.es_admin_plataforma()`): cada pago/abono es una fila con
+    `comision_id`, `empresa_emisora_id`, `rol_actor`, `monto > 0`, `referencia`
+    y `notas`; índice por `(comision_id, created_at desc)`.
+  - `movimientos_historial` (RLS: admin, `private.es_miembro(agencia_id/armador_id)`
+    o `capitan_id = private.mi_usuario_id()`): línea de tiempo unificada con
+    `reserva_id`/`propuesta_id`, `categoria` (`reserva|pago|comision|cancelacion|incidencia`),
+    título, detalle, importe, `actor_nombre` e índices por participante, armador y reserva.
+  - `private.fn_movimiento_historial()` (`SECURITY DEFINER`, `search_path = ''`,
+    `EXECUTE` solo `authenticated`) + triggers `trg_mov_*` en `reservas`
+    (creación, cancelación y cambios a `en_curso|completada|pagada`), `pagos`
+    (INSERT), `comisiones` (generada, abonada, liquidada o anulada) y
+    `comision_abonos` (INSERT). Notifica a agencia y armador con
+    `private.arm_notificar_empresa` (título + detalle, con importes); al capitán
+    solo le llega el título, sin importes, y solo para `reserva/pago/incidencia`.
+  - `public.comisiones_ledger()` recreada con `DROP FUNCTION` previo (cambiar
+    `RETURNS TABLE` exige soltarla: error `42P13` si no) añadiendo `monto_pagado`
+    (`coalesce(c.monto_pagado, 0)`) como 7ª columna, sin tocar el resto del libro.
+- **Abonos en comisiones**: Server Action `registrarAbonoComision`
+  (`app/actions/comisiones.ts`, Zod + `contextoPuedeMutarFinanzas`) inserta el abono,
+  suma `monto_pagado` y actualiza el estado — armador → `pagada_armador`,
+  agencia → `parcial` (o conserva `pagada_armador`), liquidación completa →
+  `pagada` + `confirmada_el` — rechazando `anulada`/`pagada`, saldo ≤ 0 o abono
+  mayor que el pendiente, con `revalidatePath`.
+- **UI comisiones** (`/dashboard/comisiones`): carga los abonos agrupados por
+  comisión, botón «Registrar pago / abono» (total pendiente o importe parcial +
+  referencia), barra de progreso Pagado/Recibido-Pendiente-Total y desplegable
+  «Historial de abonos y movimientos» con el panel `<HistorialMovimientos>` al final.
+- **Historial unificado**: componente cliente `HistorialMovimientos.tsx` (consulta
+  `movimientos_historial` con la RLS del usuario, filtro opcional por `reservaId`,
+  categorías con icono, importe, actor y fecha), montado en `/dashboard/comisiones`
+  y como panel global (últimos 50) en `/dashboard/reservations`.
+- **Calendario Día/Semana/Mes**: `ItinerarioCalendar.tsx` amplía
+  `AlcanceCalendario` a `"dia" | "semana" | "mes"` (vista Agenda del Día con
+  `min-h-11`, navegación por día/semana/mes y título localizado) y añade el filtro
+  `FiltroEstadoCalendario` (`todas|pendientes|completadas`), compartido por
+  Reservas, Operación y Vista Capitán; el capitán sigue sin `permitirImportes`
+  (nunca ve precios ni comisiones, v3 §3.2).
+- **Tutorial**: `TutorialModal.tsx` menciona los abonos parciales y el historial
+  (admin, agencia y armador), las vistas Día/Semana/Mes con filtros (agencia,
+  armador y capitán).
+- Tipos regenerados con `npm run db:types` (41 tablas, 9 enums, 69 relaciones,
+  15 funciones; snapshot con `monto_pagado`, ambas tablas y sus FK). Verificación:
+  `npx tsc --noEmit` y `npx eslint app utils` con `EXIT=0`.
 
 ### 6.3 Módulos en progreso (WIP)
 

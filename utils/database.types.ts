@@ -365,6 +365,7 @@ export type Database = {
           pagada_por: string | null
           confirmada_el: string | null
           declarada_por_agencia: boolean
+          monto_pagado: number
         }
         Insert: {
           id?: string
@@ -381,6 +382,7 @@ export type Database = {
           pagada_por?: string | null
           confirmada_el?: string | null
           declarada_por_agencia?: boolean
+          monto_pagado?: number
         }
         Update: {
           id?: string
@@ -397,6 +399,7 @@ export type Database = {
           pagada_por?: string | null
           confirmada_el?: string | null
           declarada_por_agencia?: boolean
+          monto_pagado?: number
         }
         Relationships: [
           {
@@ -404,6 +407,13 @@ export type Database = {
             columns: ["agency_id"]
             isOneToOne: false
             referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_reservation_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
             referencedColumns: ["id"]
           },
           {
@@ -1224,6 +1234,66 @@ export type Database = {
           },
         ]
       }
+      movimientos_historial: {
+        Row: {
+          id: string
+          reserva_id: string | null
+          propuesta_id: string | null
+          agencia_id: string | null
+          armador_id: string | null
+          capitan_id: string | null
+          categoria: string
+          titulo: string
+          detalle: string | null
+          importe: number | null
+          actor_nombre: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          reserva_id?: string | null
+          propuesta_id?: string | null
+          agencia_id?: string | null
+          armador_id?: string | null
+          capitan_id?: string | null
+          categoria: string
+          titulo: string
+          detalle?: string | null
+          importe?: number | null
+          actor_nombre?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          reserva_id?: string | null
+          propuesta_id?: string | null
+          agencia_id?: string | null
+          armador_id?: string | null
+          capitan_id?: string | null
+          categoria?: string
+          titulo?: string
+          detalle?: string | null
+          importe?: number | null
+          actor_nombre?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "movimientos_historial_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "movimientos_historial_propuesta_id_fkey"
+            columns: ["propuesta_id"]
+            isOneToOne: false
+            referencedRelation: "propuestas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notificaciones: {
         Row: {
           id: string
@@ -1869,6 +1939,54 @@ export type Database = {
           },
         ]
       }
+      comision_abonos: {
+        Row: {
+          id: string
+          comision_id: string | null
+          empresa_emisora_id: string | null
+          rol_actor: string
+          monto: number
+          referencia: string | null
+          notas: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          comision_id?: string | null
+          empresa_emisora_id?: string | null
+          rol_actor: string
+          monto: number
+          referencia?: string | null
+          notas?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          comision_id?: string | null
+          empresa_emisora_id?: string | null
+          rol_actor?: string
+          monto?: number
+          referencia?: string | null
+          notas?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comision_abonos_comision_id_fkey"
+            columns: ["comision_id"]
+            isOneToOne: false
+            referencedRelation: "comisiones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comision_abonos_empresa_emisora_id_fkey"
+            columns: ["empresa_emisora_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       temporadas: {
         Row: {
           id: string
@@ -1988,6 +2106,7 @@ export type Database = {
           porcentaje: number | null
           base_amount: number | null
           commission_amount: number | null
+          monto_pagado: number
           creada_el: string | null
           pagada_el: string | null
           confirmada_el: string | null

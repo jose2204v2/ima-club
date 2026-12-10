@@ -22,7 +22,7 @@ barco_media_agencia|id:uuid:=,agencia_id:uuid:!,barco_id:uuid:!,imagenes:arr:tex
 barcos|id:uuid:=,empresa_id:uuid:?,nombre:text:!,capacidad:int4:!,precio_base:numeric:!,descripcion:text:?,imagenes:arr:text:=,experiencias:Json:=,activo:bool:?,created_at:timestamptz:?,ficha_pdf_url:text:?
 cambios_operativos|id:uuid:=,reserva_id:uuid:?,descripcion:text:!,solicitado_por:uuid:?,aprobado_por:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=
 clientes|id:uuid:=,nombre:text:!,apellidos:text:!,email:text:?,phone:text:?,nationality:text:?,documento:text:?,consentimiento_rgpd:bool:?,created_at:timestamptz:?,agencia_propietaria_id:uuid:?,proveniencia:text:?,proveniencia_detalle:text:?,referido_por:text:?
-comisiones|id:uuid:=,reserva_id:uuid:?,agency_id:uuid:?,owner_id:uuid:?,porcentaje:numeric:?,base_amount:numeric:?,commission_amount:numeric:?,created_at:timestamptz:?,estado:text:=,pagada_el:timestamptz:?,referencia:text:?,pagada_por:uuid:?,confirmada_el:timestamptz:?,declarada_por_agencia:bool:=
+comisiones|id:uuid:=,reserva_id:uuid:?,agency_id:uuid:?,owner_id:uuid:?,porcentaje:numeric:?,base_amount:numeric:?,commission_amount:numeric:?,created_at:timestamptz:?,estado:text:=,pagada_el:timestamptz:?,referencia:text:?,pagada_por:uuid:?,confirmada_el:timestamptz:?,declarada_por_agencia:bool:=,monto_pagado:numeric:=
 config_armador|id:uuid:=,empresa_id:uuid:!,pct_deposito:numeric:=,minutos_tbc:int4:=,politica_cancelacion_id:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=
 config_plataforma|id:int2:=,tasa_reserva:numeric:=,pct_comision_extras:numeric:?,quien_asume_stripe:text:?,tipo_tasa_reserva:text:=,pct_tasa_reserva:numeric:=,created_at:timestamptz:=,updated_at:timestamptz:=
 contratos|id:uuid:=,reservation_id:uuid:?,document_url:text:?,signed_at:timestamptz:?,version:text:?,created_at:timestamptz:?,status:text:?,signed_by:text:?
@@ -39,6 +39,7 @@ lineas_reserva|id:uuid:=,reserva_id:uuid:!,tipo:text:!,referencia_id:uuid:?,empr
 membresias|id:uuid:=,usuario_id:uuid:!,empresa_id:uuid:!,puesto:text:?,permisos:Json:=,activo:bool:=,created_at:timestamptz:=,updated_at:timestamptz:=
 mensajes|id:uuid:=,conversacion_id:uuid:?,content:text:?,attachments:Json:?,created_at:timestamptz:?,sender_type:text:?
 metodos_cobro_trabajador|id:uuid:=,usuario_id:uuid:!,tipo:text:!,url:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
+movimientos_historial|id:uuid:=,reserva_id:uuid:?,propuesta_id:uuid:?,agencia_id:uuid:?,armador_id:uuid:?,capitan_id:uuid:?,categoria:text:!,titulo:text:!,detalle:text:?,importe:numeric:?,actor_nombre:text:?,created_at:timestamptz:=
 notificaciones|id:uuid:=,usuario_id:uuid:?,type:text:?,content:text:?,is_read:bool:?,created_at:timestamptz:?
 pagos|id:uuid:=,reserva_id:uuid:?,type:enum:payment_type:!,method:enum:payment_method:!,amount:numeric:!,status:enum:payment_status:?,stripe_payment_intent_id:text:?,created_at:timestamptz:?,linea_id:uuid?,empresa_cobradora_id:uuid?,application_fee:numeric?,comision_stripe:numeric?,stripe_ids:Json?
 pasajeros|id:uuid:=,reserva_id:uuid:?,first_name:text:!,last_name:text:!,document_id:text:?,created_at:timestamptz:?
@@ -52,6 +53,7 @@ registro_auditoria|id:int8:!,tabla_afectada:text:!,operacion:text:!,datos_anteri
 reservas|id:uuid:=,proposal_id:uuid:?,cliente_id:uuid:?,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,status:enum:reservation_status:?,total_price:numeric:!,assigned_captain_id:uuid:?,created_at:timestamptz:?,cancelada_el:timestamptz:?,cancelada_por:uuid:?,motivo_cancelacion:text:?,checkin_token:uuid:=,email_confirmacion_el:timestamptz:?
 tareas|id:uuid:=,reservation_id:uuid:?,usuario_id:uuid:?,description:text:?,due_date:timestamptz:?,status:enum:task_status:?,created_at:timestamptz:?
 tarifas|id:uuid:=,barco_id:uuid:?,temporada_id:uuid:?,duracion_horas:numeric:!,price:numeric:!,discount_pct:numeric:?,created_at:timestamptz:?,route:text:=
+comision_abonos|id:uuid:=,comision_id:uuid:?,empresa_emisora_id:uuid:?,rol_actor:text:!,monto:numeric:!,referencia:text:?,notas:text:?,created_at:timestamptz:=
 temporadas|id:uuid:=,name:text:!,start_date:date:?,end_date:date:?,created_at:timestamptz:?
 usuarios|id:uuid:=,auth_id:uuid:?,role:enum:user_role:!,first_name:text:?,last_name:text:?,phone:text:?,created_at:timestamptz:?,email:text:?,locale:text:=,updated_at:timestamptz:=,avatar_url:text:?
 
@@ -72,7 +74,7 @@ confirmar_pago_propuesta|p_propuesta_id:uuid,p_pagos:Json|row:reserva_id:uuid,to
 asignar_trabajador|p_reserva_id:uuid,p_usuario_id:uuid,p_puesto:text|scalar:uuid
 barcos_disponibles|p_fecha:date,p_clave_franja:text,p_agencia_id:uuid?|row:barco_id:uuid,nombre:text,capacidad:int4,precio_base:numeric,empresa_id:uuid,empresa_nombre:text
 cobrar_saldo_manual|p_reserva_id:uuid,p_metodo:text|row:pago_id:uuid,importe:numeric
-comisiones_ledger||row:comision_id:uuid,reserva_id:uuid?,estado:text,porcentaje:numeric?,base_amount:numeric?,commission_amount:numeric?,creada_el:timestamptz?,pagada_el:timestamptz?,confirmada_el:timestamptz?,referencia:text?,declarada_por_agencia:bool,owner_id:uuid?,owner_nombre:text?,agency_id:uuid?,agency_nombre:text?,barco_nombre:text?,fecha_charter:date?,clave_franja:text?,cliente_nombre:text?
+comisiones_ledger||row:comision_id:uuid,reserva_id:uuid?,estado:text,porcentaje:numeric?,base_amount:numeric?,commission_amount:numeric?,monto_pagado:numeric,creada_el:timestamptz?,pagada_el:timestamptz?,confirmada_el:timestamptz?,referencia:text?,declarada_por_agencia:bool,owner_id:uuid?,owner_nombre:text?,agency_id:uuid?,agency_nombre:text?,barco_nombre:text?,fecha_charter:date?,clave_franja:text?,cliente_nombre:text?
 desglose_propuesta|p_propuesta_id:uuid|row:tipo:text,referencia_id:uuid?,empresa_cobradora_id:uuid?,empresa_nombre:text,concepto:text,importe:numeric,pct_deposito:numeric?
 liberar_tbc|p_barco_id:uuid,p_fecha:date,p_clave_franja:text|scalar:bool
 liberar_tbc_expirados||scalar:int4
@@ -96,6 +98,9 @@ cambios_operativos>reserva_id>reservas>cambios_operativos_reserva_id_fkey
 cambios_operativos>solicitado_por>usuarios>cambios_operativos_solicitado_por_fkey
 clientes>agencia_propietaria_id>empresas>clientes_agencia_propietaria_id_fkey
 comisiones>agency_id>empresas>commissions_agency_id_fkey
+comisiones>reserva_id>reservas>commissions_reservation_id_fkey
+comision_abonos>comision_id>comisiones>comision_abonos_comision_id_fkey
+comision_abonos>empresa_emisora_id>empresas>comision_abonos_empresa_emisora_id_fkey
 comisiones>owner_id>empresas>commissions_owner_id_fkey
 comisiones>pagada_por>usuarios>comisiones_pagada_por_fkey
 comisiones>reserva_id>reservas>commissions_reservation_id_fkey
@@ -116,6 +121,8 @@ incidencias>cliente_id>clientes>incidencias_cliente_id_fkey
 incidencias>usuario_id>usuarios>incidents_reported_by_fkey
 incidencias>reservation_id>reservas>incidents_reservation_id_fkey
 incidencias>resolved_by>usuarios>incidents_resolved_by_fkey
+movimientos_historial>reserva_id>reservas>movimientos_historial_reserva_id_fkey
+movimientos_historial>propuesta_id>propuestas>movimientos_historial_propuesta_id_fkey
 leads>agencia_id>empresas>leads_agency_id_fkey
 leads>client_id>clientes>leads_client_id_fkey
 lineas_reserva>empresa_cobradora_id>empresas>lineas_reserva_empresa_cobradora_id_fkey

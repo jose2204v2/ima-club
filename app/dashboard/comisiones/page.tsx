@@ -23,7 +23,9 @@ import {
   confirmarComisionesRecibidas,
   declararCobroArmadorAgencia,
   marcarComisionesPagadasArmador,
+  registrarAbonoComision,
 } from "@/app/actions/comisiones";
+import HistorialMovimientos from "../components/HistorialMovimientos";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { fechaHoyISO, formatearEuros } from "@/utils/operacion";
 import type { ContextoSesion } from "@/utils/sesion";
@@ -168,18 +170,37 @@ export default function ComisionesPage() {
   const [idsAccion, setIdsAccion] = useState<string[]>([]);
   const [fechaPago, setFechaPago] = useState(() => fechaHoyISO());
   const [referencia, setReferencia] = useState("");
+  const [abonoPara, setAbonoPara] = useState<string | null>(null);
+  const [importeAbono, setImporteAbono] = useState("");
+  const [refAbono, setRefAbono] = useState("");
+  const [abonosPorComision, setAbonosPorComision] = useState<
+    Record<string, { id: string; monto: number; rol_actor: string; referencia: string | null; created_at: string }[]>
+  >({});
+  const [historialAbierto, setHistorialAbierto] = useState<Record<string, boolean>>({});
 
   // Sin `setCargando(true)` al inicio (ver nota en acuerdos): la carga inicial
   // nace en `true` y así no hay setState síncrono en el efecto de carga.
   const cargar = useCallback(async () => {
     setError(null);
 
-    const [contextoActual, ledger] = await Promise.all([
+    const [contextoActual, ledger, abonosRes] = await Promise.all([
       obtenerContextoSesion(),
       supabase.rpc("comisiones_ledger"),
+      supabase.from("comision_abonos").select("id, comision_id, monto, rol_actor, referencia, created_at").order("created_at", { ascending: false }),
     ]);
 
     setContexto(contextoActual);
+
+    if (!abonosRes.error && abonosRes.data) {
+      const porComision: Record<string, { id: string; monto: number; rol_actor: string; referencia: string | null; created_at: string }[]> = {};
+      for (const abono of abonosRes.data as { id: string; comision_id: string | null; monto: number; rol_actor: string; referencia: string | null; created_at: string }[]) {
+        if (!abono.comision_id) continue;
+        const lista = porComision[abono.comision_id] ?? [];
+        lista.push({ id: abono.id, monto: Number(abono.monto), rol_actor: abono.rol_actor, referencia: abono.referencia, created_at: abono.created_at });
+        porComision[abono.comision_id] = lista;
+      }
+      setAbonosPorComision(porComision);
+    }
 
     if (ledger.error) {
       setError(ledger.error.message);
@@ -350,6 +371,26 @@ export default function ComisionesPage() {
     }
 
     toast.success(`Recepción confirmada: ${resultado.data.actualizadas} comisión(es).`);
+    await cargar();
+  };
+
+  const guardarAbono = async (comisionId: string, usarTotal: boolean, totalPendiente: number) => {
+    const monto = usarTotal ? totalPendiente : Number(importeAbono.replace(",", "."));
+    if (!Number.isFinite(monto) || monto <= 0) {
+      toast.error("Indica un importe mayor que cero.");
+      return;
+    }
+    setProcesando(comisionId);
+    const resultado = await registrarAbonoComision({
+      comisionId, monto,
+      referencia: refAbono.trim() ? refAbono.trim() : undefined,
+    });
+    setProcesando(null);
+    if (!resultado.ok) { toast.error(resultado.error); return; }
+    toast.success(
+      `Abono registrado: ${formatearEuros(resultado.data.montoPagado)} pagado · ${formatearEuros(resultado.data.pendiente)} pendiente.`
+    );
+    setAbonoPara(null); setImporteAbono(""); setRefAbono("");
     await cargar();
   };
 
@@ -676,6 +717,71 @@ export default function ComisionesPage() {
                                       <Check size={12} /> Liquidar esta comisión
                                     </button>
                                   ) : null}
+
+                                  {(() => {
+                                    const totalFila = importeDe(fila);
+                                    const pagadoFila = fila.estado === "anulada" ? 0
+                                      : Number((fila as { monto_pagado?: number | null }).monto_pagado ?? 0);
+                                    const pendienteFila = Math.max(0, Math.round((totalFila - pagadoFila) * 100) / 100);
+                                    const pct = totalFila > 0 ? Math.min(100, Math.round((pagadoFila / totalFila) * 100)) : 0;
+                                    const esParte = armadorActivo || empresaActivaId === fila.agency_id;
+                                    return (
+                                      <div className="mt-3 space-y-2">
+                                        <div>
+                                          <div className="flex flex-wrap justify-between gap-1 text-[11px] font-semibold">
+                                            <span className="text-slate-600">{armadorActivo ? "Pagado" : "Recibido"}: {formatearEuros(pagadoFila)}</span>
+                                            <span className="text-amber-700">Pendiente: {formatearEuros(pendienteFila)}</span>
+                                            <span className="text-slate-500">Total: {formatearEuros(totalFila)}</span>
+                                          </div>
+                                          <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-200">
+                                            <div className="h-full rounded-full bg-gradient-to-r from-lux-sea to-lux-turquoise transition-all duration-500" style={{ width: `${pct}%` }} />
+                                          </div>
+                                        </div>
+                                        {esParte && pendienteFila > 0 && fila.estado !== "anulada" ? (
+                                          abonoPara === fila.comision_id ? (
+                                            <div className="rounded-lg border border-slate-900/10 bg-white p-3">
+                                              <p className="mb-2 text-[11px] font-semibold text-slate-600">
+                                                {armadorActivo ? "Registra un pago parcial o el total pendiente." : "Declara cuánto has recibido (parcial o total)."}
+                                              </p>
+                                              <div className="flex flex-wrap gap-1.5">
+                                                <button type="button" onClick={() => void guardarAbono(fila.comision_id, true, pendienteFila)} disabled={procesando === fila.comision_id} className="inline-flex min-h-9 items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50">
+                                                  Total pendiente · {formatearEuros(pendienteFila)}
+                                                </button>
+                                                <button type="button" onClick={() => setAbonoPara(null)} className="inline-flex min-h-9 items-center rounded-lg border border-slate-900/12 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600">Cancelar</button>
+                                              </div>
+                                              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                                <input type="number" min="0" step="0.01" placeholder="Importe parcial (€)" value={importeAbono} onChange={(e) => setImporteAbono(e.target.value)} className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea" />
+                                                <input type="text" placeholder="Referencia (transferencia…)" value={refAbono} onChange={(e) => setRefAbono(e.target.value)} className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea" />
+                                              </div>
+                                              <button type="button" onClick={() => void guardarAbono(fila.comision_id, false, pendienteFila)} disabled={procesando === fila.comision_id} className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                                                {procesando === fila.comision_id ? "Guardando…" : "Registrar abono parcial"}
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <button type="button" onClick={() => { setAbonoPara(fila.comision_id); setImporteAbono(""); setRefAbono(""); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20">
+                                              <Check size={12} /> Registrar pago / abono
+                                            </button>
+                                          )
+                                        ) : null}
+                                        <button type="button" onClick={() => setHistorialAbierto((prev) => ({ ...prev, [fila.comision_id]: !historialAbierto[fila.comision_id] }))} aria-expanded={historialAbierto[fila.comision_id] ?? false} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:border-lux-sea/40 hover:text-lux-ink">
+                                          {historialAbierto[fila.comision_id] ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                                          Historial de abonos y movimientos ({(abonosPorComision[fila.comision_id] ?? []).length})
+                                        </button>
+                                        {historialAbierto[fila.comision_id] ? (
+                                          <div className="space-y-1.5 rounded-lg border border-slate-900/8 bg-white p-2.5">
+                                            {(abonosPorComision[fila.comision_id] ?? []).length === 0 ? (
+                                              <p className="text-[11px] text-slate-500">Sin abonos registrados todavía.</p>
+                                            ) : (abonosPorComision[fila.comision_id] ?? []).map((abono) => (
+                                              <p key={abono.id} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                                                <span><strong className="text-lux-ink">{formatearEuros(abono.monto)}</strong>{" · "}{abono.rol_actor === "armador" ? "Armador" : "Agencia"}{abono.referencia ? ` · ${abono.referencia}` : ""}</span>
+                                                <span className="text-slate-400">{fechaHoraLegible(abono.created_at)}</span>
+                                              </p>
+                                            ))}
+                                          </div>
+                                        ) : null}
+                                      </div>
+                                    );
+                                  })()}
                                 </div>
                               ))}
                             </div>
@@ -697,6 +803,8 @@ export default function ComisionesPage() {
           })}
         </div>
       )}
+
+      <HistorialMovimientos limite={50} titulo="Historial Unificado de Movimientos" />
     </div>
   );
 }

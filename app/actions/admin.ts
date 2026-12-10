@@ -6,6 +6,15 @@ import { createAdminClient } from '@/utils/supabase-admin';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { asegurarMembresia, crearOEncontrarUsuario, esRolPlataforma, rolDesdePuesto } from '@/utils/altas';
 import {
+  ERROR_PUESTO_SIN_PERMISO,
+  puestoPuedeMutarFinanzas,
+} from '@/utils/sesion';
+import {
+  PASSWORD_MAX_LONGITUD,
+  PASSWORD_MIN_LONGITUD,
+  validarPasswordSegura,
+} from '@/utils/passwords';
+import {
   TIPOS_EMPRESA,
   PUESTOS_EMPRESA,
   TIPOS_TASA_RESERVA_VALORES,
@@ -50,8 +59,16 @@ const emailOpcional = z
 
 const passwordSchema = z
   .string()
-  .min(8, 'La contraseña debe tener al menos 8 caracteres')
-  .max(72, 'La contraseña es demasiado larga');
+  .min(
+    PASSWORD_MIN_LONGITUD,
+    `La contraseña debe tener al menos ${PASSWORD_MIN_LONGITUD} caracteres`
+  )
+  .max(PASSWORD_MAX_LONGITUD, 'La contraseña es demasiado larga')
+  // Fase 8: mayúscula, minúscula, número y fuera de la lista de filtradas.
+  .refine(
+    (valor) => validarPasswordSegura(valor).ok,
+    'La contraseña debe incluir mayúscula, minúscula y número, y no aparecer en filtraciones conocidas'
+  );
 
 export type TipoEmpresaPlataforma = (typeof TIPOS_EMPRESA)[number];
 
@@ -117,7 +134,7 @@ function zodMessage(error: z.ZodError): string {
   return error.issues.map((issue) => issue.message).join(' · ');
 }
 
-/** Guard: solo el administrador de plataforma. */
+/** Guard: solo el administrador de plataforma (y, si tiene empresa activa, con puesto directivo). */
 async function exigirAdmin() {
   const contexto = await obtenerContextoSesion();
   if (!contexto) return { ok: false as const, error: 'Sesión no válida.' };
@@ -126,6 +143,11 @@ async function exigirAdmin() {
       ok: false as const,
       error: 'Solo el administrador de la plataforma puede gestionar empresas y usuarios.',
     };
+  }
+  // Fase 8 (defensa en profundidad): un admin con una membresía de puesto
+  // restringido (comercial, tripulación…) no puede usar el panel de plataforma.
+  if (contexto.empresaActiva && !puestoPuedeMutarFinanzas(contexto.empresaActiva.puesto)) {
+    return { ok: false as const, error: ERROR_PUESTO_SIN_PERMISO };
   }
   return { ok: true as const, contexto };
 }

@@ -40,6 +40,58 @@ export function esTripulacion(puesto: string | null): boolean {
   return valor.includes('capit') || valor.includes('mariner') || valor.includes('azafat');
 }
 
+/**
+ * Puestos con autorización para **mutaciones financieras o de configuración**
+ * (Fase 8, v3 §3.2–§3.3): admin de plataforma, titular/agencia, armador y
+ * coordinador de oficina. Quedan explícitamente fuera `comercial`, `capitán`,
+ * `marinero/azafata`, `mantenimiento/limpieza` y `personal de servicio`: pueden
+ * operar sus salidas, pero nunca mover dinero, tocar comisiones ni cambiar la
+ * configuración de la empresa.
+ */
+export const PUESTOS_DIRECTIVOS = [
+  'admin',
+  'coordinador',
+  'agencia',
+  'armador',
+  'titular',
+  'propietario',
+] as const;
+
+/**
+ * ¿El puesto puede liquidar comisiones, reembolsar, cambiar el enganche/TBC o la
+ * configuración fiscal? Sin puesto informado se asume el titular de la cuenta
+ * (cuentas semilla y altas antiguas), que es el comportamiento previo.
+ */
+export function puestoPuedeMutarFinanzas(puesto: string | null | undefined): boolean {
+  const valor = (puesto ?? '').trim().toLowerCase();
+  if (valor === '') return true;
+
+  if (esTripulacion(valor)) return false;
+  if (valor.includes('comercial')) return false;
+  if (valor.includes('mantenimiento') || valor.includes('limpieza')) return false;
+  if (valor.includes('servicio')) return false;
+
+  return PUESTOS_DIRECTIVOS.some((permitido) => valor.includes(permitido));
+}
+
+/**
+ * Guard de servidor reutilizable: admin de plataforma o puesto directivo de la
+ * empresa activa. Lo llaman las Server Actions de dinero y configuración.
+ */
+export function contextoPuedeMutarFinanzas(contexto: ContextoSesion | null): boolean {
+  if (!contexto) return false;
+  if (contexto.esAdminPlataforma) return true;
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return false;
+
+  return puestoPuedeMutarFinanzas(empresa.puesto);
+}
+
+/** Mensaje único para las acciones bloqueadas por puesto. */
+export const ERROR_PUESTO_SIN_PERMISO =
+  'Tu puesto no permite esta operación: solo el titular, la agencia, el armador, un coordinador o el administrador de plataforma pueden hacerla.';
+
 /** `false` explícito en `membresias.permisos` desactiva el permiso; si no, se hereda del puesto. */
 export function permisoActivo(membresia: MembresiaEmpresa | null, clave: string): boolean {
   if (!membresia) return false;

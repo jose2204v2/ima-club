@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation';
 import { Anchor, Clock3, Compass, ShieldCheck } from 'lucide-react';
 import { createAdminClient } from '@/utils/supabase-admin';
+import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
 import FormularioCaptacion from './FormularioCaptacion';
 
 export const dynamic = 'force-dynamic';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 const BENEFICIOS = [
@@ -30,6 +30,20 @@ function NoConfigurado() {
   );
 }
 
+/** Aviso neutro: el motivo real queda en los logs del servidor (Fase 8). */
+function ConsultaNoDisponible() {
+  return (
+    <div className="flex min-h-screen items-center justify-center px-6 text-center text-lux-ink">
+      <div className="card-luxury max-w-md p-8">
+        <h1 className="font-display text-xl font-semibold text-lux-ink mb-2">
+          Formulario no disponible
+        </h1>
+        <p className="text-sm text-slate-600">{ERROR_CONSULTA_PUBLICA}</p>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Formulario público de captación de leads por agencia (v3 §3.3 y §5.2 paso 1).
  *
@@ -43,7 +57,9 @@ export default async function InquirePage({
   params: Promise<{ agenciaId: string }>;
 }) {
   const { agenciaId } = await params;
-  if (!UUID_RE.test(agenciaId)) notFound();
+  // Fase 8: validación del UUID de la ruta con Zod antes de consultar Supabase.
+  const empresaId = leerUuidDeRuta(agenciaId);
+  if (!empresaId) notFound();
 
   let admin: ReturnType<typeof createAdminClient>;
   try {
@@ -52,12 +68,17 @@ export default async function InquirePage({
     return <NoConfigurado />;
   }
 
-  const { data: empresa } = await admin
+  const { data: empresa, error: empresaError } = await admin
     .from('empresas')
     .select('id, nombre, tipos, brand_logo_url, brand_color')
-    .eq('id', agenciaId)
+    .eq('id', empresaId)
     .maybeSingle();
 
+  if (empresaError) {
+    // Nunca se pinta el error de Postgres en el formulario público.
+    console.error('Captación pública · empresa:', empresaError.message);
+    return <ConsultaNoDisponible />;
+  }
   if (!empresa) notFound();
 
   const tipos = (empresa.tipos ?? []) as string[];

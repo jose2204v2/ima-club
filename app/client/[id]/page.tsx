@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { normalizarTelefono } from '@/utils/telefonos';
+import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
 import PortalCliente from './PortalCliente';
 import { formatearFecha } from './formato';
 import type {
@@ -16,8 +17,6 @@ import type {
 
 export const dynamic = 'force-dynamic';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function PortalNoConfigurado() {
   return (
     <div className="flex min-h-screen items-center justify-center px-6 text-center text-lux-ink">
@@ -27,6 +26,23 @@ function PortalNoConfigurado() {
           Falta configurar <code className="text-lux-ink">SUPABASE_SERVICE_ROLE_KEY</code> en el
           servidor. Contacta con tu agencia.
         </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Aviso neutro para el visitante (Fase 8).
+ *
+ * El detalle real del error se queda en los logs del servidor: nunca se pinta el
+ * mensaje crudo de Postgres/Supabase en una página pública.
+ */
+function PortalAviso({ titulo }: { titulo: string }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center px-6 text-center text-lux-ink">
+      <div className="card-luxury max-w-md p-8">
+        <h1 className="font-display text-xl font-semibold text-lux-ink mb-2">{titulo}</h1>
+        <p className="text-sm text-slate-600">{ERROR_CONSULTA_PUBLICA}</p>
       </div>
     </div>
   );
@@ -46,7 +62,9 @@ export default async function ClientPortalPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  if (!UUID_RE.test(id)) notFound();
+  // Fase 8: el identificador llega por URL y se valida con Zod antes de consultar.
+  const propuestaId = leerUuidDeRuta(id);
+  if (!propuestaId) notFound();
 
   let admin: ReturnType<typeof createAdminClient>;
   try {
@@ -60,10 +78,14 @@ export default async function ClientPortalPage({
     .select(
       'id, fecha, clave_franja, status, base_price, total_price, barco_id, agencia_id, clientes (nombre, apellidos), barcos (nombre, capacidad, imagenes, experiencias, ficha_pdf_url), empresas (nombre, whatsapp_comercial, cliente_contacto_telefono)'
     )
-    .eq('id', id)
+    .eq('id', propuestaId)
     .maybeSingle();
 
-  if (propuestaError) throw new Error('No se pudo cargar la propuesta.');
+  if (propuestaError) {
+    // El detalle solo va al servidor: al cliente nunca se le expone el error SQL.
+    console.error('Portal del cliente · propuesta:', propuestaError.message);
+    return <PortalAviso titulo="Portal no disponible" />;
+  }
   if (!propuesta) notFound();
 
   if (propuesta.status === 'rechazada' || propuesta.status === 'expirada') {
@@ -134,7 +156,7 @@ export default async function ClientPortalPage({
   });
 
   const { data: desglose } = await admin.rpc('desglose_propuesta', {
-    p_propuesta_id: id,
+    p_propuesta_id: propuestaId,
   });
 
   const lineas: PortalLinea[] = (desglose ?? []).map((linea) => ({
@@ -155,7 +177,7 @@ export default async function ClientPortalPage({
   const { data: reserva } = await admin
     .from('reservas')
     .select('id, status, total_price, checkin_token')
-    .eq('proposal_id', id)
+    .eq('proposal_id', propuestaId)
     .maybeSingle();
 
   let tbc: PortalTbc = null;

@@ -9,6 +9,14 @@ import {
 } from "@/app/actions/registros";
 import { toast } from "sonner";
 import {
+  MIME_POR_TIPO,
+  TIPOS_DOCUMENTO,
+  TIPOS_IMAGEN,
+  extensionSegura,
+  validarArchivoSeguro,
+  type TipoArchivoSeguro,
+} from "@/utils/archivos-seguros";
+import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
@@ -80,12 +88,6 @@ export function rutaEnBucket(url: string, bucket = BUCKET): string | null {
   return decodeURIComponent(url.slice(indice + marcador.length).split("?")[0]);
 }
 
-const extensionDe = (archivo: File) => {
-  const desdeNombre = archivo.name.split(".").pop();
-  if (desdeNombre && desdeNombre.length <= 5) return desdeNombre.toLowerCase();
-  return archivo.type === "image/png" ? "png" : archivo.type === "image/webp" ? "webp" : "jpg";
-};
-
 export default function GestorMultimedia({
   barco,
   onClose,
@@ -150,18 +152,19 @@ export default function GestorMultimedia({
   );
 
   const subirFotoACarpeta = useCallback(
-    async (archivo: File, indice = 0) => {
+    async (archivo: File, indice = 0, tipo: TipoArchivoSeguro = "jpeg") => {
       const { data: sesion } = await supabase.auth.getUser();
       const authId = sesion?.user?.id;
       if (!authId) throw new Error("Sesión no válida: vuelve a iniciar sesión.");
 
-      const ruta = `${authId}/${barco.id}/${Date.now()}-${indice}.${extensionDe(archivo)}`;
+      // Fase 8: extensión y MIME salen del contenido real detectado.
+      const ruta = `${authId}/${barco.id}/${Date.now()}-${indice}.${extensionSegura(tipo)}`;
       const { error: errorSubida } = await supabase.storage
         .from(BUCKET)
         .upload(ruta, archivo, {
           cacheControl: "3600",
           upsert: false,
-          contentType: archivo.type,
+          contentType: MIME_POR_TIPO[tipo],
         });
 
       if (errorSubida) throw new Error(errorSubida.message);
@@ -176,12 +179,26 @@ export default function GestorMultimedia({
     setError(null);
     if (archivos.length === 0) return;
 
-    const validos = archivos.filter(
-      (archivo) => TIPOS_PERMITIDOS.includes(archivo.type) && archivo.size <= TAMANO_MAXIMO
-    );
+    // Fase 8: se inspecciona el contenido real (Magic Bytes), no solo el MIME
+    // declarado; un ejecutable renombrado a .jpg se rechaza aquí.
+    const validos: Array<{ archivo: File; tipo: TipoArchivoSeguro }> = [];
+    const rechazados: string[] = [];
 
-    if (validos.length < archivos.length) {
-      toast.warning("Algunos archivos se han ignorado: solo JPG, PNG, WEBP o AVIF de hasta 5 MB.");
+    for (const archivo of archivos) {
+      const revision = await validarArchivoSeguro(archivo, {
+        tiposPermitidos: TIPOS_IMAGEN,
+        tamanoMaximo: TAMANO_MAXIMO,
+      });
+      if (revision.ok) validos.push({ archivo, tipo: revision.tipo });
+      else rechazados.push(revision.error);
+    }
+
+    if (rechazados.length > 0) {
+      toast.warning(
+        rechazados.length === 1
+          ? rechazados[0]
+          : `${rechazados.length} archivos ignorados: ${rechazados[0]}`
+      );
     }
     if (validos.length === 0) {
       setError("Ningún archivo es válido. Usa JPG, PNG, WEBP o AVIF de hasta 5 MB.");
@@ -197,7 +214,11 @@ export default function GestorMultimedia({
 
     for (let indice = 0; indice < validos.length; indice += 1) {
       try {
-        const url = await subirFotoACarpeta(validos[indice], indice);
+        const url = await subirFotoACarpeta(
+          validos[indice].archivo,
+          indice,
+          validos[indice].tipo
+        );
         urls.push(url);
       } catch (fallo) {
         const mensaje = fallo instanceof Error ? fallo.message : "Error al subir la foto.";
@@ -258,14 +279,15 @@ export default function GestorMultimedia({
   const subirFicha = async (archivo: File) => {
     setError(null);
 
-    const esPdf =
-      archivo.type === "application/pdf" || archivo.name.toLowerCase().endsWith(".pdf");
-    if (!esPdf) {
-      setError("La ficha técnica debe ser un archivo PDF.");
-      return;
-    }
-    if (archivo.size > TAMANO_MAXIMO_PDF) {
-      setError("El PDF supera los 10 MB. Comprímelo e inténtalo de nuevo.");
+    // Fase 8: el PDF se valida por su firma real (`%PDF-`), no por el nombre:
+    // un `.exe` renombrado a `.pdf` no llega al bucket.
+    const revision = await validarArchivoSeguro(archivo, {
+      tiposPermitidos: TIPOS_DOCUMENTO,
+      tamanoMaximo: TAMANO_MAXIMO_PDF,
+    });
+
+    if (!revision.ok) {
+      setError(revision.error);
       return;
     }
 
@@ -368,14 +390,20 @@ export default function GestorMultimedia({
 
   const subirFotoExperiencia = async (indice: number, archivo: File) => {
     setError(null);
-    if (!TIPOS_PERMITIDOS.includes(archivo.type) || archivo.size > TAMANO_MAXIMO) {
-      setError("La foto debe ser JPG, PNG, WEBP o AVIF de hasta 5 MB.");
+
+    // Fase 8: Magic Bytes también en las fotos de las experiencias.
+    const revision = await validarArchivoSeguro(archivo, {
+      tiposPermitidos: TIPOS_IMAGEN,
+      tamanoMaximo: TAMANO_MAXIMO,
+    });
+    if (!revision.ok) {
+      setError(revision.error);
       return;
     }
 
     setSubiendoExp(indice);
     try {
-      const url = await subirFotoACarpeta(archivo, 900 + indice);
+      const url = await subirFotoACarpeta(archivo, 900 + indice, revision.tipo);
       actualizarExperiencia(indice, { imagenUrl: url });
       const nuevas = experiencias.map((experiencia, posicion) =>
         posicion === indice ? { ...experiencia, imagenUrl: url } : experiencia

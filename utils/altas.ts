@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createAdminClient } from '@/utils/supabase-admin';
 import type { Database } from '@/utils/database.types';
+import { validarPasswordSegura } from '@/utils/passwords';
 
 /**
  * Alta de usuarios y membresías con la **service role** (v3 §3.1–§3.2).
@@ -113,6 +114,11 @@ export async function crearOEncontrarUsuario(input: {
   const nombre = input.nombre.trim();
   const apellidos = (input.apellidos ?? '').trim();
   const rolSugerido = input.rol ?? 'cliente';
+
+  // Fase 8: toda contraseña que llega a Supabase Auth cumple la política
+  // (10+ caracteres, mayúscula, minúscula, número y sin filtraciones conocidas).
+  const password = validarPasswordSegura(input.password);
+  if (!password.ok) return { ok: false, error: password.error };
 
   const perfil = await buscarUsuarioPorEmail(admin, email);
 

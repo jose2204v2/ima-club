@@ -4,10 +4,18 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
-import { esTripulacion, permisoActivo, tieneTipo } from '@/utils/sesion';
+import {
+  ERROR_PUESTO_SIN_PERMISO,
+  contextoPuedeMutarFinanzas,
+  esTripulacion,
+  permisoActivo,
+  tieneTipo,
+} from '@/utils/sesion';
 import { asegurarMembresia, crearOEncontrarUsuario, rolDesdePuesto } from '@/utils/altas';
 import { esTelefonoInternacionalValido, limpiarTelefono } from '@/utils/telefonos';
 import { resolverCredencialesMeta } from '@/utils/meta-whatsapp';
+import { cifrarSecreto } from '@/utils/crypto';
+import { validarPasswordSegura } from '@/utils/passwords';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -101,6 +109,11 @@ export async function actualizarAcuerdo(
 
   const supabase = await createClient();
   const { acuerdoId, pctComision, baseComisionable } = parsed.data;
+
+  // Fase 8: el porcentaje de comisión es un dato financiero del acuerdo.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
 
   const { data: acuerdo, error: acuerdoError } = await supabase
     .from('acuerdos_agencia')
@@ -283,6 +296,11 @@ export async function guardarPoliticaCancelacion(
   const empresa = contexto.empresaActiva;
   if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
 
+  // Fase 8: la política de cancelación mueve dinero en los reembolsos.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
+
   const supabase = await createClient();
 
   const tramos = [...parsed.data.tramos]
@@ -457,7 +475,7 @@ const colaboradorSchema = z.object({
     .refine((valor) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor), 'El email no es válido'),
   password: z
     .string()
-    .min(8, 'La contraseña debe tener al menos 8 caracteres')
+    .min(10, 'La contraseña debe tener al menos 10 caracteres')
     .max(72, 'La contraseña es demasiado larga'),
   nombre: z.string().trim().min(2, 'El nombre es obligatorio').max(120),
   apellidos: z.string().trim().max(160).optional().default(''),
@@ -492,6 +510,13 @@ export async function invitarOCrearColaboradorEmpresa(
   if (!permisoActivo(empresa, 'asignar_trabajadores')) {
     return { ok: false, error: 'Tu usuario no tiene permiso para gestionar trabajadores.' };
   }
+  // Fase 8: dar de alta personal crea usuarios de Auth con la service role.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
+
+  const password = validarPasswordSegura(parsed.data.password);
+  if (!password.ok) return { ok: false, error: password.error };
 
   const usuario = await crearOEncontrarUsuario({
     email: parsed.data.email,
@@ -593,6 +618,10 @@ export async function guardarContactoAgencia(
 
   const empresa = contexto.empresaActiva;
   if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+  // Fase 8: el puesto debe autorizar la mutación (nunca comercial ni tripulación).
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
   if (!tieneTipo(empresa, 'agencia') && !contexto.esAdminPlataforma) {
     return { ok: false, error: 'Solo una agencia puede definir su WhatsApp comercial.' };
   }
@@ -604,6 +633,24 @@ export async function guardarContactoAgencia(
   const metaTemplate = parsed.data.metaTemplateBienvenida.trim();
   const metaToken = parsed.data.metaWhatsappToken.trim();
 
+  // Fase 8: el token de Meta se guarda **cifrado** con AES-256-GCM. Si el
+  // servidor no tiene clave de cifrado se avisa en vez de guardar el secreto en
+  // claro (los tokens legacy ya guardados se siguen leyendo).
+  let metaTokenCifrado: string | null = null;
+  if (metaToken !== '') {
+    try {
+      metaTokenCifrado = cifrarSecreto(metaToken);
+    } catch (fallo) {
+      return {
+        ok: false,
+        error:
+          fallo instanceof Error
+            ? fallo.message
+            : 'No se pudo cifrar el token de Meta en el servidor.',
+      };
+    }
+  }
+
   const supabase = await createClient();
   const { error } = await supabase
     .from('empresas')
@@ -612,9 +659,10 @@ export async function guardarContactoAgencia(
       plantilla_bienvenida_lead: plantilla === '' ? null : plantilla,
       meta_phone_number_id: metaPhoneNumberId === '' ? null : metaPhoneNumberId,
       meta_template_bienvenida: metaTemplate === '' ? null : metaTemplate,
-      // El token solo se sobrescribe cuando la agencia escribe uno nuevo: así
-      // puede cambiar el número o la plantilla sin volver a pegar el secreto.
-      ...(metaToken !== '' ? { meta_whatsapp_token: metaToken } : {}),
+      // El token solo se sobrescribe cuando la agencia escribe uno nuevo (y
+      // siempre cifrado): puede cambiar el número o la plantilla sin volver a
+      // pegar el secreto.
+      ...(metaTokenCifrado ? { meta_whatsapp_token: metaTokenCifrado } : {}),
       ...(parsed.data.eliminarMetaToken ? { meta_whatsapp_token: null } : {}),
       updated_at: new Date().toISOString(),
     })
@@ -641,6 +689,8 @@ export type ContactoAgenciaActual = {
   metaTemplateBienvenida: string | null;
   /** ¿Hay token guardado? El secreto nunca viaja al navegador. */
   tieneMetaToken: boolean;
+  /** El token guardado no se pudo descifrar (clave de cifrado rotada). */
+  tokenIlegibleMeta: boolean;
   /** De dónde saldrán las credenciales al enviar el WhatsApp de bienvenida. */
   origenCredencialesMeta: 'agencia' | 'entorno' | 'sin_configurar';
 };
@@ -688,6 +738,7 @@ export async function obtenerContactoAgencia(): Promise<ResultadoAccion<Contacto
       metaPhoneNumberId: data?.meta_phone_number_id ?? null,
       metaTemplateBienvenida: data?.meta_template_bienvenida ?? null,
       tieneMetaToken: Boolean(data?.meta_whatsapp_token),
+      tokenIlegibleMeta: credenciales.tokenIlegible,
       origenCredencialesMeta: credenciales.origen,
     },
   };
@@ -728,6 +779,10 @@ export async function guardarConfigArmador(
 
   const empresa = contexto.empresaActiva;
   if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+  // Fase 8: solo puestos directivos cambian el enganche y la retención del TBC.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
   if (!tieneTipo(empresa, 'armador') && !contexto.esAdminPlataforma) {
     return { ok: false, error: 'Solo una empresa armadora puede definir sus condiciones de reserva.' };
   }

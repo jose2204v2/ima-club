@@ -112,6 +112,15 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
         de bienvenida por **Resend + Meta WhatsApp Cloud API** (con log en
         `automatizaciones_log` y configuración Meta por agencia) y **analíticas de
         proveniencia y ranking de referidos** en `/dashboard/reports`. Detalle en §6.2.
+- [x] **Fase 8 — Hardening de Ciberseguridad** — **completada** (2026-12-10):
+      cifrado **AES-256-GCM** del token de Meta en reposo (`utils/crypto.ts`),
+      **HSTS + CSP estricta** en `next.config.ts`, validación de **Magic Bytes**
+      antes de subir cualquier archivo a Storage (`utils/archivos-seguros.ts`),
+      **permisos finos por puesto** en las mutaciones financieras y de
+      configuración (`contextoPuedeMutarFinanzas`), validación **Zod** de los UUID
+      públicos con errores neutros y política de **contraseñas de 10+ caracteres
+      con mayúscula, minúscula y número** (más lista negra de filtradas). Detalle
+      en §6.2 y deuda restante en §6.6.
 
 ### 6.2 Módulos ya implementados
 
@@ -607,7 +616,9 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: strict-origin-when-cross-origin` y `Permissions-Policy`
   restrictiva (`camera`, `microphone`, `geolocation` y `usb` apagados; `payment`
-  solo `self`). CSP estricta queda para Fase 4 (Stripe necesita nonces).
+  solo `self`). ✅ Ampliadas en la **Fase 8** con `Strict-Transport-Security` y
+  `Content-Security-Policy` (ver §6.2); el endurecimiento con *nonces* queda en
+  §6.6.
 - Verificación: 16 casos de la tabla de rutas probados con Node (`tsc`-strip),
   `tsc --noEmit` y `npm run build` con `EXIT=0` (el build registra
   `ƒ Proxy (Middleware)`).
@@ -1427,6 +1438,67 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
 
 
+**Fase 8 — Hardening de ciberseguridad (auditoría integral, sin migración)**
+
+- **`utils/crypto.ts`** (nuevo, `server-only`): cifrado autenticado
+  **AES-256-GCM** con IV aleatorio de 12 bytes y `authTag` de 16, clave de 32
+  bytes derivada con SHA-256 de `APP_ENCRYPTION_KEY` (o, en su defecto,
+  `SUPABASE_SERVICE_ROLE_KEY`). Formato `enc:v1:<iv>:<tag>:<dato>` en base64;
+  `descifrarSecreto` devuelve el valor tal cual si **no** lleva el prefijo, así
+  los **tokens legacy en claro siguen funcionando** y se recifran al guardarlos
+  de nuevo. `descifrarSecretoSeguro` degrada a `null` sin lanzar.
+- **`app/actions/empresa.ts`**: `guardarContactoAgencia` cifra
+  `empresas.meta_whatsapp_token` antes del `UPDATE` (si el servidor no tiene
+  clave, devuelve error en vez de guardar el secreto en claro) y
+  `obtenerContactoAgencia` sigue sin exponerlo (solo `tieneMetaToken`).
+- **`utils/meta-whatsapp.ts`**: descifra el token **en memoria** al enviar;
+  `CredencialesMeta.tokenIlegible` distingue «token corrupto/clave rotada»
+  (mensaje accionable en Configuración) de «API sin configurar», sin caer en
+  silencio al token global.
+- **`next.config.ts`**: `Strict-Transport-Security: max-age=63072000;
+  includeSubDomains; preload` y **Content-Security-Policy** compatible con
+  Next.js (scripts inline del bootstrap), Supabase (`https://*.supabase.co` y
+  `wss://*.supabase.co`), Stripe (`js.stripe.com`, `api.stripe.com`,
+  `hooks.stripe.com`, `*.stripe.com`) e imágenes de Storage/QR/`data:`/`blob:`;
+  `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`,
+  `frame-ancestors 'none'` y `upgrade-insecure-requests` en producción.
+  `'unsafe-eval'` solo en desarrollo (Turbopack/HMR).
+- **`utils/archivos-seguros.ts`** (nuevo, puro): detección por **Magic Bytes**
+  (JPEG `FF D8 FF`, PNG `89 50 4E 47…`, WEBP `RIFF…WEBP`, AVIF `ftypavif/avis`,
+  PDF `%PDF-`), comprobación de **coherencia con el MIME declarado** (archivos
+  disfrazados fuera) y validación de tamaño. Aplicado antes de cada `upload()`
+  en **`GestorMultimedia.tsx`** (fotos, fotos de experiencias y ficha PDF),
+  **`PerfilFoto.tsx`** (avatar) y **`PresentacionFlota.tsx`** (fotos de la
+  agencia). La ruta y el `contentType` que llegan a Storage salen del formato
+  **real detectado**, no del nombre ni del `File.type`.
+- **Permisos finos por puesto** (`utils/sesion.ts`): `PUESTOS_DIRECTIVOS`,
+  `puestoPuedeMutarFinanzas` y `contextoPuedeMutarFinanzas` (admin de plataforma
+  o puesto directivo; **bloquean explícitamente comercial, capitán,
+  marinero/azafata, mantenimiento/limpieza y personal de servicio**). Se aplica
+  en `comisiones.ts` (las 5 liquidaciones), `cancelaciones.ts` (previsualizar y
+  reembolsar), `empresa.ts` (`guardarConfigArmador`/enganche, `guardarContactoAgencia`,
+  `guardarPoliticaCancelacion`, `actualizarAcuerdo` y alta de colaboradores) y
+  en `admin.ts` (`exigirAdmin` añade la segunda barrera de puesto).
+- **Endpoints públicos**: `utils/validacion.ts` centraliza el esquema Zod UUID.
+  `/client/[id]`, `/inquire/[agenciaId]` y `/checkin/[token]` validan el
+  parámetro con Zod antes de consultar (404 si no encaja), registran el error de
+  Postgres **solo en el servidor** (`console.error`) y muestran un aviso neutro
+  (`ERROR_CONSULTA_PUBLICA`); ya no se propaga ninguna excepción cruda al
+  visitante.
+- **Contraseñas** (`utils/passwords.ts`, nuevo): mínimo **10 caracteres**, máximo
+  72, mayúscula, minúscula, número y **lista negra de contraseñas filtradas**
+  habituales. Se aplica en `/register` (checklist en vivo + botón bloqueado),
+  `utils/altas.ts` (barrera final antes de Supabase Auth), `app/actions/admin.ts`
+  y el alta de colaboradores de `empresa.ts`.
+- **Fin de los errores crudos en el pago**: `crearSetupIntentPago`
+  (`app/client/[id]/actions.ts`) y `/api/stripe/cobrar` ya no devuelven el
+  `error.message` de Stripe ni de Postgres al navegador: se registran con
+  `console.error` y el cliente recibe un mensaje neutro (el detalle interno sigue
+  quedando en `pagos.motivo` para auditoría).
+- Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
+### 6.3 Módulos en progreso (WIP)
+
 - Portal público del cliente (`/client/[id]`): ✅ server-side con service role
   (`0007`) y **pago con tarjeta** (`0008`). Requiere
   `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY` y
@@ -1660,6 +1732,27 @@ conviene no contradecir sin motivo)_
 
 ### 6.6 Deuda técnica conocida
 
+- **Contraseñas filtradas (Leaked Password Protection).** La app valida la
+  política local (`utils/passwords.ts`: 10+ caracteres, mayúscula, minúscula,
+  número y lista negra de las más comunes), pero la comprobación contra
+  **HaveIBeenPwned** es una opción del proyecto de Supabase y hay que activarla a
+  mano en *Authentication → Providers → Email → Prevent use of leaked
+  passwords*. Queda anotado para el paso a producción.
+- **CSP con nonces.** La cabecera de la Fase 8 usa `'unsafe-inline'` en
+  `script-src`/`style-src` porque Next.js inyecta el bootstrap y los tokens de
+  Tailwind en línea. Endurecerla con `nonce` + `strict-dynamic` exige firmar la
+  respuesta en `proxy.ts`; el resto de directivas (`object-src 'none'`,
+  `base-uri 'self'`, `frame-ancestors 'none'`) ya está cerrado.
+- **`APP_ENCRYPTION_KEY`.** El cifrado AES-256-GCM de los tokens usa
+  `APP_ENCRYPTION_KEY` y, si no existe, cae en `SUPABASE_SERVICE_ROLE_KEY`. En
+  producción conviene definir la clave propia (y rotarla con un recifrado
+  guiado), porque cambiarla deja ilegibles los tokens ya guardados (el envío por
+  WhatsApp lo detecta y pide volver a pegar el token).
+- **`SUPABASE_SERVICE_ROLE_KEY` y CSP en local.** Sin la service role el portal
+  público, la captación y el pase de embarque muestran su aviso de configuración;
+  y como la CSP permite `'unsafe-eval'` solo en desarrollo, cualquier prueba con
+  `next build && next start` debe hacerse en HTTPS o el `upgrade-insecure-requests`
+  de producción forzará el esquema.
 - **Columnas en inglés que v3 §4 no nombra explícitamente.** La deuda listada
   antes (nombres de tenant, fechas, franjas y FKs) quedó cerrada en la migración
   `0004`. Quedan en inglés, fuera del alcance de esa migración:

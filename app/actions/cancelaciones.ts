@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
+import { ERROR_PUESTO_SIN_PERMISO, contextoPuedeMutarFinanzas } from '@/utils/sesion';
 import { getStripe } from '@/utils/stripe';
 import type { ResultadoAccion } from '@/utils/operacion';
 
@@ -190,6 +191,11 @@ export async function previsualizarCancelacion(
   const { reservaId, motivo } = parsed.data;
   const cargado = await cargarReserva(supabase, reservaId);
 
+  // Fase 8: la previsualización muestra importes de reembolso (dinero).
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
+
   if (cargado.error || !cargado.reserva) {
     return { ok: false, error: cargado.error ?? 'Reserva no encontrada.' };
   }
@@ -292,6 +298,11 @@ export async function cancelarReservaYReembolsar(input: CancelarReservaInput): P
   const supabase = await createClient();
   const { reservaId, motivo, detalle } = parsed.data;
   const cargado = await cargarReserva(supabase, reservaId);
+
+  // Fase 8: cancelar y reembolsar mueve dinero real en Stripe Connect.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
 
   if (cargado.error || !cargado.reserva) {
     return { ok: false, error: cargado.error ?? 'Reserva no encontrada.' };

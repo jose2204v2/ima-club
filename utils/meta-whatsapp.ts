@@ -1,7 +1,9 @@
 import 'server-only';
 
+import { descifrarSecretoSeguro } from '@/utils/crypto';
+
 /**
- * Meta WhatsApp Cloud API (Bloque 3 de la Fase 7).
+ * Meta WhatsApp Cloud API (Bloque 3 de la Fase 7, endurecido en la Fase 8).
  *
  * Envía el mensaje de bienvenida al lead en cuanto se registra el formulario
  * público. El endpoint es el oficial de Meta
@@ -9,7 +11,9 @@ import 'server-only';
  * credenciales se resuelven en este orden:
  *
  *   1. La configuración de la agencia (`empresas.meta_phone_number_id` y
- *      `empresas.meta_whatsapp_token`, editables en `/dashboard/config`).
+ *      `empresas.meta_whatsapp_token`, editables en `/dashboard/config`). El
+ *      token se guarda **cifrado con AES-256-GCM** y aquí se descifra solo en
+ *      memoria; los tokens legacy en claro se aceptan sin cambios.
  *   2. Las variables de entorno globales `META_PHONE_NUMBER_ID` y
  *      `META_WHATSAPP_TOKEN`.
  *
@@ -33,6 +37,8 @@ export type CredencialesMeta = {
   token: string | null;
   /** De dónde salen las credenciales: agencia, entorno global o ninguna. */
   origen: 'agencia' | 'entorno' | 'sin_configurar';
+  /** La agencia guardó un token pero no se pudo descifrar (clave rotada). */
+  tokenIlegible: boolean;
 };
 
 export type ResultadoWhatsApp = {
@@ -75,18 +81,26 @@ export function normalizarTelefonoMeta(telefono: string | null | undefined): str
  */
 export function resolverCredencialesMeta(empresa?: EmpresaMeta): CredencialesMeta {
   const phoneAgencia = empresa?.meta_phone_number_id?.trim() || null;
-  const tokenAgencia = empresa?.meta_whatsapp_token?.trim() || null;
+  const tokenGuardado = empresa?.meta_whatsapp_token?.trim() || null;
+  // Fase 8: el token se guarda cifrado (`enc:v1:`); se descifra solo en memoria.
+  // Los tokens legacy en claro se devuelven tal cual para no romper el envío.
+  const tokenAgencia = tokenGuardado ? descifrarSecretoSeguro(tokenGuardado) : null;
+  const tokenIlegible = Boolean(tokenGuardado) && tokenAgencia === null;
+
   const phoneEntorno = process.env.META_PHONE_NUMBER_ID?.trim() || null;
   const tokenEntorno = process.env.META_WHATSAPP_TOKEN?.trim() || null;
 
   const phoneNumberId = phoneAgencia ?? phoneEntorno;
-  const token = tokenAgencia ?? tokenEntorno;
+  // Un token de la agencia ilegible no debe caer silenciosamente al global: se
+  // informa en el motivo del envío para que el administrador lo vuelva a pegar.
+  const token = tokenAgencia ?? (tokenIlegible ? null : tokenEntorno);
   const usaAgencia = Boolean(phoneAgencia || tokenAgencia);
 
   return {
     phoneNumberId,
     token,
     origen: !phoneNumberId || !token ? 'sin_configurar' : usaAgencia ? 'agencia' : 'entorno',
+    tokenIlegible,
   };
 }
 
@@ -133,7 +147,9 @@ export async function enviarWhatsAppCloudApi(
   if (!credenciales.phoneNumberId || !credenciales.token) {
     return {
       enviado: false,
-      motivo: 'Meta WhatsApp Cloud API no configurada (ni en la agencia ni en el entorno)',
+      motivo: credenciales.tokenIlegible
+        ? 'El token de Meta guardado no se pudo descifrar: vuelve a guardarlo en Configuración.'
+        : 'Meta WhatsApp Cloud API no configurada (ni en la agencia ni en el entorno)',
       destinatario,
     };
   }

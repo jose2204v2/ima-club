@@ -711,9 +711,11 @@ export async function POST(req: Request) {
         }))
       );
 
+      // Fase 8: el detalle SQL se queda en el servidor (logs + `pagos.motivo`);
+      // al navegador del cliente solo le llega un mensaje neutro y accionable.
+      console.error('Cobro · confirmar_pago_propuesta:', confirmacionError?.message);
       return errorJson(
-        confirmacionError?.message ??
-          'El cobro se ha revertido: no se pudo confirmar la reserva.',
+        'El cobro se ha revertido y no se ha creado la reserva. Contacta con tu agencia si el importe no aparece liberado en unos minutos.',
         500,
         { reservaId: null, confirmada: false }
       );
@@ -734,6 +736,11 @@ export async function POST(req: Request) {
       comision: final.comision,
     });
   } catch (error) {
-    return NextResponse.json({ ok: false, error: mensajeError(error) }, { status: 500 });
+    // Fase 8: nunca se devuelve el mensaje crudo de Stripe/Postgres al cliente.
+    console.error('Cobro · error inesperado:', mensajeError(error));
+    return NextResponse.json(
+      { ok: false, error: 'No se pudo completar el pago. No se ha confirmado ninguna reserva.' },
+      { status: 500 }
+    );
   }
 }

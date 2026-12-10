@@ -282,9 +282,12 @@ export async function crearSetupIntentPago(input: {
 
     return { ok: true, clientSecret: setupIntent.client_secret, publishableKey };
   } catch (error) {
+    // Fase 8: el detalle de Stripe se queda en los logs; al cliente del portal
+    // solo se le da un mensaje neutro (nunca ids, request_id ni configuración).
+    console.error('Portal · crearSetupIntentPago:', error instanceof Error ? error.message : error);
     return {
       ok: false,
-      error: error instanceof Error ? error.message : 'No se pudo preparar el pago.',
+      error: 'No se pudo preparar el pago en este momento. Inténtalo de nuevo en unos minutos.',
     };
   }
 }

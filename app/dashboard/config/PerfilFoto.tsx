@@ -6,6 +6,7 @@ import { actualizarAvatarPerfil } from "@/app/actions/empresa";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { toast } from "sonner";
 import { Camera, CheckCircle2, LoaderCircle, Trash2, UserRound } from "lucide-react";
+import { TIPOS_IMAGEN, validarArchivoSeguro } from "@/utils/archivos-seguros";
 
 /**
  * Tarjeta «Mi Perfil y Foto» de Configuración (Fase 5).
@@ -102,16 +103,16 @@ export default function PerfilFoto() {
   const subirFoto = async (archivo: File) => {
     setError(null);
 
-    if (!TIPOS_PERMITIDOS.includes(archivo.type)) {
-      const mensaje = "Formato no admitido. Usa JPG, PNG, WEBP o AVIF.";
-      setError(mensaje);
-      toast.error(mensaje);
-      return;
-    }
-    if (archivo.size > TAMANO_MAXIMO) {
-      const mensaje = "La foto supera los 5 MB. Comprímela e inténtalo de nuevo.";
-      setError(mensaje);
-      toast.error(mensaje);
+    // Fase 8: se valida el contenido real del archivo (Magic Bytes) además del
+    // tamaño, para que un ejecutable renombrado no llegue al bucket `avatares`.
+    const revision = await validarArchivoSeguro(archivo, {
+      tiposPermitidos: TIPOS_IMAGEN,
+      tamanoMaximo: TAMANO_MAXIMO,
+    });
+
+    if (!revision.ok) {
+      setError(revision.error);
+      toast.error(revision.error);
       return;
     }
     if (!authId) {

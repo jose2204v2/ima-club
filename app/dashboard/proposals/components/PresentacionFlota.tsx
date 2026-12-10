@@ -5,6 +5,13 @@ import { createClient } from "@/utils/client";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { eliminarMediaAgenciaBarco, guardarMediaAgenciaBarco } from "@/app/actions/media-agencia";
 import { tieneTipo } from "@/utils/sesion";
+import {
+  MIME_POR_TIPO,
+  TIPOS_IMAGEN,
+  extensionSegura,
+  validarArchivoSeguro,
+  type TipoArchivoSeguro,
+} from "@/utils/archivos-seguros";
 import { toast } from "sonner";
 import {
   CheckCircle2,
@@ -72,12 +79,6 @@ function rutaEnBucket(url: string, bucket = BUCKET): string | null {
   if (indice === -1) return null;
   return decodeURIComponent(url.slice(indice + marcador.length).split("?")[0]);
 }
-
-const extensionDe = (archivo: File) => {
-  const desdeNombre = archivo.name.split(".").pop();
-  if (desdeNombre && desdeNombre.length <= 5) return desdeNombre.toLowerCase();
-  return archivo.type === "image/png" ? "png" : archivo.type === "image/webp" ? "webp" : "jpg";
-};
 
 export default function PresentacionFlota() {
   const supabase = useMemo(() => createClient(), []);
@@ -191,12 +192,27 @@ export default function PresentacionFlota() {
     if (!barcoActual) return;
     setError(null);
 
-    const validos = archivos.filter(
-      (archivo) => TIPOS_PERMITIDOS.includes(archivo.type) && archivo.size <= TAMANO_MAXIMO
-    );
+    // Fase 8: se comprueba el contenido real (Magic Bytes). La ruta y el MIME que
+    // se envían a Storage salen del formato detectado, no de lo que declare el
+    // navegador (evita fotos disfrazadas o ejecutables renombrados).
+    const validos: Array<{ archivo: File; tipo: TipoArchivoSeguro }> = [];
+    const rechazados: string[] = [];
 
-    if (validos.length < archivos.length) {
-      toast.warning("Algunos archivos se han ignorado: solo JPG, PNG, WEBP o AVIF de hasta 5 MB.");
+    for (const archivo of archivos) {
+      const revision = await validarArchivoSeguro(archivo, {
+        tiposPermitidos: TIPOS_IMAGEN,
+        tamanoMaximo: TAMANO_MAXIMO,
+      });
+      if (revision.ok) validos.push({ archivo, tipo: revision.tipo });
+      else rechazados.push(revision.error);
+    }
+
+    if (rechazados.length > 0) {
+      toast.warning(
+        rechazados.length === 1
+          ? rechazados[0]
+          : `${rechazados.length} archivos ignorados: ${rechazados[0]}`
+      );
     }
     if (validos.length === 0) {
       setError("Ningún archivo es válido. Usa JPG, PNG, WEBP o AVIF de hasta 5 MB.");
@@ -218,13 +234,13 @@ export default function PresentacionFlota() {
     const urls: string[] = [];
 
     for (let indice = 0; indice < validos.length; indice += 1) {
-      const archivo = validos[indice];
-      const ruta = `${authId}/${barcoActual.id}/agencia-${Date.now()}-${indice}.${extensionDe(archivo)}`;
+      const { archivo, tipo } = validos[indice];
+      const ruta = `${authId}/${barcoActual.id}/agencia-${Date.now()}-${indice}.${extensionSegura(tipo)}`;
 
       const { error: errorSubida } = await supabase.storage.from(BUCKET).upload(ruta, archivo, {
         cacheControl: "3600",
         upsert: false,
-        contentType: archivo.type,
+        contentType: MIME_POR_TIPO[tipo],
       });
 
       if (errorSubida) {

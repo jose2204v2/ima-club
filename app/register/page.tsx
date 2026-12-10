@@ -5,7 +5,8 @@ import { createClient } from "@/utils/client";
 import Link from "next/link";
 import { toast, Toaster } from "sonner";
 import { motion } from "framer-motion";
-import { User, Mail, Lock, Anchor, CheckCircle2, ArrowLeft } from "lucide-react";
+import { User, Mail, Lock, Anchor, CheckCircle2, ArrowLeft, Check, X } from "lucide-react";
+import { PASSWORD_MIN_LONGITUD, requisitosPassword, validarPasswordSegura } from "@/utils/passwords";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -15,11 +16,26 @@ export default function RegisterPage() {
   const [role, setRole] = useState("agencia");
   const [loading, setLoading] = useState(false);
   const [registroExitoso, setRegistroExitoso] = useState(false);
-  
+  const [errorPassword, setErrorPassword] = useState<string | null>(null);
+
   const supabase = useMemo(() => createClient(), []);
+  // Fase 8: checklist en vivo de la política de contraseñas.
+  const requisitos = useMemo(() => requisitosPassword(password), [password]);
+  const passwordSegura = requisitos.every((requisito) => requisito.cumple);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorPassword(null);
+
+    // Fase 8: misma política que el servidor (`utils/altas.ts`): 10+ caracteres,
+    // mayúscula, minúscula, número y sin contraseñas filtradas conocidas.
+    const passwordValida = validarPasswordSegura(password);
+    if (!passwordValida.ok) {
+      setErrorPassword(passwordValida.error);
+      toast.error(passwordValida.error);
+      return;
+    }
+
     setLoading(true);
 
     const { error } = await supabase.auth.signUp({
@@ -35,7 +51,11 @@ export default function RegisterPage() {
     });
 
     if (error) {
-      toast.error("Error: " + error.message);
+      // Nunca se muestra el mensaje crudo de Supabase Auth.
+      console.error("Registro · signUp:", error.message);
+      toast.error(
+        "No se pudo crear la cuenta. Revisa tus datos o inténtalo de nuevo en unos minutos."
+      );
     } else {
       setRegistroExitoso(true);
     }
@@ -142,11 +162,45 @@ export default function RegisterPage() {
             <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Contraseña</label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={16} />
-              <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-ibiza-ink/70 text-white pl-10 pr-4 py-3 rounded-xl border border-white/10 outline-none transition-all text-sm focus:border-ibiza-turquoise/70 focus:ring-2 focus:ring-ibiza-turquoise/25" />
+              <input
+                type="password"
+                required
+                minLength={PASSWORD_MIN_LONGITUD}
+                maxLength={72}
+                autoComplete="new-password"
+                aria-describedby="requisitos-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (errorPassword) setErrorPassword(null);
+                }}
+                className="w-full bg-ibiza-ink/70 text-white pl-10 pr-4 py-3 rounded-xl border border-white/10 outline-none transition-all text-sm focus:border-ibiza-turquoise/70 focus:ring-2 focus:ring-ibiza-turquoise/25"
+              />
             </div>
+
+            {/* Fase 8: política de contraseñas visible antes de enviar el alta. */}
+            <ul id="requisitos-password" className="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {requisitos.map((requisito) => (
+                <li
+                  key={requisito.clave}
+                  className={`flex items-center gap-1.5 text-[11px] ${
+                    requisito.cumple ? "text-emerald-300" : "text-slate-400"
+                  }`}
+                >
+                  {requisito.cumple ? <Check size={12} /> : <X size={12} />}
+                  {requisito.etiqueta}
+                </li>
+              ))}
+            </ul>
+
+            {errorPassword && (
+              <p role="alert" className="mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-[11px] font-medium text-rose-300">
+                {errorPassword}
+              </p>
+            )}
           </div>
 
-          <button type="submit" disabled={loading} className="group mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-ibiza-sea to-ibiza-turquoise py-3.5 font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_35px_-18px_rgba(14,165,233,0.8)] disabled:opacity-50">
+          <button type="submit" disabled={loading || !passwordSegura} className="group mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-ibiza-sea to-ibiza-turquoise py-3.5 font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_35px_-18px_rgba(14,165,233,0.8)] disabled:opacity-50">
             {loading ? "Creando cuenta..." : <><CheckCircle2 size={18}/> Registrarse</>}
           </button>
         </form>

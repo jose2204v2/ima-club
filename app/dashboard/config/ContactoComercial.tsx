@@ -52,6 +52,7 @@ export default function ContactoComercial() {
   const [metaToken, setMetaToken] = useState("");
   const [metaTemplate, setMetaTemplate] = useState("");
   const [tieneMetaToken, setTieneMetaToken] = useState(false);
+  const [metaTokenIlegible, setMetaTokenIlegible] = useState(false);
   const [eliminarMetaToken, setEliminarMetaToken] = useState(false);
   const [origenCredenciales, setOrigenCredenciales] = useState<
     "agencia" | "entorno" | "sin_configurar"
@@ -83,6 +84,7 @@ export default function ContactoComercial() {
     setMetaPhoneNumberId(datos.metaPhoneNumberId ?? "");
     setMetaTemplate(datos.metaTemplateBienvenida ?? "");
     setTieneMetaToken(datos.tieneMetaToken);
+    setMetaTokenIlegible(datos.tokenIlegibleMeta);
     setOrigenCredenciales(datos.origenCredencialesMeta);
     setCargando(false);
   }, []);
@@ -298,7 +300,9 @@ export default function ContactoComercial() {
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <p className="flex items-center gap-1 text-[11px] text-slate-500">
                 <ShieldCheck size={12} className="text-emerald-600" />
-                {tieneMetaToken ? "Token guardado en servidor" : "Sin token guardado"}
+                {tieneMetaToken
+                  ? "Token guardado cifrado (AES-256-GCM) en el servidor"
+                  : "Sin token guardado"}
               </p>
               {tieneMetaToken ? (
                 <label className="flex items-center gap-1.5 text-[11px] font-medium text-rose-600">
@@ -315,6 +319,17 @@ export default function ContactoComercial() {
                 </label>
               ) : null}
             </div>
+
+            {metaTokenIlegible ? (
+              <p
+                role="alert"
+                className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800"
+              >
+                El token guardado no se puede descifrar con la clave actual del servidor (¿se ha
+                rotado <code>APP_ENCRYPTION_KEY</code>?). Vuelve a pegar el token para reconectar
+                la API de Meta.
+              </p>
+            ) : null}
           </div>
         </div>
 

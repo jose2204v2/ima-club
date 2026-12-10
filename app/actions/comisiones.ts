@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
+import { ERROR_PUESTO_SIN_PERMISO, contextoPuedeMutarFinanzas } from '@/utils/sesion';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -67,6 +68,12 @@ export async function marcarComisionPagadaArmador(
   const supabase = await createClient();
   const { comisionId, fecha, referencia } = parsed.data;
 
+  // Fase 8: liquidar una comisión es una mutación financiera; el comercial y la
+  // tripulación quedan fuera aunque pertenezcan a la empresa.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
+
   const { data: comision, error: comisionError } = await supabase
     .from('comisiones')
     .select('id, owner_id, agency_id, estado')
@@ -120,6 +127,11 @@ export async function confirmarComisionRecibida(
 
   const supabase = await createClient();
   const { comisionId } = parsed.data;
+
+  // Fase 8: confirmar la recepción de una comisión es una mutación financiera.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
 
   const { data: comision, error: comisionError } = await supabase
     .from('comisiones')
@@ -242,6 +254,11 @@ export async function marcarComisionesPagadasArmador(
   const lote = await cargarLote(supabase, comisionesIds, 'armador');
   if (!lote.ok) return lote;
 
+  // Fase 8: bloque mensual de comisiones = mutación financiera.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
+
   const esArmador = contexto.membresias.some((m) => m.empresaId === lote.empresaId);
   if (!esArmador) {
     return { ok: false, error: 'Solo el armador que debe la comisión puede liquidarla.' };
@@ -294,6 +311,11 @@ export async function declararCobroArmadorAgencia(
   const lote = await cargarLote(supabase, comisionesIds, 'agencia');
   if (!lote.ok) return lote;
 
+  // Fase 8: declarar un cobro es una mutación financiera.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
+
   const esAgencia = contexto.membresias.some((m) => m.empresaId === lote.empresaId);
   if (!esAgencia) {
     return { ok: false, error: 'Solo la agencia que cobra la comisión puede declarar el cobro.' };
@@ -342,6 +364,11 @@ export async function confirmarComisionesRecibidas(
 
   const supabase = await createClient();
   const { comisionesIds } = parsed.data;
+
+  // Fase 8: confirmar comisiones recibidas es una mutación financiera.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
 
   const lote = await cargarLote(supabase, comisionesIds, 'agencia');
   if (!lote.ok) return lote;

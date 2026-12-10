@@ -1,10 +1,9 @@
 import { notFound } from 'next/navigation';
 import { Anchor, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { createAdminClient } from '@/utils/supabase-admin';
+import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
 
 export const dynamic = 'force-dynamic';
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Pase de embarque público (v3 §5.2 paso 5 y §11).
@@ -12,10 +11,14 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * Destino del QR que recibe el cliente por email y del que se abre al escanearlo
  * desde la operación diaria. Solo datos operativos del titular (sin precios,
  * comisiones ni capitán).
+ *
+ * Fase 8: el token de la URL se valida con Zod antes de consultar y cualquier
+ * error de base de datos se registra en el servidor sin mostrarse al visitante.
  */
 export default async function CheckinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  if (!UUID_RE.test(token)) notFound();
+  const tokenId = leerUuidDeRuta(token);
+  if (!tokenId) notFound();
 
   let admin: ReturnType<typeof createAdminClient>;
   try {
@@ -31,11 +34,20 @@ export default async function CheckinPage({ params }: { params: Promise<{ token:
     );
   }
 
-  const { data: reserva } = await admin
+  const { data: reserva, error: reservaError } = await admin
     .from('reservas')
     .select('id, status, fecha, clave_franja, barco_id, proposal_id, cliente_id')
-    .eq('checkin_token', token)
+    .eq('checkin_token', tokenId)
     .maybeSingle();
+
+  if (reservaError) {
+    console.error('Pase de embarque · reserva:', reservaError.message);
+    return (
+      <Contenedor titulo="Pase no disponible">
+        <p className="text-sm text-slate-600">{ERROR_CONSULTA_PUBLICA}</p>
+      </Contenedor>
+    );
+  }
 
   if (!reserva) notFound();
 

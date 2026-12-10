@@ -885,18 +885,23 @@ function plantillaBienvenidaLead(datos: {
   whatsapp?: string | null;
   agente?: string | null;
 }): string {
-  const { branding, nombre, mensaje } = datos;
+  const { branding, nombre, mensaje, whatsapp, agente } = datos;
 
   const filas = filasSolicitudLead(datos);
-
-  const whatsappDigitos = (datos.whatsapp ?? '').replace(/\D/g, '');
-  const botonWhatsapp = whatsappDigitos
-    ? `<a href="https://wa.me/${whatsappDigitos}" style="display:inline-block;background:${
-        branding.color
-      };color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 24px;border-radius:10px;margin:0 0 18px;">
-         Hablar por WhatsApp
-       </a>`
+  const resumen = filas
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:20px;">
+                         ${filas}
+                       </table>`
     : '';
+
+  const whatsappDigitos = (whatsapp ?? '').replace(/\D/g, '');
+  const botonWhatsapp = whatsappDigitos
+    ? `<a href="https://wa.me/${whatsappDigitos}" style="display:inline-block;background:${branding.color};color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 24px;border-radius:10px;margin:0 0 18px;">Hablar por WhatsApp</a>`
+    : '';
+
+  const fraseAgente = agente?.trim()
+    ? `${escapar(agente.trim())} está revisando`
+    : 'Estamos revisando';
 
   return `<!doctype html>
 <html lang="es">
@@ -911,29 +916,19 @@ function plantillaBienvenidaLead(datos: {
                 <p style="margin:0 0 6px;font-size:11px;font-weight:bold;letter-spacing:0.16em;text-transform:uppercase;color:#C59B27;">
                   Solicitud recibida
                 </p>
-                <h1 style="margin:0 0 10px;font-size:22px;">¡Gracias por escribirnos, ${escapar(
-                  nombre || 'viajero/a'
-                )}!</h1>
+                <h1 style="margin:0 0 10px;font-size:22px;">¡Gracias por escribirnos, ${escapar(nombre || 'viajero/a')}!</h1>
                 <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#334155;">
                   ${escapar(mensaje)}
                 </p>
 
-                ${
-                  filas
-                    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:20px;">
-                         ${filas}
-                       </table>`
-                    : ''
-                }
+                ${resumen}
 
                 <div style="border:1px dashed #cbd5e1;border-radius:12px;padding:16px;margin-bottom:20px;">
                   <p style="margin:0 0 6px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">
                     Qué pasa ahora
                   </p>
                   <p style="margin:0;font-size:13px;line-height:1.6;color:#334155;">
-                    ${
-                      datos.agente ? `${escapar(datos.agente)} está revisando` : 'Estamos revisando'
-                    } tu solicitud y te enviaremos una propuesta personalizada con el barco, el
+                    ${fraseAgente} tu solicitud y te enviaremos una propuesta personalizada con el barco, el
                     horario y el desglose completo del charter en menos de 24 horas.
                   </p>
                 </div>
@@ -960,15 +955,15 @@ function plantillaBienvenidaLead(datos: {
 function plantillaSeguimiento(datos: ContextoReservaArm): string {
   const { branding, clienteNombre, barcoNombre, fecha, claveFranja, puerto } = datos;
 
+  const fechaTexto = formatearFecha(fecha);
+  const asuntoContacto = encodeURIComponent(`My charter on ${fechaTexto}`);
   const contacto = branding.contactoEmail
-    ? `<a href="mailto:${escapar(branding.contactoEmail)}?subject=${encodeURIComponent(
-        `My charter on ${formatearFecha(fecha)}`
-      )}" style="display:inline-block;background:${branding.color};color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 22px;border-radius:10px;margin:4px 0 18px;">
-         Share your experience
-       </a>`
-    : `<p style="margin:0 0 18px;font-size:14px;color:#334155;line-height:1.6;">
-         Just reply to this email and tell us your favourite moment — it goes straight to our team.
-       </p>`;
+    ? `<a href="mailto:${escapar(branding.contactoEmail)}?subject=${asuntoContacto}" style="display:inline-block;background:${branding.color};color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 22px;border-radius:10px;margin:4px 0 18px;">Share your experience</a>`
+    : `<p style="margin:0 0 18px;font-size:14px;color:#334155;line-height:1.6;">Just reply to this email and tell us your favourite moment — it goes straight to our team.</p>`;
+
+  const filaPuerto = puerto
+    ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Port</td><td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(puerto)}</td></tr>`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -989,29 +984,17 @@ function plantillaSeguimiento(datos: ContextoReservaArm): string {
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:22px;text-align:left;">
                   <tr>
                     <td style="padding:4px 0;font-size:13px;color:#64748b;">Boat</td>
-                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
-                      barcoNombre
-                    )}</td>
+                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(barcoNombre)}</td>
                   </tr>
                   <tr>
                     <td style="padding:4px 0;font-size:13px;color:#64748b;">Date</td>
-                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
-                      formatearFecha(fecha)
-                    )}</td>
+                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(fechaTexto)}</td>
                   </tr>
                   <tr>
                     <td style="padding:4px 0;font-size:13px;color:#64748b;">Charter</td>
-                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
-                      claveFranja
-                    )}</td>
+                    <td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(claveFranja)}</td>
                   </tr>
-                  ${
-                    puerto
-                      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Port</td><td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
-                          puerto
-                        )}</td></tr>`
-                      : ''
-                  }
+                  ${filaPuerto}
                 </table>
 
                 <h2 style="margin:0 0 8px;font-size:17px;text-align:left;">How was your experience?</h2>

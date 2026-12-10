@@ -3,6 +3,7 @@ import { createAdminClient } from '@/utils/supabase-admin';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import PanelAdmin, {
   type AcuerdoAdmin,
+  type AuditorioAdmin,
   type ConfigAdmin,
   type EmpresaAdmin,
   type EventoArm,
@@ -24,7 +25,7 @@ export default async function AdminPage() {
 
   const admin = createAdminClient();
 
-  const [empresasRes, membresiasRes, usuariosRes, configArmadorRes, politicasRes, acuerdosRes, configRes, eventosRes] =
+  const [empresasRes, membresiasRes, usuariosRes, configArmadorRes, politicasRes, acuerdosRes, configRes, eventosRes, auditoriaRes] =
     await Promise.all([
       admin
         .from('empresas')
@@ -52,6 +53,11 @@ export default async function AdminPage() {
         )
         .order('ejecutado_el', { ascending: false })
         .limit(40),
+      admin
+        .from('registro_auditoria')
+        .select('id, tabla_afectada, operacion, datos_anteriores, datos_nuevos, usuario_id, fecha')
+        .order('fecha', { ascending: false })
+        .limit(120),
     ]);
 
   const usuariosPorId = new Map(
@@ -126,5 +132,28 @@ export default async function AdminPage() {
     detalle: (evento.detalle ?? {}) as Record<string, unknown>,
   }));
 
-  return <PanelAdmin empresas={empresas} acuerdos={acuerdos} config={config} eventos={eventos} />;
+  const auditoria: AuditorioAdmin[] = (auditoriaRes.data ?? []).map((registro) => {
+    const usuario = registro.usuario_id ? usuariosPorId.get(registro.usuario_id) : undefined;
+    return {
+      id: registro.id,
+      tablaAfectada: registro.tabla_afectada,
+      operacion: registro.operacion,
+      datosAnteriores: (registro.datos_anteriores ?? null) as Record<string, unknown> | null,
+      datosNuevos: (registro.datos_nuevos ?? null) as Record<string, unknown> | null,
+      usuarioId: registro.usuario_id,
+      usuarioNombre: usuario?.nombre ?? null,
+      usuarioEmail: usuario?.email ?? null,
+      fecha: registro.fecha,
+    };
+  });
+
+  return (
+    <PanelAdmin
+      empresas={empresas}
+      acuerdos={acuerdos}
+      config={config}
+      eventos={eventos}
+      auditoria={auditoria}
+    />
+  );
 }

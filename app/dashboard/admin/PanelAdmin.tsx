@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   Mail,
   Plus,
+  ScrollText,
   ShieldCheck,
   Sparkles,
   Users,
@@ -77,6 +78,19 @@ export type ConfigAdmin = {
   pctTasaReserva: number;
 };
 
+/** Fila de `public.registro_auditoria` (datos anteriores vs nuevos). */
+export type AuditorioAdmin = {
+  id: number;
+  tablaAfectada: string;
+  operacion: string;
+  datosAnteriores: Record<string, unknown> | null;
+  datosNuevos: Record<string, unknown> | null;
+  usuarioId: string | null;
+  usuarioNombre: string | null;
+  usuarioEmail: string | null;
+  fecha: string | null;
+};
+
 /** Evento ejecutado por el motor ARM (`automatizaciones_log`). */
 export type EventoArm = {
   id: string;
@@ -89,7 +103,7 @@ export type EventoArm = {
   detalle: Record<string, unknown>;
 };
 
-type Pestana = 'empresas' | 'usuarios' | 'parametros' | 'automatizaciones';
+type Pestana = 'empresas' | 'usuarios' | 'parametros' | 'automatizaciones' | 'auditoria';
 
 const ETIQUETA_EVENTO_ARM: Record<string, string> = {
   salida_sin_capitan_48h: 'Salida sin capitán (48 h)',
@@ -125,6 +139,34 @@ function formatearFechaHoraArm(iso: string): string {
 }
 
 /** Resumen legible del `detalle` jsonb de un evento ARM. */
+const valorLegible = (valor: unknown): string => {
+  if (valor === null || valor === undefined) return '—';
+  if (valor instanceof Date) return valor.toISOString();
+  if (typeof valor === 'object') return JSON.stringify(valor);
+  return String(valor);
+};
+
+const esRegistroAuditoria = (valor: unknown): valor is Record<string, unknown> =>
+  Boolean(valor && typeof valor === 'object' && !Array.isArray(valor));
+
+/** Cambios campo a campo entre `datos_anteriores` y `datos_nuevos`. */
+function cambiosAuditoria(registro: AuditorioAdmin): { campo: string; antes: string; nuevo: string }[] {
+  const antes = esRegistroAuditoria(registro.datosAnteriores) ? registro.datosAnteriores : {};
+  const nuevo = esRegistroAuditoria(registro.datosNuevos) ? registro.datosNuevos : {};
+  const campos = Array.from(new Set([...Object.keys(antes), ...Object.keys(nuevo)])).sort();
+  return campos
+    .map((campo) => ({ campo, antes: valorLegible(antes[campo]), nuevo: valorLegible(nuevo[campo]) }))
+    .filter((cambio) => cambio.antes !== cambio.nuevo);
+}
+
+function etiquetaOperacion(operacion: string): string {
+  const normalizada = operacion.toLowerCase();
+  if (normalizada === 'insert') return 'Alta';
+  if (normalizada === 'update') return 'Cambio';
+  if (normalizada === 'delete') return 'Borrado';
+  return operacion;
+}
+
 function resumenEventoArm(evento: EventoArm): string {
   const texto = (clave: string) => {
     const valor = evento.detalle[clave];
@@ -156,14 +198,20 @@ export default function PanelAdmin({
   acuerdos,
   config,
   eventos,
+  auditoria = [],
 }: {
   empresas: EmpresaAdmin[];
   acuerdos: AcuerdoAdmin[];
   config: ConfigAdmin;
   eventos: EventoArm[];
+  auditoria?: AuditorioAdmin[];
 }) {
   const router = useRouter();
   const [pestana, setPestana] = useState<Pestana>('empresas');
+  const [filtroTabla, setFiltroTabla] = useState('');
+  const [filtroOperacion, setFiltroOperacion] = useState('');
+  const [filtroUsuario, setFiltroUsuario] = useState('');
+  const [registroExpandido, setRegistroExpandido] = useState<number | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   // Formulario de empresa
@@ -342,7 +390,27 @@ export default function PanelAdmin({
     { id: 'usuarios', label: 'Usuarios y accesos', icon: Users },
     { id: 'parametros', label: 'Parámetros y acuerdos', icon: CircleDollarSign },
     { id: 'automatizaciones', label: 'Automatizaciones ARM', icon: Sparkles },
+    { id: 'auditoria', label: 'Auditoría', icon: ScrollText },
   ];
+
+  const tablasAuditoria = useMemo(
+    () => Array.from(new Set(auditoria.map((registro) => registro.tablaAfectada))).sort(),
+    [auditoria]
+  );
+  const operacionesAuditoria = useMemo(
+    () => Array.from(new Set(auditoria.map((registro) => registro.operacion))).sort(),
+    [auditoria]
+  );
+  const auditoriaFiltrada = useMemo(() => {
+    const texto = filtroUsuario.trim().toLowerCase();
+    return auditoria.filter((registro) => {
+      if (filtroTabla && registro.tablaAfectada !== filtroTabla) return false;
+      if (filtroOperacion && registro.operacion !== filtroOperacion) return false;
+      if (!texto) return true;
+      const usuario = `${registro.usuarioNombre ?? ''} ${registro.usuarioEmail ?? ''} ${registro.usuarioId ?? ''}`.toLowerCase();
+      return usuario.includes(texto);
+    });
+  }, [auditoria, filtroOperacion, filtroTabla, filtroUsuario]);
 
   return (
     <div className="space-y-6">
@@ -1187,6 +1255,50 @@ export default function PanelAdmin({
             </div>
           </section>
         </div>
+      )}
+
+      {pestana === 'auditoria' && (
+        <section className="card-luxury overflow-hidden">
+          <div className="border-b border-slate-900/8 p-5">
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink"><ScrollText size={18} className="text-lux-sea" /> Auditoría</h2>
+            <p className="mt-1 text-xs text-slate-500">Últimos {auditoria.length} registro(s) de <code>public.registro_auditoria</code>. Pulsa un registro para ver la comparativa campo a campo.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div><label className={LABEL} htmlFor="auditoria-tabla">Tabla afectada</label><select id="auditoria-tabla" value={filtroTabla} onChange={(e) => setFiltroTabla(e.target.value)} className={INPUT}><option value="">Todas las tablas</option>{tablasAuditoria.map((tabla) => <option key={tabla} value={tabla}>{tabla}</option>)}</select></div>
+              <div><label className={LABEL} htmlFor="auditoria-operacion">Operación</label><select id="auditoria-operacion" value={filtroOperacion} onChange={(e) => setFiltroOperacion(e.target.value)} className={INPUT}><option value="">Todas</option>{operacionesAuditoria.map((op) => <option key={op} value={op}>{etiquetaOperacion(op)} ({op})</option>)}</select></div>
+              <div><label className={LABEL} htmlFor="auditoria-usuario">Usuario</label><input id="auditoria-usuario" value={filtroUsuario} onChange={(e) => setFiltroUsuario(e.target.value)} placeholder="Nombre, email o ID" className={INPUT} /></div>
+            </div>
+          </div>
+          <div className="divide-y divide-slate-900/6">
+            {auditoriaFiltrada.length === 0 ? (
+              <p className="px-5 py-10 text-center text-sm text-slate-500">{auditoria.length === 0 ? 'Todavía no hay registros de auditoría.' : 'Ningún registro coincide con los filtros.'}</p>
+            ) : auditoriaFiltrada.map((registro) => {
+              const cambios = cambiosAuditoria(registro);
+              const expandido = registroExpandido === registro.id;
+              return (
+                <article key={registro.id} className="px-5 py-4">
+                  <button type="button" onClick={() => setRegistroExpandido(expandido ? null : registro.id)} className="flex w-full flex-wrap items-center justify-between gap-3 text-left" aria-expanded={expandido}>
+                    <span>
+                      <span className="font-mono text-sm font-semibold text-lux-ink">{registro.tablaAfectada}</span>{' '}
+                      <span className="lux-pill border-slate-900/10 bg-slate-50 text-slate-700">{etiquetaOperacion(registro.operacion)}</span>
+                      <span className="ml-2 text-[11px] text-slate-500">{registro.fecha ? formatearFechaHoraArm(registro.fecha) : 'Sin fecha'} · {cambios.length} cambio(s)</span>
+                    </span>
+                    <span className="text-xs text-slate-500">{registro.usuarioNombre ?? registro.usuarioEmail ?? registro.usuarioId?.slice(0, 8) ?? 'Sistema'} {expandido ? '▾' : '▸'}</span>
+                  </button>
+                  {expandido ? (
+                    <div className="mt-3 space-y-3">
+                      {cambios.length === 0 ? (
+                        <p className="rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-500">Sin diferencias calculables entre datos anteriores y nuevos.</p>
+                      ) : (
+                        <div className="overflow-x-auto rounded-xl border border-slate-900/8"><table className="w-full border-collapse text-left"><thead><tr className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500"><th className="px-3 py-2 font-semibold">Campo</th><th className="px-3 py-2 font-semibold">Antes</th><th className="px-3 py-2 font-semibold">Ahora</th></tr></thead><tbody className="divide-y divide-slate-900/6">{cambios.map((cambio) => <tr key={cambio.campo}><td className="break-all px-3 py-2 font-mono text-[11px] font-semibold text-lux-ink">{cambio.campo}</td><td className="max-w-[240px] break-all px-3 py-2 text-[11px] text-rose-700 line-through decoration-rose-200">{cambio.antes}</td><td className="max-w-[240px] break-all px-3 py-2 text-[11px] font-medium text-emerald-700">{cambio.nuevo}</td></tr>)}</tbody></table></div>
+                      )}
+                      <details className="text-[11px] text-slate-500"><summary className="cursor-pointer font-semibold">JSON completo (datos_anteriores / datos_nuevos)</summary><pre className="mt-2 max-h-64 overflow-auto rounded-xl bg-slate-950/5 p-3">{JSON.stringify({ datos_anteriores: registro.datosAnteriores, datos_nuevos: registro.datosNuevos }, null, 2)}</pre></details>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );

@@ -1,0 +1,130 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { createClient } from '@/utils/server';
+import { obtenerContextoSesion } from '@/app/actions/sesion';
+import { contextoPuedeMutarFinanzas, tieneTipo } from '@/utils/sesion';
+import type { ResultadoAccion } from '@/utils/operacion';
+import type { Json } from '@/utils/database.types';
+import type { CaptacionVisual } from '@/utils/captacion-visual';
+
+const COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+const urlOpcional = (mensaje: string) =>
+  z
+    .string()
+    .trim()
+    .max(2048, mensaje)
+    .refine((valor) => valor === '' || /^https?:\/\/[^\s]+$/i.test(valor), mensaje)
+    .optional()
+    .default('');
+
+const captacionVisualSchema = z.object({
+  hero_imagen_url: urlOpcional('La URL de la imagen Hero no es válida'),
+  galeria_urls: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(2048, 'Una URL de la galería es demasiado larga')
+        .refine((valor) => /^https?:\/\/[^\s]+$/i.test(valor), 'Cada foto de la galería debe ser una URL http(s) válida')
+    )
+    .max(8, 'Máximo 8 fotos en la galería')
+    .optional()
+    .default([]),
+  titulo_hero: z.string().trim().max(160, 'El titular es demasiado largo').optional().default(''),
+  subtitulo_hero: z.string().trim().max(320, 'El subtítulo es demasiado largo').optional().default(''),
+  paleta: z
+    .enum(['marfil_oro', 'marino_ibiza', 'atardecer', 'minimal_blanco', 'personalizada'])
+    .optional()
+    .default('marfil_oro'),
+  color_primario: z.string().trim().refine((valor) => COLOR_RE.test(valor), 'Elige un color primario válido').optional().default('#0284C7'),
+  color_acento: z.string().trim().refine((valor) => COLOR_RE.test(valor), 'Elige un color de acento válido').optional().default('#C59B27'),
+  estilo_tarjeta: z.enum(['cristal', 'solido', 'editorial']).optional().default('cristal'),
+});
+
+export type CaptacionVisualInput = z.input<typeof captacionVisualSchema>;
+
+function zodMessage(error: z.ZodError): string {
+  return error.issues.map((issue) => issue.message).join(' · ');
+}
+
+export async function obtenerDisenoCaptacionActiva(): Promise<
+  ResultadoAccion<{ empresaId: string; empresaNombre: string; captacionVisual: CaptacionVisual }>
+> {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+  if (!tieneTipo(empresa, 'agencia') && !contexto.esAdminPlataforma) {
+    return { ok: false, error: 'Solo una agencia tiene formulario público de captación.' };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('empresas')
+    .select('captacion_visual')
+    .eq('id', empresa.empresaId)
+    .maybeSingle();
+
+  if (error) return { ok: false, error: error.message };
+
+  return {
+    ok: true,
+    data: {
+      empresaId: empresa.empresaId,
+      empresaNombre: empresa.empresaNombre,
+      captacionVisual: (data?.captacion_visual ?? {}) as CaptacionVisual,
+    },
+  };
+}
+
+export async function guardarDisenoCaptacion(
+  input: CaptacionVisualInput
+): Promise<ResultadoAccion<{ empresaId: string; captacionVisual: CaptacionVisual }>> {
+  const parsed = captacionVisualSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return { ok: false, error: 'No tienes una empresa activa.' };
+  // Cambiar la imagen pública de una agencia es configuración de empresa.
+  if (!contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: 'Tu usuario no tiene permiso para cambiar el diseño de captación.' };
+  }
+  if (!tieneTipo(empresa, 'agencia') && !contexto.esAdminPlataforma) {
+    return { ok: false, error: 'Solo una agencia puede personalizar su formulario de captación.' };
+  }
+
+  const datos = parsed.data;
+  const captacionVisual: CaptacionVisual = {
+    hero_imagen_url: datos.hero_imagen_url.trim() === '' ? null : datos.hero_imagen_url.trim(),
+    galeria_urls: datos.galeria_urls.map((url) => url.trim()).filter(Boolean),
+    titulo_hero: datos.titulo_hero.trim(),
+    subtitulo_hero: datos.subtitulo_hero.trim(),
+    paleta: datos.paleta,
+    color_primario: datos.color_primario.trim(),
+    color_acento: datos.color_acento.trim(),
+    estilo_tarjeta: datos.estilo_tarjeta,
+  };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('empresas')
+    .update({
+      captacion_visual: captacionVisual as unknown as Json,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', empresa.empresaId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/config');
+  revalidatePath(`/inquire/${empresa.empresaId}`);
+
+  return { ok: true, data: { empresaId: empresa.empresaId, captacionVisual } };
+}

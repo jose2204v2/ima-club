@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/utils/client";
+import { createPortal } from 'react-dom';
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { eliminarMediaAgenciaBarco, guardarMediaAgenciaBarco } from "@/app/actions/media-agencia";
 import { tieneTipo } from "@/utils/sesion";
@@ -335,9 +336,9 @@ export default function PresentacionFlota() {
         <Sparkles size={17} /> Personalizar presentación de flota
       </button>
 
-      {abierto ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-lux-navy/50 p-3 backdrop-blur-sm md:p-6">
-          <div className="flex h-full max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-2xl">
+      {abierto && typeof document !== 'undefined' ? createPortal(
+        <div style={{ position: 'fixed', inset: 0, zIndex: 9998 }} className="bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-4xl max-h-[88vh] overflow-hidden flex flex-col rounded-2xl bg-white text-slate-900 shadow-2xl">
             <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-900/8 px-5 py-4">
               <div>
                 <p className="lux-eyebrow text-lux-champagne">Presentación de flota</p>
@@ -615,7 +616,7 @@ export default function PresentacionFlota() {
             </footer>
           </div>
         </div>
-      ) : null}
+      , document.body) : null}
     </>
   );
 }

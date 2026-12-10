@@ -757,6 +757,7 @@ export type Database = {
           meta_phone_number_id: string | null
           meta_whatsapp_token: string | null
           meta_template_bienvenida: string | null
+          captacion_visual: Json
         }
         Insert: {
           id?: string
@@ -780,6 +781,7 @@ export type Database = {
           meta_phone_number_id?: string | null
           meta_whatsapp_token?: string | null
           meta_template_bienvenida?: string | null
+          captacion_visual?: Json
         }
         Update: {
           id?: string
@@ -803,6 +805,7 @@ export type Database = {
           meta_phone_number_id?: string | null
           meta_whatsapp_token?: string | null
           meta_template_bienvenida?: string | null
+          captacion_visual?: Json
         }
         Relationships: []
       }

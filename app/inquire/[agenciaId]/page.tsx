@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Anchor, Clock3, Compass, ShieldCheck } from 'lucide-react';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
+import { parsearCaptacionVisual } from '@/utils/captacion-visual';
 import FormularioCaptacion from './FormularioCaptacion';
 
 export const dynamic = 'force-dynamic';
@@ -70,7 +71,7 @@ export default async function InquirePage({
 
   const { data: empresa, error: empresaError } = await admin
     .from('empresas')
-    .select('id, nombre, tipos, brand_logo_url, brand_color')
+    .select('id, nombre, tipos, brand_logo_url, brand_color, captacion_visual')
     .eq('id', empresaId)
     .maybeSingle();
 
@@ -90,9 +91,20 @@ export default async function InquirePage({
       ? empresa.brand_color.trim()
       : '#0284C7';
   const logo = empresa.brand_logo_url ?? null;
+  const visual = parsearCaptacionVisual(empresa.captacion_visual);
+  const colorEfectivo =
+    visual.paleta === 'personalizada' && visual.color_primario ? visual.color_primario : color;
+  const acento = visual.color_acento;
 
   return (
     <div className="relative min-h-screen overflow-hidden px-4 py-12 text-lux-ink md:px-8">
+      {visual.hero_imagen_url ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={visual.hero_imagen_url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" aria-hidden="true" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-lux-ivory/60" aria-hidden="true" />
+        </>
+      ) : null}
       <div className="pointer-events-none absolute -left-24 -top-28 h-80 w-80 rounded-full bg-lux-turquoise/12 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-lux-champagne/18 blur-3xl" />
 
@@ -115,7 +127,7 @@ export default async function InquirePage({
               </span>
             )}
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-lux-champagne">
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em]" style={{ color: acento }}>
                 Private charter · Ibiza
               </p>
               <p className="font-display text-xl font-semibold tracking-tight text-lux-ink">
@@ -125,13 +137,18 @@ export default async function InquirePage({
           </div>
 
           <h1 className="mt-7 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-lux-navy md:text-5xl">
-            Tu día en el mar,
-            <span className="block text-lux-sea">a tu manera.</span>
+            {visual.titulo_hero}
           </h1>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-600">
-            Cuéntanos cuándo quieres salir, cuántos venís y qué te apetece. Preparamos una
-            propuesta con barco, tripulación y ruta, sin compromiso.
-          </p>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-600">{visual.subtitulo_hero}</p>
+
+          {visual.galeria_urls.length > 0 ? (
+            <div className="mt-7 grid grid-cols-3 gap-2" aria-label="Galería de la agencia">
+              {visual.galeria_urls.slice(0, 6).map((url, indice) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={`${url}-${indice}`} src={url} alt="" loading="lazy" className="h-24 w-full rounded-xl object-cover ring-1 ring-slate-900/8" />
+              ))}
+            </div>
+          ) : null}
 
           <ul className="mt-7 space-y-3">
             {BENEFICIOS.map(({ icono: Icono, titulo, texto }) => (
@@ -154,7 +171,13 @@ export default async function InquirePage({
         </section>
 
         <section>
-          <FormularioCaptacion agenciaId={empresa.id} agenciaNombre={nombre} color={color} />
+          <FormularioCaptacion
+            agenciaId={empresa.id}
+            agenciaNombre={nombre}
+            color={colorEfectivo}
+            colorAcento={acento}
+            estiloTarjeta={visual.estilo_tarjeta}
+          />
         </section>
       </div>
     </div>

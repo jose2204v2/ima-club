@@ -122,7 +122,7 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       con mayúscula, minúscula y número** (más lista negra de filtradas). Detalle
       en §6.2 y deuda restante en §6.6.
 
-- [x] **Fase 9 — Personalización de captación y auditoría** — **completada** (2026-12-10): migración `0027` (captación personalizada por agencia y auditoría de automatizaciones) y archivos de Fase 9 en el repo; variables de entorno incompletas documentadas en `.env.local`. Pendiente la prueba E2E del criterio §13 (tarjetas de test y webhook en Live Mode, ver §6.4 #7).
+- [x] **Fase 9 — Personalización de captación y auditoría** — **completada** (2026-12-10): migración `0027` aplicada en BD (`empresas.captacion_visual` jsonb) y remates de UI cerrados: modal `PresentacionFlota` con `createPortal` a `document.body` (overlay `position: fixed; inset: 0; zIndex: 9998`, caja `w-full max-w-4xl max-h-[88vh]`), personalizador visual de captación en `/dashboard/config` (`DisenoCaptacion` + `app/actions/captacion.ts` + `utils/captacion-visual.ts`, con `npm run db:types` regenerado incluyendo `captacion_visual`) aplicado en `/inquire/[agenciaId]` (hero, galería, titular/subtítulo y paleta), pestaña **«Auditoría»** en `/dashboard/admin` con últimos registros de `public.registro_auditoria`, filtros por tabla/operación/usuario y comparativa `datos_anteriores` vs `datos_nuevos`. Variables de entorno incompletas documentadas en `.env.local`. Pendiente la prueba E2E del criterio §13 (tarjetas de test y webhook en Live Mode, ver §6.4 #7).
 ### 6.2 Módulos ya implementados
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)

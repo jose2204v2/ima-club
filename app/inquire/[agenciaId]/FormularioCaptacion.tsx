@@ -32,11 +32,16 @@ export default function FormularioCaptacion({
   agenciaId,
   agenciaNombre,
   color,
+  colorAcento,
+  estiloTarjeta = 'cristal',
 }: {
   agenciaId: string;
   agenciaNombre: string;
   color: string;
+  colorAcento?: string;
+  estiloTarjeta?: 'cristal' | 'solido' | 'editorial';
 }) {
+  const claseTarjeta = `animate-fade-in-up p-6 md:p-8 ${estiloTarjeta === 'solido' ? 'rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/10' : estiloTarjeta === 'editorial' ? 'card-luxury border-t-4 p-6 md:p-8' : 'card-luxury'}`;
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   // Teléfono internacional: el cliente elige su prefijo y escribe el número.
@@ -99,7 +104,7 @@ export default function FormularioCaptacion({
 
   if (confirmacion) {
     return (
-      <div className="card-luxury animate-fade-in-up p-8 text-center">
+      <div className={`${claseTarjeta} text-center`}>
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
           <CheckCircle2 size={28} />
         </div>
@@ -117,7 +122,11 @@ export default function FormularioCaptacion({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card-luxury animate-fade-in-up p-6 md:p-8">
+    <form
+      onSubmit={handleSubmit}
+      className={claseTarjeta}
+      style={estiloTarjeta === 'editorial' && colorAcento ? { borderTopColor: colorAcento } : undefined}
+    >
       <div className="grid gap-4 md:grid-cols-2">
         <div className="md:col-span-2">
           <label className={LABEL} htmlFor="nombre">

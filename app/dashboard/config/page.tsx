@@ -13,6 +13,7 @@ import {
 import PoliticaCancelacion from "./PoliticaCancelacion";
 import FranjasHorarias from "./FranjasHorarias";
 import ContactoComercial from "./ContactoComercial";
+import DisenoCaptacion from "./DisenoCaptacion";
 import ConfigArmador from "./ConfigArmador";
 import { Settings } from "lucide-react";
 import PerfilFoto from "./PerfilFoto";
@@ -144,6 +145,8 @@ export default function ConfigPage() {
       <PerfilFoto />
 
       <ContactoComercial />
+
+      <DisenoCaptacion />
 
       <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 gap-6">
         

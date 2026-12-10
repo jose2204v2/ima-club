@@ -123,6 +123,7 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       en §6.2 y deuda restante en §6.6.
 
 - [x] **Fase 9 — Personalización de captación y auditoría** — **completada** (2026-12-10): migración `0027` aplicada en BD (`empresas.captacion_visual` jsonb) y remates de UI cerrados: modal `PresentacionFlota` con `createPortal` a `document.body` (overlay `position: fixed; inset: 0; zIndex: 9998`, caja `w-full max-w-4xl max-h-[88vh]`), personalizador visual de captación en `/dashboard/config` (`DisenoCaptacion` + `app/actions/captacion.ts` + `utils/captacion-visual.ts`, con `npm run db:types` regenerado incluyendo `captacion_visual`) aplicado en `/inquire/[agenciaId]` (hero, galería, titular/subtítulo y paleta), pestaña **«Auditoría»** en `/dashboard/admin` con últimos registros de `public.registro_auditoria`, filtros por tabla/operación/usuario y comparativa `datos_anteriores` vs `datos_nuevos`. Variables de entorno incompletas documentadas en `.env.local`. Pendiente la prueba E2E del criterio §13 (tarjetas de test y webhook en Live Mode, ver §6.4 #7).
+      **Ampliación (2026-12-10)**: el personalizador ya no pide URLs a mano — sube las imágenes directamente al bucket `barcos-media` con validación de Magic Bytes (hero, galería de hasta 8 fotos e imagen de cabecera de la propuesta), todo dentro del mismo jsonb `captacion_visual` (sin migración nueva). Nuevo bloque «Aplicar también en la página de propuesta y pago» con toggle, mensaje editorial e imagen propia opcional (si no hay, se reutiliza la Hero); al guardar se revalidan `/inquire/[agencia]`, `/dashboard/config` y `/client/[id]`. La página de propuesta/pago (`/client/[id]`) aplica ahora el diseño de la agencia creadora vía `resolverDisenoPropuesta()` + `PortalDiseno` (paleta, estilo de tarjeta, imagen de cabecera y mensaje; con el toggle apagado se conserva el diseño de plataforma y la lógica de pago no cambia). La tarjeta de Configuración incluye vista previa en vivo con pestañas «Formulario Captación» y «Página de Propuesta» (mock sin coste, sin guardar). Detalle en §6.2.
 - [x] **Mantenimiento — Limpieza ESLint/TypeScript en `app` y `utils`** —
       **completada** (2026-12-10): `npx tsc --noEmit` y `npx eslint app utils
       --format compact` sin errores ni avisos. Corregidos los 14
@@ -1527,6 +1528,48 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   `console.error` y el cliente recibe un mensaje neutro (el detalle interno sigue
   quedando en `pagos.motivo` para auditoría).
 - Verificación: `npx tsc --noEmit` y `npm run build` con `EXIT=0`.
+
+**Fase 9 (ampliación) — Subida directa, diseño en propuesta y vista previa en vivo**
+
+- **Sin migración nueva**: los campos nuevos viven dentro del jsonb existente
+  `empresas.captacion_visual` (`0027`): `aplicar_en_propuesta` (bool, por
+  defecto `true`; `parsearCaptacionVisual` solo desactiva con `false`
+  explícito, así el jsonb legado sin la clave se comporta como activado),
+  `mensaje_cabecera_propuesta` (≤280) e `imagen_cabecera_propuesta_url`
+  (nullable). Constante `MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO` =
+  «Tu propuesta de charter exclusivo».
+- `utils/captacion-visual.ts`: nuevos `DisenoPropuesta`,
+  `resolverDisenoPropuesta(jsonb, colorBaseAgencia)` —la imagen de la
+  propuesta manda sobre la Hero; el primario solo manda con la paleta
+  `personalizada`, en el resto manda `empresas.brand_color` o el azul de
+  plataforma; con el toggle apagado devuelve `aplicar: false` con el diseño
+  de plataforma— y `claseSuperficieTarjeta(estilo)`.
+- `app/actions/captacion.ts`: schema Zod y payload ampliados con los tres
+  campos; al guardar se añade
+  `revalidatePath('/client/[id]', 'page')` a las revalidaciones ya existentes
+  de `/dashboard/config` e `/inquire/[agencia]`.
+- `app/dashboard/config/DisenoCaptacion.tsx` reescrito: **subida directa** de
+  Hero, galería múltiple (máx. 8) e imagen de propuesta a
+  `barcos-media/<auth.uid()>/captacion/<carpeta>-<uuid>.<ext>` validando el
+  contenido real con `validarArchivoSeguro` (Magic Bytes, 5 MB) y
+  `getPublicUrl`; al reemplazar/eliminar una foto del bucket también se
+  borra de Storage (`rutaEnBucket` + `remove`). Bloque «Aplicar también en
+  la página de propuesta y pago» con interruptor accesible (`role=switch`),
+  subida opcional y textarea del mensaje editorial.
+- `/client/[id]`: `types.ts` añade `PortalDiseno = DisenoPropuesta`;
+  `page.tsx` selecciona `empresas.brand_color, captacion_visual` y pasa
+  `diseno` resuelto al portal; `PortalCliente.tsx` aplica paleta, estilo de
+  tarjeta, imagen de cabecera (fondo atenuado) y mensaje editorial con
+  fallback `DISENO_PLATAFORMA` sin diseño aplicado, **sin tocar la lógica de
+  pago** (`PagoUnico` intacto).
+- **Vista previa en vivo** en la propia tarjeta de Configuración con
+  pestañas «Formulario Captación» / «Página de Propuesta» (`role=tablist`),
+  alimentada por los mismos `parsearCaptacionVisual` +
+  `resolverDisenoPropuesta` que consume el portal real; mocks sin guardar y
+  sin enviar datos (importe ficticio formateado con `formatearEuros`).
+- Verificación: `npx tsc --noEmit` y `npx eslint app utils` con `EXIT=0` y
+  `npm run build` con `BUILD_EXIT=0` / `EXIT=0`.
+
 
 ### 6.3 Módulos en progreso (WIP)
 

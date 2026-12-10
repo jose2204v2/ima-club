@@ -3,11 +3,13 @@ import { headers } from 'next/headers';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { normalizarTelefono } from '@/utils/telefonos';
 import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
+import { resolverDisenoPropuesta } from '@/utils/captacion-visual';
 import PortalCliente from './PortalCliente';
 import { formatearFecha } from './formato';
 import type {
   PortalAsesor,
   PortalExperiencia,
+  PortalDiseno,
   PortalGaleria,
   PortalLinea,
   PortalPropuesta,
@@ -76,7 +78,7 @@ export default async function ClientPortalPage({
   const { data: propuesta, error: propuestaError } = await admin
     .from('propuestas')
     .select(
-      'id, fecha, clave_franja, status, base_price, total_price, barco_id, agencia_id, clientes (nombre, apellidos), barcos (nombre, capacidad, imagenes, experiencias, ficha_pdf_url), empresas (nombre, whatsapp_comercial, cliente_contacto_telefono)'
+      'id, fecha, clave_franja, status, base_price, total_price, barco_id, agencia_id, clientes (nombre, apellidos), barcos (nombre, capacidad, imagenes, experiencias, ficha_pdf_url), empresas (nombre, whatsapp_comercial, cliente_contacto_telefono, brand_color, captacion_visual)'
     )
     .eq('id', propuestaId)
     .maybeSingle();
@@ -115,6 +117,8 @@ export default async function ClientPortalPage({
     nombre?: string;
     whatsapp_comercial?: string | null;
     cliente_contacto_telefono?: string | null;
+    brand_color?: string | null;
+    captacion_visual?: unknown;
   } | null;
   const cliente = propuesta.clientes as { nombre?: string; apellidos?: string } | null;
 
@@ -137,6 +141,14 @@ export default async function ClientPortalPage({
 
   const experiencias: PortalExperiencia[] = leerExperienciasPortal(barco?.experiencias);
   const asesor: PortalAsesor = await cargarAsesorPropuesta(admin, propuesta.agencia_id);
+
+  // Ampliación Fase 9: el personalizador visual de la agencia creadora también
+  // viste esta página (paleta, estilo de tarjeta, imagen de cabecera y mensaje
+  // editorial). Con el toggle apagado se devuelve el diseño de plataforma.
+  const diseno: PortalDiseno = resolverDisenoPropuesta(
+    agencia?.captacion_visual,
+    agencia?.brand_color
+  );
 
   // Ficha técnica PDF: solo se ofrece si el armador la subió y la agencia no la
   // ha ocultado en su presentación.
@@ -241,6 +253,7 @@ export default async function ClientPortalPage({
       asesor={asesor}
       fichaPdfUrl={fichaPdfUrl}
       whatsappUrl={whatsappUrl}
+      diseno={diseno}
     />
   );
 }

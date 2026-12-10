@@ -17,6 +17,7 @@ import CarruselBarcoLujo from './CarruselBarcoLujo';
 import { formatearEuros, formatearFecha, formatearHora } from './formato';
 import type {
   PortalAsesor,
+  PortalDiseno,
   PortalExperiencia,
   PortalGaleria,
   PortalLinea,
@@ -24,6 +25,17 @@ import type {
   PortalReserva,
   PortalTbc,
 } from './types';
+import { claseSuperficieTarjeta } from '@/utils/captacion-visual';
+
+/** Diseño de plataforma cuando la agencia no personaliza la propuesta. */
+const DISENO_PLATAFORMA: PortalDiseno = {
+  aplicar: false,
+  colorPrimario: '#0284C7',
+  colorAcento: '#C59B27',
+  estiloTarjeta: 'cristal',
+  imagenCabecera: null,
+  mensajeCabecera: 'Tu propuesta de charter exclusivo',
+};
 
 /**
  * Portal público del cliente (v3 §5.2 y §6.2) con el sistema visual
@@ -45,6 +57,7 @@ export default function PortalCliente({
   asesor = null,
   fichaPdfUrl = null,
   whatsappUrl = null,
+  diseno,
 }: {
   propuesta: PortalPropuesta;
   lineas: PortalLinea[];
@@ -59,9 +72,25 @@ export default function PortalCliente({
   asesor?: PortalAsesor;
   fichaPdfUrl?: string | null;
   whatsappUrl?: string | null;
+  diseno?: PortalDiseno;
 }) {
   const router = useRouter();
   const [pagoAbierto, setPagoAbierto] = useState(false);
+
+  // Ampliación Fase 9: diseño visual de la agencia creadora (paleta, estilo de
+  // tarjeta, imagen de cabecera y mensaje editorial). Sin diseño aplicado se
+  // conserva exactamente el aspecto de plataforma anterior.
+  const disenoEfectivo = diseno ?? DISENO_PLATAFORMA;
+  const aplicarDiseno = disenoEfectivo.aplicar;
+  const colorPrimario = disenoEfectivo.colorPrimario;
+  const colorAcento = disenoEfectivo.colorAcento;
+  const claseTarjeta = claseSuperficieTarjeta(disenoEfectivo.estiloTarjeta);
+  const fondoGradiente = aplicarDiseno
+    ? `linear-gradient(135deg, ${colorPrimario}, ${colorAcento})`
+    : undefined;
+  const fondoBarra = aplicarDiseno
+    ? `linear-gradient(90deg, ${colorPrimario}, ${colorAcento})`
+    : undefined;
   // Instante actual solo en el navegador (en el servidor vale `null`): así el
   // HTML inicial y el primer render del cliente coinciden y el reloj nunca se
   // lee durante el render. Al hidratar, React pasa de `null` al valor real.
@@ -100,28 +129,57 @@ export default function PortalCliente({
 
   return (
     <div className="relative min-h-screen overflow-hidden text-lux-ink">
+      {/* Imagen de cabecera/ambiente de la agencia (ampliación Fase 9) */}
+      {aplicarDiseno && disenoEfectivo.imagenCabecera ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={disenoEfectivo.imagenCabecera}
+            alt=""
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
+            aria-hidden="true"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-lux-ivory/60" aria-hidden="true" />
+        </>
+      ) : null}
+
       {/* Orbes mediterráneos suaves */}
-      <div className="pointer-events-none absolute -left-24 top-[-6rem] h-72 w-72 rounded-full bg-lux-turquoise/12 blur-3xl" />
-      <div className="pointer-events-none absolute -right-20 top-40 h-80 w-80 rounded-full bg-lux-champagne/15 blur-3xl" />
+      <div
+        className={`pointer-events-none absolute -left-24 top-[-6rem] h-72 w-72 rounded-full blur-3xl ${aplicarDiseno ? '' : 'bg-lux-turquoise/12'}`}
+        style={aplicarDiseno ? { backgroundColor: colorPrimario, opacity: 0.14 } : undefined}
+      />
+      <div
+        className={`pointer-events-none absolute -right-20 top-40 h-80 w-80 rounded-full blur-3xl ${aplicarDiseno ? '' : 'bg-lux-champagne/15'}`}
+        style={aplicarDiseno ? { backgroundColor: colorAcento, opacity: 0.16 } : undefined}
+      />
 
       <div className="relative z-10 mx-auto w-full max-w-3xl space-y-6 px-4 py-10 md:py-14">
         <header className="mb-2 text-center md:mb-6">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-lux-navy to-lux-sea text-white shadow-[0_16px_32px_-18px_rgba(7,26,47,0.9)] ring-1 ring-white/40">
+          <div
+            className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-[0_16px_32px_-18px_rgba(7,26,47,0.9)] ring-1 ring-white/40 ${aplicarDiseno ? '' : 'bg-gradient-to-br from-lux-navy to-lux-sea'}`}
+            style={{ background: fondoGradiente }}
+          >
             <Anchor size={26} />
           </div>
-          <p className="lux-eyebrow">Boating Ibiza</p>
-          <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-lux-ink md:text-5xl">
+          <p className="lux-eyebrow" style={{ color: aplicarDiseno ? colorAcento : undefined }}>
+            Boating Ibiza
+          </p>
+          <h1
+            className="mt-2 font-display text-4xl font-semibold tracking-tight text-lux-ink md:text-5xl"
+            style={{ color: aplicarDiseno ? colorPrimario : undefined }}
+          >
             {propuesta.agenciaNombre}
           </h1>
-          <div className="gold-line mx-auto mt-4 w-28" />
-          <p className="mt-3 text-sm text-slate-600 md:text-base">
-            Tu propuesta de charter exclusivo
-          </p>
+          <div
+            className="gold-line mx-auto mt-4 w-28"
+            style={{ backgroundColor: aplicarDiseno ? colorAcento : undefined }}
+          />
+          <p className="mt-3 text-sm text-slate-600 md:text-base">{disenoEfectivo.mensajeCabecera}</p>
         </header>
 
         {/* Superyacht Concierge: asesor real que firma la propuesta (Fase 5) */}
         {asesor ? (
-          <div className="card-luxury flex items-center gap-4 p-4 md:p-5">
+          <div className={`${claseTarjeta} flex items-center gap-4 p-4 md:p-5`}>
             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-[3px] border-lux-champagne/70 bg-lux-ivory shadow-[var(--shadow-card)] ring-4 ring-white">
               {asesor.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -158,12 +216,27 @@ export default function PortalCliente({
           />
         ) : null}
 
-        <section className="card-luxury relative overflow-hidden p-6 md:p-8">
-          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-turquoise via-lux-champagne to-transparent" />
+        <section
+          className={`${claseTarjeta} relative overflow-hidden p-6 md:p-8`}
+          style={
+            aplicarDiseno && disenoEfectivo.estiloTarjeta === 'editorial'
+              ? { borderTopColor: colorAcento }
+              : undefined
+          }
+        >
+          <div
+            className={`absolute inset-x-0 top-0 h-[2px] ${aplicarDiseno ? '' : 'bg-gradient-to-r from-lux-turquoise via-lux-champagne to-transparent'}`}
+            style={{ background: fondoBarra }}
+          />
 
           <div className="mb-8 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
             <div>
-              <p className="lux-eyebrow mb-1 text-slate-500">Embarcación</p>
+              <p
+                className="lux-eyebrow mb-1 text-slate-500"
+                style={{ color: aplicarDiseno ? colorAcento : undefined }}
+              >
+                Embarcación
+              </p>
               <h2 className="font-display text-3xl font-semibold tracking-tight text-lux-ink md:text-4xl">
                 {propuesta.barcoNombre}
               </h2>
@@ -177,7 +250,10 @@ export default function PortalCliente({
               <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-lux-champagne">
                 Total hoy
               </p>
-              <p className="font-display text-3xl font-semibold tracking-tight text-lux-navy md:text-4xl">
+              <p
+                className="font-display text-3xl font-semibold tracking-tight text-lux-navy md:text-4xl"
+                style={{ color: aplicarDiseno ? colorPrimario : undefined }}
+              >
                 {formatearEuros(pagoInicial)}
               </p>
             </div>
@@ -320,7 +396,8 @@ export default function PortalCliente({
               <div className="space-y-3">
                 <button
                   onClick={() => setPagoAbierto(true)}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise py-4 text-lg font-bold text-white shadow-[var(--shadow-glow-sea)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-22px_rgba(2,132,199,0.85)]"
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl py-4 text-lg font-bold text-white shadow-[var(--shadow-glow-sea)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-22px_rgba(2,132,199,0.85)] ${aplicarDiseno ? '' : 'bg-gradient-to-r from-lux-sea to-lux-turquoise'}`}
+                  style={{ background: fondoBarra }}
                 >
                   <CreditCard size={24} /> Pagar {formatearEuros(pagoInicial)} y confirmar
                 </button>
@@ -345,7 +422,7 @@ export default function PortalCliente({
 
         {/* WhatsApp Directo del agente (Bloque 1: sustituye al chat interno) */}
         {whatsappUrl ? (
-          <section className="card-luxury relative overflow-hidden">
+          <section className={`${claseTarjeta} relative overflow-hidden`}>
             <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-emerald-500 via-lux-champagne to-transparent" />
             <div className="flex flex-col gap-5 p-6 md:flex-row md:items-center md:justify-between md:p-7">
               <div className="flex items-start gap-4">

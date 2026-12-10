@@ -21,6 +21,10 @@ export type CaptacionVisual = {
   color_primario?: string;
   color_acento?: string;
   estilo_tarjeta?: EstiloTarjetaCaptacion;
+  /** Ampliación: aplicar también el diseño en la página de propuesta/pago. */
+  aplicar_en_propuesta?: boolean;
+  mensaje_cabecera_propuesta?: string;
+  imagen_cabecera_propuesta_url?: string | null;
 };
 
 export const PALETAS_CAPTACION: { valor: PaletaCaptacion; etiqueta: string }[] = [
@@ -33,6 +37,8 @@ export const PALETAS_CAPTACION: { valor: PaletaCaptacion; etiqueta: string }[] =
 
 const COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
+export const MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO = 'Tu propuesta de charter exclusivo';
+
 export const CAPTACION_VISUAL_POR_DEFECTO: Required<CaptacionVisual> = {
   hero_imagen_url: null,
   galeria_urls: [],
@@ -42,6 +48,9 @@ export const CAPTACION_VISUAL_POR_DEFECTO: Required<CaptacionVisual> = {
   color_primario: '#0284C7',
   color_acento: '#C59B27',
   estilo_tarjeta: 'cristal',
+  aplicar_en_propuesta: true,
+  mensaje_cabecera_propuesta: MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO,
+  imagen_cabecera_propuesta_url: null,
 };
 
 const PALETAS = PALETAS_CAPTACION.map((paleta) => paleta.valor);
@@ -78,5 +87,71 @@ export function parsearCaptacionVisual(valor: unknown): Required<CaptacionVisual
     estilo_tarjeta: (ESTILOS_TARJETA as string[]).includes(String(datos.estilo_tarjeta))
       ? (datos.estilo_tarjeta as EstiloTarjetaCaptacion)
       : CAPTACION_VISUAL_POR_DEFECTO.estilo_tarjeta,
+    // Ampliación: solo un `false` explícito desactiva la propuesta; el jsonb
+    // legado (sin la clave) se comporta como activado.
+    aplicar_en_propuesta: datos.aplicar_en_propuesta !== false,
+    mensaje_cabecera_propuesta:
+      texto(datos.mensaje_cabecera_propuesta, CAPTACION_VISUAL_POR_DEFECTO.mensaje_cabecera_propuesta) ??
+      CAPTACION_VISUAL_POR_DEFECTO.mensaje_cabecera_propuesta,
+    imagen_cabecera_propuesta_url: texto(datos.imagen_cabecera_propuesta_url, null),
   };
+}
+
+/** Diseño efectivo que recibe la página de propuesta/pago del cliente. */
+export type DisenoPropuesta = {
+  aplicar: boolean;
+  colorPrimario: string;
+  colorAcento: string;
+  estiloTarjeta: EstiloTarjetaCaptacion;
+  imagenCabecera: string | null;
+  mensajeCabecera: string;
+};
+
+/**
+ * Resuelve el diseño de la propuesta desde el jsonb (crudo o ya parseado).
+ *
+ * La imagen de cabecera propia tiene prioridad; si no hay, se reutiliza la
+ * imagen Hero de captación. El color primario solo manda con la paleta
+ * `personalizada` —igual que en `/inquire`—, y en el resto se usa el color de
+ * marca de la agencia (`brand_color`) o el azul de plataforma. Con el toggle
+ * desactivado se devuelve el diseño de plataforma sin aplicar.
+ */
+export function resolverDisenoPropuesta(valor: unknown, colorBaseAgencia?: string | null): DisenoPropuesta {
+  const visual = parsearCaptacionVisual(valor);
+
+  if (!visual.aplicar_en_propuesta) {
+    return {
+      aplicar: false,
+      colorPrimario: CAPTACION_VISUAL_POR_DEFECTO.color_primario,
+      colorAcento: CAPTACION_VISUAL_POR_DEFECTO.color_acento,
+      estiloTarjeta: CAPTACION_VISUAL_POR_DEFECTO.estilo_tarjeta,
+      imagenCabecera: null,
+      mensajeCabecera: MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO,
+    };
+  }
+
+  const primario =
+    visual.paleta === 'personalizada'
+      ? visual.color_primario
+      : colorValido(colorBaseAgencia, CAPTACION_VISUAL_POR_DEFECTO.color_primario);
+
+  return {
+    aplicar: true,
+    colorPrimario: primario,
+    colorAcento: visual.color_acento,
+    estiloTarjeta: visual.estilo_tarjeta,
+    imagenCabecera: visual.imagen_cabecera_propuesta_url ?? visual.hero_imagen_url,
+    mensajeCabecera: visual.mensaje_cabecera_propuesta,
+  };
+}
+
+/** Clases de superficie según el estilo de tarjeta (sin padding: lo pone cada uso). */
+export function claseSuperficieTarjeta(estilo: EstiloTarjetaCaptacion): string {
+  if (estilo === 'solido') {
+    return 'rounded-3xl bg-white shadow-[0_24px_60px_-24px_rgba(7,26,47,0.35)] ring-1 ring-slate-900/10';
+  }
+  if (estilo === 'editorial') {
+    return 'card-luxury border-t-4';
+  }
+  return 'card-luxury';
 }

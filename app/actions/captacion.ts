@@ -42,6 +42,15 @@ const captacionVisualSchema = z.object({
   color_primario: z.string().trim().refine((valor) => COLOR_RE.test(valor), 'Elige un color primario válido').optional().default('#0284C7'),
   color_acento: z.string().trim().refine((valor) => COLOR_RE.test(valor), 'Elige un color de acento válido').optional().default('#C59B27'),
   estilo_tarjeta: z.enum(['cristal', 'solido', 'editorial']).optional().default('cristal'),
+  // Ampliación: el mismo diseño se puede aplicar en la página de propuesta/pago.
+  aplicar_en_propuesta: z.boolean().optional().default(true),
+  mensaje_cabecera_propuesta: z
+    .string()
+    .trim()
+    .max(280, 'El mensaje de la propuesta es demasiado largo')
+    .optional()
+    .default(''),
+  imagen_cabecera_propuesta_url: urlOpcional('La URL de la imagen de la propuesta no es válida'),
 });
 
 export type CaptacionVisualInput = z.input<typeof captacionVisualSchema>;
@@ -110,6 +119,10 @@ export async function guardarDisenoCaptacion(
     color_primario: datos.color_primario.trim(),
     color_acento: datos.color_acento.trim(),
     estilo_tarjeta: datos.estilo_tarjeta,
+    aplicar_en_propuesta: datos.aplicar_en_propuesta,
+    mensaje_cabecera_propuesta: datos.mensaje_cabecera_propuesta.trim(),
+    imagen_cabecera_propuesta_url:
+      datos.imagen_cabecera_propuesta_url.trim() === '' ? null : datos.imagen_cabecera_propuesta_url.trim(),
   };
 
   const supabase = await createClient();
@@ -125,6 +138,9 @@ export async function guardarDisenoCaptacion(
 
   revalidatePath('/dashboard/config');
   revalidatePath(`/inquire/${empresa.empresaId}`);
+  // La página de propuesta/pago lee el mismo jsonb: se revalidan también sus
+  // URLs dinámicas para que el nuevo diseño se vea al momento.
+  revalidatePath('/client/[id]', 'page');
 
   return { ok: true, data: { empresaId: empresa.empresaId, captacionVisual } };
 }

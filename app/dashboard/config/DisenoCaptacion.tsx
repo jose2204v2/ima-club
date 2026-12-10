@@ -1,30 +1,96 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, LoaderCircle, Palette, Save } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Anchor,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  Eye,
+  ImagePlus,
+  Images,
+  LoaderCircle,
+  Palette,
+  RefreshCw,
+  Save,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
+import { createClient } from "@/utils/client";
 import { guardarDisenoCaptacion, obtenerDisenoCaptacionActiva } from "@/app/actions/captacion";
-import { parsearCaptacionVisual, PALETAS_CAPTACION, type PaletaCaptacion } from "@/utils/captacion-visual";
+import {
+  MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO,
+  claseSuperficieTarjeta,
+  parsearCaptacionVisual,
+  resolverDisenoPropuesta,
+  PALETAS_CAPTACION,
+  type EstiloTarjetaCaptacion,
+  type PaletaCaptacion,
+} from "@/utils/captacion-visual";
+import {
+  MIME_POR_TIPO,
+  TIPOS_IMAGEN,
+  extensionSegura,
+  validarArchivoSeguro,
+  type TipoArchivoSeguro,
+} from "@/utils/archivos-seguros";
+import { formatearEuros } from "@/app/client/[id]/formato";
 
 const ETIQUETA = "mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500";
 const CAMPO =
   "min-h-11 w-full rounded-xl border border-slate-900/12 bg-white px-3 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20";
 
+const BUCKET = "barcos-media";
+const TAMANO_MAXIMO = 5 * 1024 * 1024; // 5 MB, igual que el límite del bucket
+const MAX_GALERIA = 8;
+
+type PestanaPrevia = "captacion" | "propuesta";
+
+function rutaEnBucket(url: string, bucket = BUCKET): string | null {
+  const marcador = `/object/public/${bucket}/`;
+  const indice = url.indexOf(marcador);
+  if (indice === -1) return null;
+  return decodeURIComponent(url.slice(indice + marcador.length).split("?")[0]);
+}
+
+function nombreCortoDeUrl(url: string): string {
+  try {
+    const ruta = rutaEnBucket(url);
+    return ruta ? ruta.split("/").pop() ?? url : url;
+  } catch {
+    return url;
+  }
+}
+
 /**
- * Personalizador visual de captación (Fase 9, v3 §5.2 paso 1).
- * Edita `empresas.captacion_visual`; solo se muestra si la empresa activa es agencia.
+ * Personalizador visual de captación (Fase 9, v3 §5.2 paso 1) + ampliación.
+ * Edita `empresas.captacion_visual`; solo si la empresa activa es agencia.
+ * Subida directa a `barcos-media/<auth.uid()>/captacion/…` con Magic Bytes y
+ * vista previa en vivo de captación y de la página de propuesta/pago.
  */
 export default function DisenoCaptacion() {
+  const supabase = useMemo(() => createClient(), []);
+  const inputHero = useRef<HTMLInputElement>(null);
+  const inputGaleria = useRef<HTMLInputElement>(null);
+  const inputPropuesta = useRef<HTMLInputElement>(null);
+
   const [puedeGestionar, setPuedeGestionar] = useState(false);
   const [nombre, setNombre] = useState("");
   const [hero, setHero] = useState("");
-  const [galeria, setGaleria] = useState("");
+  const [galeria, setGaleria] = useState<string[]>([]);
   const [titulo, setTitulo] = useState("");
   const [subtitulo, setSubtitulo] = useState("");
   const [paleta, setPaleta] = useState<PaletaCaptacion>("marfil_oro");
   const [primario, setPrimario] = useState("#0284C7");
   const [acento, setAcento] = useState("#C59B27");
-  const [estilo, setEstilo] = useState<"cristal" | "solido" | "editorial">("cristal");
+  const [estilo, setEstilo] = useState<EstiloTarjetaCaptacion>("cristal");
+  const [aplicarEnPropuesta, setAplicarEnPropuesta] = useState(true);
+  const [mensajePropuesta, setMensajePropuesta] = useState(MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO);
+  const [imagenPropuesta, setImagenPropuesta] = useState("");
+  const [pestana, setPestana] = useState<PestanaPrevia>("captacion");
+  const [subiendo, setSubiendo] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,97 +104,525 @@ export default function DisenoCaptacion() {
     setPuedeGestionar(true);
     setNombre(resultado.data.empresaNombre);
     setHero(visual.hero_imagen_url ?? "");
-    setGaleria(visual.galeria_urls.join("\n"));
+    setGaleria(visual.galeria_urls);
     setTitulo(visual.titulo_hero);
     setSubtitulo(visual.subtitulo_hero);
     setPaleta(visual.paleta);
     setPrimario(visual.color_primario);
     setAcento(visual.color_acento);
     setEstilo(visual.estilo_tarjeta);
+    setAplicarEnPropuesta(visual.aplicar_en_propuesta);
+    setMensajePropuesta(visual.mensaje_cabecera_propuesta);
+    setImagenPropuesta(visual.imagen_cabecera_propuesta_url ?? "");
     setCargando(false);
   }, []);
 
   useEffect(() => {
-    const cargarInicial = async () => {
-      await cargar();
-    };
+    const cargarInicial = async () => { await cargar(); };
     void cargarInicial();
   }, [cargar]);
+  const subirUnaImagen = useCallback(
+    async (archivo: File, carpeta: string): Promise<{ url: string; tipo: TipoArchivoSeguro } | null> => {
+      const revision = await validarArchivoSeguro(archivo, {
+        tiposPermitidos: TIPOS_IMAGEN,
+        tamanoMaximo: TAMANO_MAXIMO,
+      });
+      if (!revision.ok) {
+        setError(revision.error);
+        toast.error(revision.error);
+        return null;
+      }
+      const { tipo } = revision;
+      const { data: sesion } = await supabase.auth.getUser();
+      const authId = sesion?.user?.id;
+      if (!authId) {
+        const mensaje = "Sesión no válida: vuelve a iniciar sesión.";
+        setError(mensaje);
+        toast.error(mensaje);
+        return null;
+      }
+      const ruta = `${authId}/captacion/${carpeta}-${crypto.randomUUID()}.${extensionSegura(tipo)}`;
+      const { error: errorSubida } = await supabase.storage.from(BUCKET).upload(ruta, archivo, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: MIME_POR_TIPO[tipo],
+      });
+      if (errorSubida) {
+        setError(errorSubida.message);
+        toast.error("No se pudo subir la imagen: " + errorSubida.message);
+        return null;
+      }
+      const { data: publica } = supabase.storage.from(BUCKET).getPublicUrl(ruta);
+      return { url: publica.publicUrl, tipo };
+    },
+    [supabase]
+  );
+
+  const quitarDeStorageSiEsDelBucket = useCallback(
+    async (url: string | null | undefined) => {
+      if (!url) return;
+      const ruta = rutaEnBucket(url);
+      if (ruta) await supabase.storage.from(BUCKET).remove([ruta]);
+    },
+    [supabase]
+  );
+
+  const alCambiarHero = async (archivo: File) => {
+    setError(null);
+    setSubiendo("hero");
+    const subida = await subirUnaImagen(archivo, "hero");
+    if (subida) {
+      await quitarDeStorageSiEsDelBucket(hero || null);
+      setHero(subida.url);
+      setGuardado(false);
+      toast.success("Imagen Hero subida");
+    }
+    setSubiendo(null);
+  };
+
+  const alCambiarImagenPropuesta = async (archivo: File) => {
+    setError(null);
+    setSubiendo("propuesta");
+    const subida = await subirUnaImagen(archivo, "propuesta");
+    if (subida) {
+      await quitarDeStorageSiEsDelBucket(imagenPropuesta || null);
+      setImagenPropuesta(subida.url);
+      setGuardado(false);
+      toast.success("Imagen de la propuesta subida");
+    }
+    setSubiendo(null);
+  };
+
+  const alCambiarGaleria = async (archivos: FileList | null) => {
+    if (!archivos || archivos.length === 0) return;
+    setError(null);
+    const lista = Array.from(archivos);
+    const hueco = MAX_GALERIA - galeria.length;
+    if (lista.length > hueco) {
+      const mensaje = `La galería admite máximo ${MAX_GALERIA} fotos. Se subirán las primeras ${hueco}.`;
+      setError(mensaje);
+      toast.warning(mensaje);
+    }
+    const seleccionados = lista.slice(0, Math.max(hueco, 0));
+    if (seleccionados.length === 0) return;
+    setSubiendo("galeria");
+    const urls: string[] = [];
+    for (const archivo of seleccionados) {
+      const subida = await subirUnaImagen(archivo, "galeria");
+      if (subida) urls.push(subida.url);
+    }
+    setSubiendo(null);
+    if (urls.length > 0) {
+      setGaleria((previas) => [...previas, ...urls].slice(0, MAX_GALERIA));
+      setGuardado(false);
+      toast.success(urls.length === 1 ? "Foto añadida" : `${urls.length} fotos añadidas`);
+    }
+  };
+
+  const eliminarHero = async () => {
+    await quitarDeStorageSiEsDelBucket(hero || null);
+    setHero("");
+    setGuardado(false);
+  };
+
+  const eliminarImagenPropuesta = async () => {
+    await quitarDeStorageSiEsDelBucket(imagenPropuesta || null);
+    setImagenPropuesta("");
+    setGuardado(false);
+  };
+
+  const eliminarDeGaleria = async (indice: number) => {
+    const url = galeria[indice];
+    setGaleria((previas) => previas.filter((_, posicion) => posicion !== indice));
+    setGuardado(false);
+    await quitarDeStorageSiEsDelBucket(url);
+  };
 
   const guardar = async (evento: React.FormEvent) => {
     evento.preventDefault();
-    if (guardando) return;
-    setGuardando(true); setError(null); setGuardado(false);
+    if (guardando || subiendo) return;
+    setGuardando(true);
+    setError(null);
+    setGuardado(false);
     const resultado = await guardarDisenoCaptacion({
       hero_imagen_url: hero,
-      galeria_urls: galeria.split(/[\n,]+/).map((url) => url.trim()).filter(Boolean),
+      galeria_urls: galeria,
       titulo_hero: titulo,
       subtitulo_hero: subtitulo,
       paleta,
       color_primario: primario,
       color_acento: acento,
       estilo_tarjeta: estilo,
+      aplicar_en_propuesta: aplicarEnPropuesta,
+      mensaje_cabecera_propuesta: mensajePropuesta,
+      imagen_cabecera_propuesta_url: imagenPropuesta,
     });
     setGuardando(false);
     if (!resultado.ok) { setError(resultado.error); toast.error(resultado.error); return; }
-    setGuardado(true); toast.success("Diseño de captación guardado");
+    setGuardado(true);
+    toast.success("Diseño guardado");
     await cargar();
   };
 
+  const visualPrevia = useMemo(
+    () =>
+      parsearCaptacionVisual({
+        hero_imagen_url: hero || null,
+        galeria_urls: galeria,
+        titulo_hero: titulo,
+        subtitulo_hero: subtitulo,
+        paleta,
+        color_primario: primario,
+        color_acento: acento,
+        estilo_tarjeta: estilo,
+        aplicar_en_propuesta: aplicarEnPropuesta,
+        mensaje_cabecera_propuesta: mensajePropuesta,
+        imagen_cabecera_propuesta_url: imagenPropuesta || null,
+      }),
+    [hero, galeria, titulo, subtitulo, paleta, primario, acento, estilo, aplicarEnPropuesta, mensajePropuesta, imagenPropuesta]
+  );
+
+  const disenoPropuestaPrevia = useMemo(
+    () => resolverDisenoPropuesta(visualPrevia, primario),
+    [visualPrevia, primario]
+  );
+
   if (cargando || !puedeGestionar) return null;
+
+  const claseTarjetaPrevia = claseSuperficieTarjeta(estilo);
+  const fondoPrevia = `linear-gradient(90deg, ${primario}, ${acento})`;
+
   return (
     <section className="card-luxury relative overflow-hidden rounded-2xl">
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-champagne via-lux-turquoise to-transparent" />
       <div className="border-b border-slate-900/8 p-5 md:p-6">
-        <p className="lux-eyebrow text-lux-champagne">Formulario público · /inquire</p>
-        <h2 className="mt-1 flex items-center gap-2 font-display text-lg font-semibold tracking-tight text-lux-ink md:text-xl"><Palette size={18} className="text-lux-sea" /> Personalizador visual de captación</h2>
-        <p className="mt-1 text-xs text-slate-500 md:text-sm">Imagen Hero, fotos, titular y paleta de {nombre || "tu agencia"}. Vacío = diseño por defecto.</p>
+        <p className="lux-eyebrow text-lux-champagne">Formulario público · /inquire y propuesta · /client</p>
+        <h2 className="mt-1 flex items-center gap-2 font-display text-lg font-semibold tracking-tight text-lux-ink md:text-xl">
+          <Palette size={18} className="text-lux-sea" /> Personalizador visual de captación
+        </h2>
+        <p className="mt-1 text-xs text-slate-500 md:text-sm">
+          Sube las fotos directamente, elige titular y paleta de {nombre || "tu agencia"} y mira en vivo cómo verán el formulario y la propuesta. Vacío = diseño por defecto.
+        </p>
       </div>
-      <form onSubmit={guardar} className="space-y-4 p-5 md:p-6">
-        <div>
-          <label className={ETIQUETA} htmlFor="captacion-hero">Imagen Hero (URL pública)</label>
-          <input id="captacion-hero" value={hero} onChange={(e) => setHero(e.target.value)} placeholder="https://…/hero.jpg" className={CAMPO} />
-        </div>
-        <div>
-          <label className={ETIQUETA} htmlFor="captacion-galeria">Fotos de la galería (una URL por línea)</label>
-          <textarea id="captacion-galeria" value={galeria} onChange={(e) => setGaleria(e.target.value)} rows={4} placeholder={"https://…/foto1.jpg\nhttps://…/foto2.jpg"} className={`${CAMPO} resize-y`} />
-        </div>
-        <div>
-          <label className={ETIQUETA} htmlFor="captacion-titulo">Titular Hero</label>
-          <input id="captacion-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={160} className={CAMPO} />
-        </div>
-        <div>
-          <label className={ETIQUETA} htmlFor="captacion-subtitulo">Subtítulo Hero</label>
-          <textarea id="captacion-subtitulo" value={subtitulo} onChange={(e) => setSubtitulo(e.target.value)} maxLength={320} rows={3} className={`${CAMPO} resize-y`} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+
+      <div className="grid gap-6 p-5 md:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)] xl:items-start">
+        <form onSubmit={guardar} className="space-y-4">
           <div>
-            <label className={ETIQUETA} htmlFor="captacion-paleta">Paleta de colores</label>
-            <select id="captacion-paleta" value={paleta} onChange={(e) => setPaleta(e.target.value as PaletaCaptacion)} className={CAMPO}>
-              {PALETAS_CAPTACION.map((p) => <option key={p.valor} value={p.valor}>{p.etiqueta}</option>)}
-            </select>
+            <span className={ETIQUETA}>Imagen Hero</span>
+            <input
+              ref={inputHero}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(evento) => {
+                const archivo = evento.target.files?.[0];
+                evento.target.value = "";
+                if (archivo) void alCambiarHero(archivo);
+              }}
+            />
+            {hero ? (
+              <div className="relative overflow-hidden rounded-2xl ring-1 ring-slate-900/10">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={hero} alt="Imagen Hero de captación" className="h-44 w-full object-cover" />
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-slate-950/70 to-transparent px-3 pb-2.5 pt-8">
+                  <span className="truncate text-[11px] font-medium text-white">{nombreCortoDeUrl(hero)}</span>
+                  <span className="flex shrink-0 gap-1.5">
+                    <button type="button" onClick={() => inputHero.current?.click()} disabled={subiendo !== null} className="inline-flex items-center gap-1 rounded-lg bg-white/90 px-2.5 py-1.5 text-[11px] font-bold text-lux-ink transition hover:bg-white disabled:opacity-50">
+                      <RefreshCw size={12} /> Reemplazar
+                    </button>
+                    <button type="button" onClick={() => void eliminarHero()} disabled={subiendo !== null} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-rose-500 disabled:opacity-50">
+                      <Trash2 size={12} /> Eliminar
+                    </button>
+                  </span>
+                </div>
+                {subiendo === "hero" ? <div className="absolute inset-0 flex items-center justify-center bg-white/60"><LoaderCircle size={22} className="animate-spin text-lux-sea" /></div> : null}
+              </div>
+            ) : (
+              <button type="button" onClick={() => inputHero.current?.click()} disabled={subiendo !== null} className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-lux-turquoise/50 bg-lux-turquoise/5 px-4 py-8 text-center transition hover:border-lux-turquoise hover:bg-lux-turquoise/10 disabled:opacity-50">
+                {subiendo === "hero" ? <LoaderCircle size={26} className="animate-spin text-lux-sea" /> : <ImagePlus size={26} className="text-lux-sea" />}
+                <span className="text-sm font-bold text-lux-ink">Subir imagen Hero</span>
+                <span className="text-xs text-slate-500">JPG, PNG, WEBP o AVIF · hasta 5 MB · se valida el contenido real</span>
+              </button>
+            )}
+          </div>
+
+          <div>
+            <input
+              ref={inputGaleria}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(evento) => {
+                void alCambiarGaleria(evento.target.files);
+                evento.target.value = "";
+              }}
+            />
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <span className={ETIQUETA}>Fotos de la galería</span>
+              <span className="text-[11px] font-medium text-slate-400">{galeria.length}/{MAX_GALERIA}</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {galeria.map((url, indice) => (
+                <div key={`${url}-${indice}`} className="group relative overflow-hidden rounded-xl ring-1 ring-slate-900/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt={`Foto ${indice + 1} de la galería`} className="h-20 w-full object-cover" />
+                  <button type="button" aria-label={`Eliminar foto ${indice + 1}`} onClick={() => void eliminarDeGaleria(indice)} disabled={subiendo !== null} className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white shadow transition hover:bg-rose-500 disabled:opacity-50">
+                    <X size={13} />
+                  </button>
+                </div>
+              ))}
+              {galeria.length < MAX_GALERIA ? (
+                <button type="button" onClick={() => inputGaleria.current?.click()} disabled={subiendo !== null} className="flex h-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-lux-turquoise/50 bg-lux-turquoise/5 text-lux-sea transition hover:border-lux-turquoise hover:bg-lux-turquoise/10 disabled:opacity-50">
+                  {subiendo === "galeria" ? <LoaderCircle size={18} className="animate-spin" /> : <Images size={18} />}
+                  <span className="text-[10px] font-bold uppercase tracking-wider">Añadir</span>
+                </button>
+              ) : null}
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-400">Puedes elegir varias a la vez. Al eliminar una foto también se borra del almacenamiento.</p>
+          </div>
+
+          <div>
+            <label className={ETIQUETA} htmlFor="captacion-titulo">Titular Hero</label>
+            <input id="captacion-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={160} className={CAMPO} />
           </div>
           <div>
-            <label className={ETIQUETA} htmlFor="captacion-estilo">Estilo de tarjeta</label>
-            <select id="captacion-estilo" value={estilo} onChange={(e) => setEstilo(e.target.value as typeof estilo)} className={CAMPO}>
-              <option value="cristal">Cristal</option><option value="solido">Sólido</option><option value="editorial">Editorial</option>
-            </select>
+            <label className={ETIQUETA} htmlFor="captacion-subtitulo">Subtítulo Hero</label>
+            <textarea id="captacion-subtitulo" value={subtitulo} onChange={(e) => setSubtitulo(e.target.value)} maxLength={320} rows={3} className={`${CAMPO} resize-y`} />
           </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <ColorCampo id="captacion-primario" etiqueta="Color primario" valor={primario} alCambiar={setPrimario} />
-          <ColorCampo id="captacion-acento" etiqueta="Color de acento" valor={acento} alCambiar={setAcento} />
-        </div>
-        {error ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-medium text-rose-700">{error}</p> : null}
-        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            {guardado ? <><CheckCircle2 size={13} className="text-emerald-600" /> Diseño guardado</> : "Se aplica al instante en /inquire."}
-          </p>
-          <button type="submit" disabled={guardando} className="btn-lux sm:w-auto">
-            {guardando ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />} Guardar diseño
-          </button>
-        </div>
-      </form>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={ETIQUETA} htmlFor="captacion-paleta">Paleta de colores</label>
+              <select id="captacion-paleta" value={paleta} onChange={(e) => setPaleta(e.target.value as PaletaCaptacion)} className={CAMPO}>
+                {PALETAS_CAPTACION.map((p) => <option key={p.valor} value={p.valor}>{p.etiqueta}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className={ETIQUETA} htmlFor="captacion-estilo">Estilo de tarjeta</label>
+              <select id="captacion-estilo" value={estilo} onChange={(e) => setEstilo(e.target.value as EstiloTarjetaCaptacion)} className={CAMPO}>
+                <option value="cristal">Cristal</option><option value="solido">Sólido</option><option value="editorial">Editorial</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ColorCampo id="captacion-primario" etiqueta="Color primario" valor={primario} alCambiar={setPrimario} />
+            <ColorCampo id="captacion-acento" etiqueta="Color de acento" valor={acento} alCambiar={setAcento} />
+          </div>
+
+          <div className="space-y-4 rounded-2xl border border-slate-900/8 bg-slate-50/70 p-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-bold text-lux-ink">Aplicar también en la página de propuesta y pago</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                  La página /client de tus propuestas usará esta paleta, el estilo de tarjeta y tu mensaje editorial. Si no subes una imagen propia, se reutiliza la Hero.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={aplicarEnPropuesta}
+                aria-label="Aplicar el diseño en la página de propuesta"
+                onClick={() => setAplicarEnPropuesta((valor) => !valor)}
+                className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${aplicarEnPropuesta ? "bg-lux-sea" : "bg-slate-300"}`}
+              >
+                <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${aplicarEnPropuesta ? "left-[22px]" : "left-0.5"}`} />
+              </button>
+            </div>
+
+            <div className={aplicarEnPropuesta ? "" : "pointer-events-none opacity-50"}>
+              <span className={ETIQUETA}>Imagen de cabecera de la propuesta (opcional)</span>
+              <input
+                ref={inputPropuesta}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(evento) => {
+                  const archivo = evento.target.files?.[0];
+                  evento.target.value = "";
+                  if (archivo) void alCambiarImagenPropuesta(archivo);
+                }}
+              />
+              {imagenPropuesta ? (
+                <div className="relative overflow-hidden rounded-2xl ring-1 ring-slate-900/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={imagenPropuesta} alt="Imagen de cabecera de la propuesta" className="h-36 w-full object-cover" />
+                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-slate-950/70 to-transparent px-3 pb-2.5 pt-8">
+                    <span className="truncate text-[11px] font-medium text-white">{nombreCortoDeUrl(imagenPropuesta)}</span>
+                    <span className="flex shrink-0 gap-1.5">
+                      <button type="button" onClick={() => inputPropuesta.current?.click()} disabled={subiendo !== null} className="inline-flex items-center gap-1 rounded-lg bg-white/90 px-2.5 py-1.5 text-[11px] font-bold text-lux-ink transition hover:bg-white disabled:opacity-50">
+                        <RefreshCw size={12} /> Reemplazar
+                      </button>
+                      <button type="button" onClick={() => void eliminarImagenPropuesta()} disabled={subiendo !== null} className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-rose-500 disabled:opacity-50">
+                        <Trash2 size={12} /> Eliminar
+                      </button>
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => inputPropuesta.current?.click()} disabled={subiendo !== null} className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-lux-turquoise/50 bg-white px-4 py-6 text-center transition hover:border-lux-turquoise disabled:opacity-50">
+                  {subiendo === "propuesta" ? <LoaderCircle size={22} className="animate-spin text-lux-sea" /> : <ImagePlus size={22} className="text-lux-sea" />}
+                  <span className="text-sm font-bold text-lux-ink">Subir imagen de la propuesta</span>
+                  <span className="text-xs text-slate-500">Opcional: sin foto propia se reutiliza la imagen Hero.</span>
+                </button>
+              )}
+              <div className="mt-4">
+                <label className={ETIQUETA} htmlFor="captacion-mensaje-propuesta">Mensaje editorial de la propuesta</label>
+                <textarea id="captacion-mensaje-propuesta" value={mensajePropuesta} onChange={(e) => setMensajePropuesta(e.target.value)} maxLength={280} rows={2} className={`${CAMPO} resize-y`} placeholder={MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO} />
+              </div>
+            </div>
+          </div>
+
+          {error ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-medium text-rose-700">{error}</p> : null}
+          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+              {guardado ? <><CheckCircle2 size={13} className="text-emerald-600" /> Diseño guardado</> : "Se aplica al instante en /inquire y en la propuesta del cliente."}
+            </p>
+            <button type="submit" disabled={guardando || subiendo !== null} className="btn-lux sm:w-auto">
+              {guardando ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />} Guardar diseño
+            </button>
+          </div>
+        </form>
+
+        <aside className="xl:sticky xl:top-6" aria-label="Vista previa en vivo">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+              <Eye size={14} className="text-lux-sea" /> Vista previa en vivo
+            </p>
+            <span className="text-[11px] font-medium text-slate-400">Sin guardar</span>
+          </div>
+
+          <div className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-slate-900/10 bg-white p-1" role="tablist" aria-label="Selector de vista previa">
+            <button type="button" role="tab" aria-selected={pestana === "captacion"} onClick={() => setPestana("captacion")} className={`rounded-full px-3 py-2 text-[11px] font-bold transition ${pestana === "captacion" ? "bg-lux-navy text-white shadow" : "text-slate-600 hover:text-lux-ink"}`}>
+              Formulario Captación
+            </button>
+            <button type="button" role="tab" aria-selected={pestana === "propuesta"} onClick={() => setPestana("propuesta")} className={`rounded-full px-3 py-2 text-[11px] font-bold transition ${pestana === "propuesta" ? "bg-lux-navy text-white shadow" : "text-slate-600 hover:text-lux-ink"}`}>
+              Página de Propuesta
+            </button>
+          </div>
+
+          {pestana === "captacion" ? (
+            <div className="relative overflow-hidden rounded-3xl border border-slate-900/10 bg-lux-ivory">
+              {visualPrevia.hero_imagen_url ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={visualPrevia.hero_imagen_url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" aria-hidden="true" />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-lux-ivory/60" aria-hidden="true" />
+                </>
+              ) : null}
+              <div className="pointer-events-none absolute -left-10 -top-10 h-36 w-36 rounded-full blur-3xl" style={{ backgroundColor: primario, opacity: 0.14 }} />
+              <div className="pointer-events-none absolute -bottom-12 -right-8 h-40 w-40 rounded-full blur-3xl" style={{ backgroundColor: acento, opacity: 0.18 }} />
+
+              <div className="relative p-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl text-white shadow" style={{ background: fondoPrevia }}>
+                    <Anchor size={18} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: acento }}>Private charter · Ibiza</p>
+                    <p className="truncate font-display text-base font-semibold text-lux-ink">{nombre || "Tu agencia"}</p>
+                  </div>
+                </div>
+
+                <h3 className="mt-4 font-display text-2xl font-semibold leading-tight tracking-tight" style={{ color: primario }}>
+                  {visualPrevia.titulo_hero || "Tu titular"}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{visualPrevia.subtitulo_hero}</p>
+
+                {visualPrevia.galeria_urls.length > 0 ? (
+                  <div className="mt-3 grid grid-cols-3 gap-1.5">
+                    {visualPrevia.galeria_urls.slice(0, 6).map((url, indice) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={`${url}-${indice}`} src={url} alt="" className="h-16 w-full rounded-lg object-cover ring-1 ring-slate-900/8" />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 rounded-xl border border-dashed border-slate-300 bg-white/60 px-3 py-3 text-center text-[11px] font-medium text-slate-400">Sube fotos para ver aquí tu galería</p>
+                )}
+
+                <div className={`${claseTarjetaPrevia} mt-4 p-4`} style={estilo === "editorial" ? { borderTopColor: acento } : undefined}>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em]" style={{ color: acento }}>Formulario de captación</p>
+                  <div className="mt-3 space-y-2">
+                    <div className="h-9 rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-xs text-slate-400">Nombre y apellidos</div>
+                    <div className="h-9 rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-xs text-slate-400">Email</div>
+                    <div className="h-9 rounded-lg border border-slate-900/10 bg-white px-3 py-2 text-xs text-slate-400">Fechas y huéspedes</div>
+                  </div>
+                  <div className="mt-3 flex h-10 items-center justify-center rounded-xl text-sm font-bold text-white" style={{ background: fondoPrevia }}>
+                    Enviar solicitud
+                  </div>
+                  <p className="mt-2 text-center text-[10px] text-slate-400">Vista previa: no se envía ningún dato.</p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="relative overflow-hidden rounded-3xl border border-slate-900/10 bg-lux-ivory">
+              {disenoPropuestaPrevia.imagenCabecera ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={disenoPropuestaPrevia.imagenCabecera} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" aria-hidden="true" />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-lux-ivory/60" aria-hidden="true" />
+                </>
+              ) : null}
+              <div className="pointer-events-none absolute -left-10 -top-10 h-36 w-36 rounded-full blur-3xl" style={{ backgroundColor: disenoPropuestaPrevia.colorPrimario, opacity: 0.14 }} />
+              <div className="pointer-events-none absolute -bottom-12 -right-8 h-40 w-40 rounded-full blur-3xl" style={{ backgroundColor: disenoPropuestaPrevia.colorAcento, opacity: 0.16 }} />
+
+              <div className="relative p-4">
+                <div className="text-center">
+                  <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow ring-1 ring-white/40" style={{ background: `linear-gradient(135deg, ${disenoPropuestaPrevia.colorPrimario}, ${disenoPropuestaPrevia.colorAcento})` }}>
+                    <Anchor size={20} />
+                  </span>
+                  <p className="lux-eyebrow mt-2.5" style={{ color: disenoPropuestaPrevia.colorAcento }}>Boating Ibiza</p>
+                  <p className="mt-1 font-display text-2xl font-semibold tracking-tight" style={{ color: disenoPropuestaPrevia.colorPrimario }}>
+                    {nombre || "Tu agencia"}
+                  </p>
+                  <div className="mx-auto mt-2.5 h-[3px] w-24 rounded-full" style={{ backgroundColor: disenoPropuestaPrevia.colorAcento }} />
+                  <p className="mt-2 text-xs text-slate-600">
+                    {disenoPropuestaPrevia.aplicar ? disenoPropuestaPrevia.mensajeCabecera : MENSAJE_CABECERA_PROPUESTA_POR_DEFECTO}
+                  </p>
+                </div>
+
+                {visualPrevia.galeria_urls[0] ? (
+                  <div className="relative mt-4 overflow-hidden rounded-2xl ring-1 ring-slate-900/10">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={visualPrevia.galeria_urls[0]} alt="Barco de la propuesta" className="h-32 w-full object-cover" />
+                    <span className="absolute bottom-2 left-2 rounded-full bg-slate-950/60 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">Barco</span>
+                  </div>
+                ) : null}
+
+                <div className={`${claseTarjetaPrevia} relative mt-4 overflow-hidden p-4`} style={estilo === "editorial" ? { borderTopColor: acento } : undefined}>
+                  <div className="absolute inset-x-0 top-0 h-[2px]" style={{ background: fondoPrevia }} />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[9px] font-bold uppercase tracking-[0.16em]" style={{ color: acento }}>Embarcación</p>
+                      <p className="truncate font-display text-lg font-semibold text-lux-ink">Tu embarcación</p>
+                      <p className="text-[11px] text-slate-500">Hasta 12 personas</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-900/8 bg-slate-50 px-2.5 py-1.5 text-right">
+                      <p className="text-[8px] font-bold uppercase tracking-[0.14em]" style={{ color: acento }}>Total hoy</p>
+                      <p className="font-display text-base font-semibold" style={{ color: primario }}>{formatearEuros(1230)}</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-slate-900/8 bg-slate-50 p-2.5 text-[11px]">
+                    <span className="flex items-center gap-1.5 font-medium text-slate-700"><Calendar size={12} /> 12 jun 2027</span>
+                    <span className="flex items-center gap-1.5 font-medium text-slate-700"><Clock size={12} /> 10:00–18:00</span>
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-white" style={{ background: fondoPrevia }}>
+                    <CreditCard size={17} /> Pagar {formatearEuros(1230)} y confirmar
+                  </div>
+                  <p className="mt-2 text-center text-[10px] text-slate-400">Vista previa: el cliente pagará aquí tras introducir su tarjeta.</p>
+                </div>
+
+                {!disenoPropuestaPrevia.aplicar ? (
+                  <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center text-[11px] font-semibold text-amber-800">
+                    Diseño desactivado: la propuesta se verá con el diseño de plataforma.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
     </section>
   );
 }

@@ -57,3 +57,11 @@ export type PortalAsesor = {
   nombre: string;
   avatarUrl: string | null;
 } | null;
+
+import type { DisenoPropuesta } from '@/utils/captacion-visual';
+
+/**
+ * Diseño visual de la agencia aplicado a esta página (ampliación de Fase 9).
+ * Solo cambia presentación: nunca incluye importes ni datos internos.
+ */
+export type PortalDiseno = DisenoPropuesta;

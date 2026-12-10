@@ -135,6 +135,12 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       añadió `eslint-formatter-compact` como devDependency para poder usar
       `--format compact`. Commit `c82a0b7`
       (`chore(lint): limpiar avisos de ESLint y TypeScript`).
+      Verificación posterior (2026-12-10): el diff `bbbed79..HEAD` solo toca
+      `CarruselBarcoLujo.tsx` (inicializador perezoso de `useState`) y
+      `clients/page.tsx` (variantes sin usar retiradas); `rates`, `login` y
+      `utils/emails.ts` quedan intactos y `npx tsc --noEmit` pasa con 0 errores,
+      por lo que los errores del panel Problems eran de un estado transitorio
+      del editor y no hacía falta restaurar cierres en disco.
 
 ### 6.2 Módulos ya implementados
 

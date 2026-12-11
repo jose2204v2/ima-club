@@ -219,6 +219,7 @@ export default function ResumenDashboard({
       ) : null}
 
       {/* KPI — aparición escalonada y contador animado (Fase 6) */}
+      <div data-seccion-tour="kpis-inicio">
       <StaggerGrid className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => {
           const Icono = ICONOS[kpi.clave] ?? TrendingUp;
@@ -262,9 +263,11 @@ export default function ResumenDashboard({
           );
         })}
       </StaggerGrid>
+      </div>
 
       {/* PRÓXIMAS SALIDAS */}
       <motion.section
+        data-seccion-tour="salidas-inicio"
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.15, duration: 0.35 }}

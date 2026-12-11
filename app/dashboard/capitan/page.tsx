@@ -372,7 +372,7 @@ export default function CapitanPage() {
         </div>
       )}
 
-      <div className="surface rounded-2xl p-4 flex items-center justify-between">
+      <div data-seccion-tour="cobro-saldo" className="surface rounded-2xl p-4 flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm text-slate-300">
           <CircleDollarSign size={18} className="text-emerald-400" />
           {t("comando.pendiente-cobro")}
@@ -504,7 +504,7 @@ export default function CapitanPage() {
         })
       )}
 
-      <section className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3">
+      <section data-seccion-tour="propinas-capitan" className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3">
         <div className="flex items-center gap-2">
           <WalletCards size={18} className="text-amber-300" />
           <h2 className="font-bold text-white text-sm">{t("capitan.propinas-tarjeta")}</h2>

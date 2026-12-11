@@ -3,7 +3,10 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
+import { Compass } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useIdioma } from "./IdiomaProvider";
+import { rutaTutorialDe, solicitarTutorialSeccion } from "@/utils/tutoriales-seccion";
 
 /**
  * Cabecera editorial náutica de las pantallas internas (Fase 6).
@@ -53,10 +56,13 @@ export default function PageHeaderNautico({
   compacto?: boolean;
 }) {
   const reducido = useReducedMotion();
-  const { tTexto } = useIdioma();
+  const { t, tTexto } = useIdioma();
+  const pathname = usePathname();
+  const tieneGuiaSeccion = rutaTutorialDe(pathname) !== null;
 
   return (
     <motion.section
+      data-seccion-tour="cabecera-seccion"
       initial={reducido ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reducido ? 0 : 0.45, ease: EASE_ENTRADA }}
@@ -115,9 +121,21 @@ export default function PageHeaderNautico({
           ) : null}
         </div>
 
-        {acciones ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 md:justify-end">{acciones}</div>
-        ) : null}
+        <div className="flex shrink-0 flex-wrap items-center gap-2 md:justify-end">
+          {tieneGuiaSeccion ? (
+            <button
+              type="button"
+              onClick={solicitarTutorialSeccion}
+              aria-label={t("tutorial.seccion-abrir")}
+              title={t("tutorial.seccion-abrir")}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:border-lux-champagne/70 hover:bg-white/15"
+            >
+              <Compass size={15} className="text-lux-champagne-soft" />
+              {t("tutorial.seccion-boton")}
+            </button>
+          ) : null}
+          {acciones}
+        </div>
       </div>
     </motion.section>
   );

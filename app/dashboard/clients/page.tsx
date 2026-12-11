@@ -308,7 +308,7 @@ export default function ClientsPage() {
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div className="surface lux-elevated overflow-hidden rounded-2xl">
+      <div data-seccion-tour="tabla-clientes" className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse align-middle">
             <thead>
@@ -351,13 +351,13 @@ export default function ClientsPage() {
                               </span>
                             ) : null}
                             {(reservasPorCliente[c.id]?.length ?? 0) >= 2 ? (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lux-champagne">
+                              <span data-seccion-tour="insignia-recurrente" className="inline-flex items-center gap-1 rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lux-champagne">
                                 <Repeat size={9} /> {t("clientes.recurrente")} (
                                 {reservasPorCliente[c.id].length} {t("clientes.reservas-plural")})
                               </span>
                             ) : null}
                             {(incidenciasPorCliente[c.id]?.length ?? 0) > 0 ? (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-600">
+                              <span data-seccion-tour="alerta-contratiempos" className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-600">
                                 <AlertTriangle size={9} />{" "}
                                 {incidenciasPorCliente[c.id].length} {t("clientes.contratiempos-count")}
                               </span>
@@ -371,6 +371,7 @@ export default function ClientsPage() {
                       <td data-label={t("comun.telefono")} className="px-3 py-3 text-slate-300">{c.phone || "—"}</td>
                       <td data-label={t("comunes.acciones")} className="px-3 py-3 text-right opacity-80 group-hover:opacity-100 transition-opacity">
                         <button 
+                          data-seccion-tour="historial-cliente"
                           onClick={() => setDetalleCliente(c)}
                           className="text-amber-600 hover:text-amber-700 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors"
                           title={t("clientes.historial")}

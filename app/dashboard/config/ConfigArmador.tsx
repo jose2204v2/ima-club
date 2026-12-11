@@ -107,7 +107,7 @@ export default function ConfigArmador() {
   if (cargando || !puedeGestionar) return null;
 
   return (
-    <section className="card-luxury relative overflow-hidden rounded-2xl">
+    <section data-seccion-tour="enganche-config" className="card-luxury relative overflow-hidden rounded-2xl">
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-champagne via-lux-sea to-transparent" />
 
       <div className="border-b border-slate-900/8 p-5 md:p-6">

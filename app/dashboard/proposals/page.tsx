@@ -462,7 +462,7 @@ export default function ProposalsPage() {
         acciones={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <PresentacionFlota />
-            <button onClick={openModal} className="btn-lux w-full sm:w-auto">
+            <button data-seccion-tour="nueva-propuesta" onClick={openModal} className="btn-lux w-full sm:w-auto">
               <Plus size={18} /> {t("propuestas.nueva")}
             </button>
           </div>
@@ -471,7 +471,7 @@ export default function ProposalsPage() {
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div className="surface lux-elevated overflow-hidden rounded-2xl">
+      <div data-seccion-tour="tabla-propuestas" className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse align-middle">
             <thead>
@@ -546,7 +546,7 @@ export default function ProposalsPage() {
                             </button>
                           )}
                           {p.status === 'borrador' && (
-                            <button onClick={() => copyClientLink(p.id)} className="text-white bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white text-sm font-medium px-3 py-2 rounded-md transition-all flex items-center gap-1" title="La reserva se crea sola cuando el cliente paga">
+                            <button data-seccion-tour="enviar-cliente" onClick={() => copyClientLink(p.id)} className="text-white bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white text-sm font-medium px-3 py-2 rounded-md transition-all flex items-center gap-1" title="La reserva se crea sola cuando el cliente paga">
                               <Link2 size={16} /> {t("propuestas.enviar-cliente")}
                             </button>
                           )}
@@ -581,7 +581,7 @@ export default function ProposalsPage() {
                 </select>
 
                 {ultimaReservaVisible ? (
-                  <div className="mt-2 rounded-xl border border-lux-champagne/40 bg-lux-champagne/10 p-3">
+                  <div data-seccion-tour="repetir-ultima" className="mt-2 rounded-xl border border-lux-champagne/40 bg-lux-champagne/10 p-3">
                     <p className="text-[11px] font-semibold text-slate-200">
                       {t("propuestas.ultima-reserva")} {ultimaReservaVisible.fecha} · {ultimaReservaVisible.claveFranja}
                     </p>

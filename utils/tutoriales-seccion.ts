@@ -1,0 +1,539 @@
+/**
+ * Guías detalladas por pantalla del dashboard (Fase 14).
+ *
+ * Cada ruta de `/dashboard/*` tiene su propio recorrido bilingüe (ES/EN): el
+ * modal `TutorialSeccionModal` replica la mecánica estricta del tour global
+ * `TutorialModal` (spotlight `z-[9999]`, cuatro paneles que bloquean los clics
+ * fuera del elemento enfocado, tarjeta con Anterior / Siguiente / Finalizar y
+ * «Saltar tutorial», y tarjeta centrada si el elemento no está visible).
+ *
+ * REGLA PERMANENTE (`.clinerules` n.º 6 y `CONTEXT.md` §7/§8): cada vez que se
+ * cree, modifique o elimine un segmento, botón o flujo funcional en cualquier
+ * pestaña de `/dashboard/*`, hay que crear o actualizar aquí sus pasos (ES y
+ * EN) y sus anclajes `data-seccion-tour="..."` antes de cerrar el bloque.
+ *
+ * El botón «Tutorial de esta sección» vive en `PageHeaderNautico` y
+ * `HeroNautico`: detecta la ruta con `usePathname()` y dispara el evento
+ * `EVENTO_ABRIR_TUTORIAL_SECCION`, que escucha el modal único montado en
+ * `DashboardShell`.
+ */
+
+export type PasoSeccion = {
+  /** Valor de `data-seccion-tour` del bloque a enfocar (respaldo: `data-tour`). */
+  objetivo: string;
+  titulo: { es: string; en: string };
+  descripcion: { es: string; en: string };
+};
+
+const paso = (
+  objetivo: string,
+  tituloEs: string,
+  tituloEn: string,
+  descripcionEs: string,
+  descripcionEn: string,
+): PasoSeccion => ({
+  objetivo,
+  titulo: { es: tituloEs, en: tituloEn },
+  descripcion: { es: descripcionEs, en: descripcionEn },
+});
+
+/** Evento DOM que abre el tutorial de la sección actual (lo escucha el modal). */
+export const EVENTO_ABRIR_TUTORIAL_SECCION = "boating:abrir-tutorial-seccion";
+
+/** Pide abrir el tutorial de la ruta actual desde cualquier botón disparador. */
+export function solicitarTutorialSeccion(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(EVENTO_ABRIR_TUTORIAL_SECCION));
+}
+
+export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
+  "/dashboard": [
+    paso(
+      "hero-inicio",
+      "Tu pulso de hoy",
+      "Today at a glance",
+      "El hero muestra la empresa activa y tu puesto. Es tu estado de conexión: todo el panel (menú, KPI y permisos) trabaja sobre esta empresa; si cambias de empresa en el lateral, esta vista se recalcula.",
+      "The hero shows the active company and your role. This is your connection state: the whole panel (menu, KPIs and permissions) works on this company; switch company in the sidebar and this view recalculates.",
+    ),
+    paso(
+      "accesos-inicio",
+      "Accesos rápidos",
+      "Quick access",
+      "Atajos a tus pantallas clave según tu tipo de empresa (flota, tarifas, operación, propuestas, leads…). La pastilla dorada es la acción principal recomendada para hoy.",
+      "Shortcuts to your key screens based on your company type (fleet, rates, operation, proposals, leads…). The gold pill is today's recommended main action.",
+    ),
+    paso(
+      "kpis-inicio",
+      "Indicadores (KPI)",
+      "Key indicators (KPIs)",
+      "Los KPI se calculan en el servidor para la empresa activa: el armador ve barcos activos, salidas de hoy y comisiones a liquidar; la agencia, leads activos, franjas en TBC, reservas confirmadas y comisiones por cobrar.",
+      "KPIs are computed on the server for the active company: owners see active boats, today's departures and commissions to settle; agencies see active leads, TBC slots, confirmed reservations and commissions to collect.",
+    ),
+    paso(
+      "salidas-inicio",
+      "Próximas salidas",
+      "Upcoming departures",
+      "La tabla resume las próximas salidas visibles para tu empresa (fecha, franja, barco, titular si tu rol puede verlo y estado). «Ver todas» lleva a Reservas.",
+      "The table lists the next departures visible to your company (date, time slot, boat, holder if your role may see it, and status). «View all» opens Reservations.",
+    ),
+    paso(
+      "notificaciones",
+      "Avisos en tiempo real",
+      "Real-time alerts",
+      "La campana recibe TBC, pagos, incidencias y nuevos leads al momento. El badge cuenta los avisos sin leer; puedes marcarlos todos como leídos desde el desplegable.",
+      "The bell receives TBC, payments, incidents and new leads instantly. The badge counts unread alerts; you can mark them all as read from the dropdown.",
+    ),
+  ],
+  "/dashboard/boats": [
+    paso(
+      "cabecera-seccion",
+      "Flota de barcos",
+      "Boat fleet",
+      "Aquí vives tu flota. El botón «Tutorial de esta sección» de la cabecera reabre esta guía cuando la necesites; el resto de la pantalla queda bloqueado mientras dura el recorrido.",
+      "This is your fleet home. The «Section guide» button in the header reopens this guide whenever you need it; the rest of the screen stays locked while the tour runs.",
+    ),
+    paso(
+      "nuevo-barco",
+      "Alta de embarcación",
+      "Add a boat",
+      "«Añadir Nuevo Barco» abre la ficha: nombre, capacidad, precio base, modalidad de tarifa y estado activo. Sin capacidad o precio válidos, la propuesta no podrá cotizar este barco.",
+      "«Add New Boat» opens the boat form: name, capacity, base price, rate plan and active flag. Without a valid capacity or price, proposals cannot quote this boat.",
+    ),
+    paso(
+      "modalidad-tarifa",
+      "Modalidad: todo incluido vs solo barco",
+      "Rate plan: all-inclusive vs boat only",
+      "La modalidad se muestra al cliente en su propuesta: verde «todo incluido» (barco, capitán, combustible e IVA) o ámbar «solo barco» (combustible, capitán si aplica e IVA al 21 % aparte). «Pendiente de confirmar» no muestra aviso.",
+      "The rate plan is shown to the client on their proposal: green «all-inclusive» (boat, captain, fuel & VAT) or amber «boat only» (fuel, captain if applicable & 21% VAT paid separately). «To be confirmed» shows no notice.",
+    ),
+    paso(
+      "tabla-flota",
+      "Tu flota de un vistazo",
+      "Your fleet at a glance",
+      "La tabla lista cada barco con portada, foto(s), experiencia(s), ficha PDF, capacidad, precio base y estado. El lápiz edita la ficha; la papelera elimina el barco.",
+      "The table lists every boat with cover photo, photo(s), experience(s), PDF fact sheet, capacity, base price and status. The pencil edits the record; the bin deletes the boat.",
+    ),
+    paso(
+      "fotos-experiencias",
+      "Galería, experiencias y ficha PDF",
+      "Gallery, experiences & PDF fact sheet",
+      "El botón de fotos abre el gestor multimedia: arrastra varias fotos a la vez (la primera es la portada), crea experiencias a bordo («Sunset en Formentera»…) y sube la ficha técnica PDF que la agencia ofrece al cliente. Las fotos se guardan solas; las experiencias, con «Guardar cambios».",
+      "The photo button opens the media manager: drag several photos at once (the first is the cover), create onboard experiences («Sunset in Formentera»…) and upload the PDF fact sheet the agency offers the client. Photos save automatically; experiences, with «Save changes».",
+    ),
+  ],
+  "/dashboard/rates": [
+    paso(
+      "cabecera-seccion",
+      "Temporadas y tarifas",
+      "Seasons & rates",
+      "Las tarifas alimentan cada propuesta: primero defines los periodos del año y después el precio por barco, temporada, duración y puerto. Esta guía te lleva en ese orden.",
+      "Rates power every proposal: first define the periods of the year, then the price per boat, season, duration and port. This guide walks you through that order.",
+    ),
+    paso(
+      "temporadas",
+      "Temporadas (Alta, Media, Baja)",
+      "Seasons (High, Mid, Low)",
+      "Pulsa una temporada para fijar sus fechas exactas de inicio y fin. Son los tramos que luego cruzan todas las tarifas: un hueco o un solape aquí se nota en cada cotización.",
+      "Click a season to set its exact start and end dates. These ranges drive every rate later: a gap or overlap here shows up in every quote.",
+    ),
+    paso(
+      "tarifas-barco",
+      "Tarifas por barco",
+      "Rates per boat",
+      "Cada fila combina barco, temporada, duración y ruta/puerto, con precio base, descuento % y precio final. Las duraciones y puertos salen de tus franjas horarias de Configuración: defínelas allí antes de cotizar.",
+      "Each row combines boat, season, duration and route/port, with base price, discount % and final price. Durations and ports come from your time slots in Settings: define them there before quoting.",
+    ),
+    paso(
+      "nueva-tarifa",
+      "Nueva tarifa",
+      "New rate",
+      "«Nueva Tarifa» abre el alta: elige barco y temporada, ajusta duración y ruta, e indica precio base y descuento. Al guardar, la propuesta de ese barco ya cotiza con estos importes.",
+      "«New Rate» opens the form: pick boat and season, set duration and route, and enter base price and discount. Once saved, that boat's proposals quote with these amounts.",
+    ),
+  ],
+  "/dashboard/proposals": [
+    paso(
+      "cabecera-seccion",
+      "Propuestas comerciales",
+      "Sales proposals",
+      "Cada propuesta nace con un TBC que retiene la franja mientras el cliente decide. Desde aquí personalizas la presentación, creas la oferta y envías el portal de pago.",
+      "Every proposal starts with a TBC that holds the time slot while the client decides. From here you personalise the presentation, create the offer and send the payment portal.",
+    ),
+    paso(
+      "presentacion-flota",
+      "Personalizar presentación de flota",
+      "Customise fleet presentation",
+      "«Personalizar presentación de flota» guarda tus fotos por barco y decide qué ve el cliente: tus fotos primero, opcionalmente las del armador, y la descarga de la ficha PDF. Los cambios se guardan solos.",
+      "«Customise fleet presentation» saves your own photos per boat and decides what the client sees: your photos first, optionally the owner's, plus the PDF fact-sheet download. Changes save automatically.",
+    ),
+    paso(
+      "nueva-propuesta",
+      "Crear propuesta con TBC",
+      "Create a proposal with TBC",
+      "Al crearla eliges cliente, barco y fecha entre la flota libre de tus acuerdos, marcas la franja y el margen de agencia; el precio base sale solo de las tarifas. La franja queda retenida (TBC) hasta que expire o el cliente pague.",
+      "When creating it you pick client, boat and date from the free fleet in your agreements, choose the time slot and agency margin; the base price comes from rates automatically. The slot is held (TBC) until it expires or the client pays.",
+    ),
+    paso(
+      "repetir-ultima",
+      "Repetir última reserva",
+      "Repeat last reservation",
+      "Si el cliente vuelve, el alta destaca su última reserva (fecha, franja, base y margen). «Repetir última reserva» precarga esos datos para cotizar en segundos, sin rehacer el formulario.",
+      "If the client returns, the form highlights their last reservation (date, slot, base and margin). «Repeat last reservation» preloads those details so you can quote in seconds, without redoing the form.",
+    ),
+    paso(
+      "tabla-propuestas",
+      "Listado, TBC y chat",
+      "List, TBC & chat",
+      "La tabla muestra cliente, barco, fecha, franja, total y estado, con el aviso «TBC hasta HH:MM» y el candado para liberarlo a mano. El chat por propuesta lleva el contador de mensajes sin leer.",
+      "The table shows client, boat, date, slot, total and status, with the «TBC until HH:MM» notice and the unlock to release it manually. The per-proposal chat carries the unread counter.",
+    ),
+    paso(
+      "enviar-cliente",
+      "Enviar enlace al cliente",
+      "Send the link to the client",
+      "«Enviar al cliente» copia el enlace del portal: el cliente ve el desglose real (con el aviso de modalidad de tarifa), paga el depósito con tarjeta y la reserva nace confirmada. Nunca crees la reserva a mano antes del cobro.",
+      "«Send to client» copies the portal link: the client sees the real breakdown (with the rate-plan notice), pays the deposit by card and the reservation is born confirmed. Never create the reservation manually before payment.",
+    ),
+  ],
+  "/dashboard/leads": [
+    paso(
+      "cabecera-seccion",
+      "Leads (CRM)",
+      "Leads (CRM)",
+      "Aquí aterriza cada solicitud: bienvenida automática por email/WhatsApp, análisis IA y conversión a propuesta en un clic. El botón de la cabecera reabre esta guía cuando quieras.",
+      "Every enquiry lands here: automatic welcome by email/WhatsApp, AI analysis and one-click conversion to proposal. The header button reopens this guide whenever you want.",
+    ),
+    paso(
+      "enlace-captacion",
+      "Enlace público de captación",
+      "Public capture link",
+      "Este es tu formulario público: pégalo en Instagram, tu web o WhatsApp. Cada solicitud entra en este CRM con su «¿cómo nos conoció?» y avisa en la campana, sin que nadie tenga que teclearla.",
+      "This is your public form: paste it in Instagram, your website or WhatsApp. Every enquiry enters this CRM with its «how did you hear about us?» and pings the bell, with no manual typing.",
+    ),
+    paso(
+      "tabla-leads",
+      "Proveniencia y referidos",
+      "Source & referrals",
+      "Cada fila muestra la pastilla de proveniencia (y el detalle si el canal es «Otro») y quién refiere al cliente. El lápiz corrige proveniencia y referido sin borrar el lead; así Reportes cuadra de verdad.",
+      "Each row shows the source pill (plus the detail when the channel is «Other») and who referred the client. The pencil fixes source and referral without deleting the lead; that keeps Reports honest.",
+    ),
+    paso(
+      "asistente-ia",
+      "Asistente IA editable",
+      "Editable AI assistant",
+      "«Analizar» puntúa el perfil (temperatura y score), explica el análisis interno y propone un mensaje de WhatsApp editable: ajústalo, cópialo y envíalo por tu canal habitual. Después, «Convertir a Propuesta» abre el asistente de conversión.",
+      "«Analyse» scores the profile (temperature and score), explains its internal analysis and drafts an editable WhatsApp message: tweak it, copy it and send it through your usual channel. Then «Convert to Proposal» opens the conversion assistant.",
+    ),
+  ],
+  "/dashboard/clients": [
+    paso(
+      "cabecera-seccion",
+      "Directorio de clientes",
+      "Client directory",
+      "La base de clientes de tu agencia, con consentimiento RGPD. Cada alta manual («Añadir Nuevo Cliente») guarda nombre, contacto y proveniencia para que Reportes y el historial funcionen desde el primer día.",
+      "Your agency's client base, with GDPR consent. Every manual signup («Add New Client») stores name, contact and source so Reports and history work from day one.",
+    ),
+    paso(
+      "insignia-recurrente",
+      "Insignia de cliente recurrente",
+      "Repeat-client badge",
+      "Junto al nombre ves la proveniencia, quién lo refirió y, cuando acumula 2 o más reservas, la insignia dorada «Cliente recurrente (n reservas)». Es la señal para repetir última reserva en Propuestas.",
+      "Next to the name you see the source, who referred them and, from 2 reservations up, the gold «Repeat client (n reservations)» badge. That is your cue to repeat the last reservation in Proposals.",
+    ),
+    paso(
+      "historial-cliente",
+      "Historial de reservas",
+      "Reservation history",
+      "El botón de reloj abre el historial: reservas del cliente con barco, fecha, franja, importe y estado. Aquí confirmas de un vistazo si es un cliente nuevo o un recurrente al que cuidar.",
+      "The clock button opens the history: the client's reservations with boat, date, slot, amount and status. Here you can tell at a glance whether they are new or a repeat client to look after.",
+    ),
+    paso(
+      "alerta-contratiempos",
+      "Alerta de contratiempos",
+      "Incident alert",
+      "Si el cliente acumula contratiempos (no-shows, averías, retrasos) aparece la alerta roja con el contador. El historial los lista con tipo, resolución y fuerza mayor: revisa antes de aceptar una nueva reserva.",
+      "If the client piles up incidents (no-shows, breakdowns, delays) the red alert shows the count. The history lists them with type, resolution and force majeure: check before accepting a new reservation.",
+    ),
+  ],
+  "/dashboard/reservations": [
+    paso(
+      "cabecera-seccion",
+      "Reservas del itinerario",
+      "Itinerary reservations",
+      "Todas las salidas confirmadas y pendientes de tu empresa. El botón de la cabecera reabre esta guía; mientras dura el recorrido solo se puede tocar el bloque iluminado.",
+      "All confirmed and pending departures for your company. The header button reopens this guide; while the tour runs, only the highlighted block can be tapped.",
+    ),
+    paso(
+      "toggle-vista",
+      "Toggle Lista / Calendario",
+      "List / Calendar toggle",
+      "Alterna entre la lista operativa y el itinerario Día/Semana/Mes con filtros Todas/Pendientes/Completadas. En calendario, cada evento abre su resumen rápido con barco, titular, pasajeros e importe.",
+      "Switch between the operational list and the Day/Week/Month itinerary with All/Pending/Completed filters. In calendar view, each event opens its quick summary with boat, holder, passengers and amount.",
+    ),
+    paso(
+      "tabla-reservas",
+      "Pagado vs falta",
+      "Paid vs remaining",
+      "La lista muestra cliente, barco, fecha, franja, total y estado, con el desglose pagado/falta por reserva. Desde el ojo abres el detalle completo: pasajeros, tareas, extras, contrato, incidencias, propinas y cancelación.",
+      "The list shows client, boat, date, slot, total and status, with the paid/remaining breakdown per reservation. The eye opens the full detail: passengers, tasks, extras, contract, incidents, tips and cancellation.",
+    ),
+    paso(
+      "pase-qr",
+      "Pase QR de embarque",
+      "Boarding QR pass",
+      "En el detalle, el QR codifica el pase público del cliente: el capitán lo valida en Operación o Vista Capitán (escáner o enlace pegado) y lanza el check-in. No compartas el enlace fuera de la salida.",
+      "In the detail, the QR encodes the client's public pass: the captain validates it in Operation or Captain View (scanner or pasted link) and starts check-in. Do not share the link outside the departure.",
+    ),
+    paso(
+      "cancelacion-reserva",
+      "Cancelaciones y reembolsos",
+      "Cancellations & refunds",
+      "La pestaña Cancelación calcula el % según tu política (y el reembolso íntegro con tasa incluida si cancela el armador), reembolsa en Stripe por cada cuenta, anula la comisión si aplica y libera la franja en una sola operación atómica.",
+      "The Cancellation tab computes the % from your policy (and the full refund including the fee when the owner cancels), refunds via Stripe per account, voids the commission if applicable and releases the slot in one atomic operation.",
+    ),
+    paso(
+      "historial-movimientos",
+      "Historial unificado de movimientos",
+      "Unified movements history",
+      "Al pie de la pantalla, la línea de tiempo recoge reservas, pagos, comisiones, cancelaciones e incidencias con importe, actor y fecha. Es la foto única para cuadrar caja sin saltar entre pantallas.",
+      "At the foot of the screen, the timeline collects reservations, payments, commissions, cancellations and incidents with amount, actor and date. It is the single snapshot for reconciling cash without hopping between screens.",
+    ),
+  ],
+  "/dashboard/operacion": [
+    paso(
+      "cabecera-seccion",
+      "Operación diaria",
+      "Daily operation",
+      "El tablero del día: salidas con barco, franja, titular, pasajeros, extras, equipo y pendiente de cobro. Arriba cambias de día y alternas Lista/Calendario; abajo trabajas cada salida.",
+      "The daily board: departures with boat, slot, holder, passengers, extras, crew and pending collection. At the top you switch day and toggle List/Calendar; below you work each departure.",
+    ),
+    paso(
+      "toggle-vista",
+      "Lista o calendario Día/Semana/Mes",
+      "List or Day/Week/Month calendar",
+      "La vista Lista trabaja el día elegido; el Calendario (`ItinerarioCalendar`) muestra Día, Semana o Mes con filtros y carga por rango. «Ver el día completo» desde un evento vuelve a la Lista de ese día.",
+      "List view works the chosen day; the Calendar (`ItinerarioCalendar`) shows Day, Week or Month with filters and range loading. «See the full day» from an event returns to that day's List.",
+    ),
+    paso(
+      "escaner-qr",
+      "Escaneo QR de embarque",
+      "Boarding QR scan",
+      "Escanea el QR del pase o pega su enlace: el validador confirma barco, fecha y franja bajo tus permisos y puede lanzar el check-in. Si el código no es tuyo, no aparece ninguna reserva.",
+      "Scan the pass QR or paste its link: the validator confirms boat, date and slot under your permissions and can start check-in. If the code is not yours, no reservation appears.",
+    ),
+    paso(
+      "asignacion-trabajador",
+      "Asignación sin solapes",
+      "Assignment without overlaps",
+      "Asigna capitán o tripulación por salida: el sistema bloquea solapes multiempresa, días libres y documentación caducada, y avisa al trabajador. Nunca asignes a ciegas: la comprobación es automática.",
+      "Assign captain or crew per departure: the system blocks cross-company overlaps, days off and expired documents, and notifies the worker. Never assign blindly: the check is automatic.",
+    ),
+    paso(
+      "contratiempos-operacion",
+      "Declarar contratiempos",
+      "Report incidents",
+      "Desde «Reportar incidencia» declaras meteorología, no-show, avería o retraso con su resolución (reembolso, sin reembolso, fuerza mayor…). Agencia y armador reciben el aviso y queda en el historial del cliente.",
+      "From «Report incident» you declare weather, no-show, breakdown or delay with its resolution (refund, no refund, force majeure…). Agency and owner are notified and it stays in the client's history.",
+    ),
+    paso(
+      "checkin-operacion",
+      "Check-in con firma y cobro de saldo",
+      "Check-in with signature & balance collection",
+      "El check-in registra pasajeros y firma el contrato (la reserva pasa a «en curso»). El saldo pendiente se cobra en efectivo o TPV desde la misma tarjeta; al cobrar, la reserva se completa.",
+      "Check-in records passengers and signs the contract (the reservation moves to «in progress»). The pending balance is collected by cash or card terminal from the same card; once collected, the reservation completes.",
+    ),
+  ],
+  "/dashboard/capitan": [
+    paso(
+      "cabecera-seccion",
+      "Vista Capitán: tu día",
+      "Captain View: your day",
+      "Solo ves tus salidas asignadas: nunca precios, comisiones ni márgenes (v3 §3.2). El cambio de fecha de arriba mueve el día; «Hoy» vuelve al momento actual.",
+      "You only see your assigned departures: never prices, commissions or margins (v3 §3.2). The date switcher above moves the day; «Today» returns to right now.",
+    ),
+    paso(
+      "toggle-vista",
+      "Vistas Día / Semana / Mes",
+      "Day / Week / Month views",
+      "El toggle Lista/Calendario alterna tu día operativo con el itinerario completo. En calendario navegas por Día, Semana o Mes y filtras por estado; cada evento abre su resumen sin importes de venta.",
+      "The List/Calendar toggle switches between your operational day and the full itinerary. In calendar view you browse Day, Week or Month and filter by status; each event opens its summary with no sale amounts.",
+    ),
+    paso(
+      "escaner-qr",
+      "Escaneo QR y check-in",
+      "QR scan & check-in",
+      "Escanea el pase del cliente (QR o enlace pegado) para validar la salida y hacer el check-in con firma de pasajeros directamente desde aquí, sin pasar por la oficina.",
+      "Scan the client pass (QR or pasted link) to validate the departure and perform check-in with passenger signing right from here, with no office detour.",
+    ),
+    paso(
+      "cobro-saldo",
+      "Cobro de saldo",
+      "Balance collection",
+      "El pendiente de cobro es el único importe que ves. Cóbalo en efectivo o TPV desde tu tarjeta: al registrarlo, la reserva se marca completada y el importe sale de tu lista de pendientes.",
+      "The pending balance is the only amount you see. Collect it by cash or card terminal from your card: once recorded, the reservation is marked completed and the amount leaves your pending list.",
+    ),
+    paso(
+      "propinas-capitan",
+      "Propinas privadas",
+      "Private tips",
+      "Tu enlace/QR de propinas va directo a tu método (PayPal, Revolut, Bizum…): el importe lo cobras tú, sin pasar por la plataforma. Las propinas que registras son privadas: solo las ves tú.",
+      "Your tip link/QR goes straight to your method (PayPal, Revolut, Bizum…): you collect the amount yourself, bypassing the platform. The tips you record are private: only you see them.",
+    ),
+  ],
+  "/dashboard/comisiones": [
+    paso(
+      "cabecera-seccion",
+      "Comisiones mensuales",
+      "Monthly commissions",
+      "Cada armador tiene su propia cuenta por mes: no se mezclan saldos. Las pastillas de la cabecera confirman si pagas (armador) o cobras (agencia) y con qué empresa trabajas.",
+      "Each owner has their own account per month: balances never mix. The header pills confirm whether you pay (owner) or collect (agency) and which company you are working with.",
+    ),
+    paso(
+      "cuentas-comisiones",
+      "Cuentas separadas por armador y mes",
+      "Separate accounts per owner and month",
+      "Cada bloque es una cuenta independiente con meses plegables: base, %, importe, pago y referencia por comisión. Arriba ves el total pendiente y el histórico liquidado confirmado por la agencia.",
+      "Each block is an independent account with collapsible months: base, %, amount, payment and reference per commission. At the top you see the pending total and the settled history confirmed by the agency.",
+    ),
+    paso(
+      "abonos-comisiones",
+      "Registro de abonos con comprobante",
+      "Instalments with receipt",
+      "«Registrar pago / abono» acepta el total pendiente o un importe parcial, con método y comprobante bancario opcional (PDF/imagen). El abono del armador nace «pendiente de verificación» y no suma hasta que la agencia lo confirma.",
+      "«Record payment / instalment» accepts the full pending amount or a partial one, with method and optional bank receipt (PDF/image). Owner instalments start as «pending verification» and do not count until the agency confirms them.",
+    ),
+    paso(
+      "verificacion-abonos",
+      "Verificación, rechazo y retractación",
+      "Verification, rejection & retraction",
+      "La agencia abre «Verificar abono», revisa el comprobante y confirma (liquida al instante, con tope en el total) o rechaza con motivo visible para el armador. Si hubo un error, confirmar un abono rechazado lo retracta y lo liquida.",
+      "The agency opens «Verify instalment», checks the receipt and confirms (settles instantly, capped at the total) or rejects it with a reason visible to the owner. If there was a mistake, confirming a rejected instalment retracts it and settles it.",
+    ),
+    paso(
+      "historial-movimientos",
+      "Historial unificado",
+      "Unified history",
+      "La línea de tiempo final recoge cada movimiento de comisiones con importe, actor y fecha. Úsala para cuadrar el mes antes de liquidar el siguiente.",
+      "The final timeline collects every commission movement with amount, actor and date. Use it to reconcile the month before settling the next one.",
+    ),
+  ],
+  "/dashboard/config": [
+    paso(
+      "cabecera-seccion",
+      "Configuración",
+      "Settings",
+      "Tu centro de control: perfil, cobros, políticas y diseño público. El botón de la cabecera reabre esta guía; cada bloque se guarda al momento o con su botón propio.",
+      "Your control centre: profile, collections, policies and public design. The header button reopens this guide; each block saves instantly or with its own button.",
+    ),
+    paso(
+      "perfil-foto-idioma",
+      "Foto e idioma persistente ES/EN",
+      "Photo & persistent ES/EN language",
+      "«Mi Perfil y Foto» guarda tu foto profesional (se ve en la cabecera y el sidebar) y el idioma del panel. El idioma se persiste en tu perfil y te sigue en todos los dispositivos y sesiones.",
+      "«My Profile & Photo» saves your professional photo (shown in the header and sidebar) and the panel language. Language is stored on your profile and follows you across all devices and sessions.",
+    ),
+    paso(
+      "tema-panel",
+      "Tema y paleta del panel",
+      "Panel theme & palette",
+      "Elige la paleta/estilo del panel de tu empresa: se aplica al instante y queda guardada en la configuración de la empresa activa para todos sus miembros.",
+      "Choose your company panel palette/style: it applies instantly and is stored in the active company's settings for all its members.",
+    ),
+    paso(
+      "contacto-config",
+      "WhatsApp y correo comercial",
+      "WhatsApp & business email",
+      "El número comercial alimenta el botón «WhatsApp Directo» de la propuesta y la plantilla de bienvenida del lead. Aquí conectas Meta WhatsApp Cloud y Resend por empresa (claves cifradas en servidor): si no las pegas, se usan las globales de plataforma.",
+      "The business number powers the «Direct WhatsApp» button on proposals and the lead welcome template. Here you connect Meta WhatsApp Cloud and Resend per company (keys encrypted server-side): if you leave them blank, the platform globals are used.",
+    ),
+    paso(
+      "stripe-config",
+      "Cobros: Stripe, WhatsApp/Meta y Resend",
+      "Collections: Stripe, WhatsApp/Meta & Resend",
+      "Conecta Stripe Express para cobrar reservas (los cargos caen directos en cada cuenta Connect). El contacto comercial guarda tu WhatsApp Directo y la API Meta WhatsApp Cloud; los emails salen por Resend con tu branding si está configurado.",
+      "Connect Stripe Express to collect reservations (charges land directly on each Connect account). Business contact stores your WhatsApp Direct and the Meta WhatsApp Cloud API; emails go out via Resend with your branding when configured.",
+    ),
+    paso(
+      "diseno-captacion",
+      "Diseño de captación y propuesta",
+      "Capture & proposal design",
+      "Personaliza imagen y vídeo de tu página pública de captación y de la propuesta del cliente: es lo primero que ve quien llega desde Instagram, tu web o un referido.",
+      "Customise the image and video of your public capture page and the client proposal: it is the first thing anyone arriving from Instagram, your website or a referral sees.",
+    ),
+    paso(
+      "enganche-config",
+      "Porcentaje de enganche y políticas",
+      "Deposit percentage & policies",
+      "Como armador defines el % de depósito (enganche) y los minutos de TBC en «Condiciones de Reserva y Enganche»; la política de cancelación (tramos días→%) y las franjas por puerto se editan en sus bloques. Nada de importes fijos en código.",
+      "As an owner you set the deposit % (down payment) and TBC minutes in «Booking Conditions & Deposit»; the cancellation policy (day ranges→%) and per-port time slots are edited in their blocks. No hard-coded amounts anywhere.",
+    ),
+  ],
+  "/dashboard/admin": [
+    paso(
+      "cabecera-seccion",
+      "Panel Admin de plataforma",
+      "Platform Admin panel",
+      "Solo administradores de plataforma. Aquí das de alta empresas y usuarios, fijas acuerdos y parámetros globales sin tocar SQL, y vigilas automatizaciones y auditoría.",
+      "Platform administrators only. Here you create companies and users, set agreements and global parameters without touching SQL, and watch automations and audit.",
+    ),
+    paso(
+      "pestanas-admin",
+      "Pestañas del panel",
+      "Panel tabs",
+      "Empresas, Usuarios y accesos, Parámetros y acuerdos, Automatizaciones ARM y Auditoría. Cada pestaña es un flujo completo: empieza siempre por crear la empresa.",
+      "Companies, Users & access, Parameters & agreements, ARM Automations and Audit. Each tab is a complete flow: always start by creating the company.",
+    ),
+    paso(
+      "empresas-admin",
+      "Alta de empresas y usuarios",
+      "Create companies & users",
+      "El alta de empresa guarda nombre, tipos (agencia/armador/proveedor), datos fiscales y branding, y crea su política de cancelación (y su config de armador si aplica). «Usuario y membresía» crea el acceso en Auth y lo vincula con puesto y permisos; si el email ya existe, reutiliza el usuario.",
+      "Company creation stores name, types (agency/owner/provider), tax data and branding, and creates its cancellation policy (plus owner config when applicable). «User & membership» creates the Auth login and links it with role and permissions; existing emails reuse the user.",
+    ),
+    paso(
+      "acuerdos-admin",
+      "Acuerdos y tasa fija/porcentual",
+      "Agreements & fixed/percentage fee",
+      "«Acuerdo armador ↔ agencia» fija % y base comisionable (solo barco o todo incluido) y acceso a la flota. En Parámetros globales eliges la tasa de reserva fija (€) o porcentual (%) y quién asume Stripe: se lee en cada cobro, nunca está fijo en el código.",
+      "«Owner ↔ agency agreement» sets % and commissionable base (boat only or all-inclusive) and fleet access. In Global parameters you choose the fixed (€) or percentage (%) booking fee and who bears Stripe: it is read on every charge, never hard-coded.",
+    ),
+    paso(
+      "automatizaciones-admin",
+      "Logs de automatizaciones ARM",
+      "ARM automation logs",
+      "La pestaña Automatizaciones muestra las 4 rutinas ARM (salidas sin capitán, TBC por expirar, emails 24 h, documentación) y sus últimos eventos ejecutados con destinatario y estado: es tu prueba de que los cron corren sin abrir la app.",
+      "The Automations tab shows the 4 ARM routines (departures without captain, expiring TBC, 24h emails, documentation) and their latest executed events with recipient and status: proof the crons run without opening the app.",
+    ),
+    paso(
+      "auditoria-admin",
+      "Visor de auditoría",
+      "Audit viewer",
+      "Auditoría filtra los registros por tabla, operación y usuario, y cada registro se expande con la comparativa campo a campo (antes/ahora) y el JSON completo. Úsalo para responder «¿quién cambió esto y cuándo?» sin SQL.",
+      "Audit filters records by table, operation and user, and each record expands with the field-by-field diff (before/after) plus the full JSON. Use it to answer «who changed this and when?» without SQL.",
+    ),
+  ],
+};
+
+/** Ruta normalizada de la guía para un `pathname` (coincidencia exacta o prefijo). */
+export function rutaTutorialDe(pathname: string | null | undefined): string | null {
+  if (!pathname) return null;
+  if (GUIAS_SECCION[pathname]) return pathname;
+  const rutas = Object.keys(GUIAS_SECCION).filter((ruta) => ruta !== "/dashboard");
+  const coincidencia = rutas
+    .filter((ruta) => pathname.startsWith(`${ruta}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  return coincidencia ?? null;
+}
+
+/** Pasos bilingües de una ruta ya normalizada (o de su ruta base). */
+export function pasosDeSeccion(pathname: string | null | undefined): PasoSeccion[] {
+  const ruta = rutaTutorialDe(pathname);
+  return ruta ? GUIAS_SECCION[ruta] : [];
+}
+
+
+
+
+
+
+

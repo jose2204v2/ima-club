@@ -491,6 +491,7 @@ export default function OperacionPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
+                    data-seccion-tour="checkin-operacion"
                     type="button"
                     onClick={() => setCheckIn(salida)}
                     className="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2"
@@ -498,6 +499,7 @@ export default function OperacionPage() {
                     <Check size={16} /> {t("operacion.check-in")}
                   </button>
                   <button
+                    data-seccion-tour="contratiempos-operacion"
                     type="button"
                     onClick={() => setIncidenciaPara(salida)}
                     className="bg-amber-500/15 text-amber-200 border border-amber-500/30 hover:bg-amber-500 hover:text-[#0f172a] font-semibold py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2"
@@ -506,7 +508,7 @@ export default function OperacionPage() {
                   </button>
                 </div>
 
-                <div className="pt-3 border-t border-white/10 space-y-2">
+                <div data-seccion-tour="asignacion-trabajador" className="pt-3 border-t border-white/10 space-y-2">
                   <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
                     <UserPlus size={12} /> {t("operacion.asignar-trabajador")}
                   </p>

@@ -187,6 +187,7 @@ export function ToggleVistaItinerario({
       role="group"
       aria-label="Vista del itinerario"
       data-tour={tourId}
+      data-seccion-tour="toggle-vista"
       className="inline-flex items-center gap-1 rounded-full border border-slate-900/10 bg-white p-1 shadow-[var(--shadow-card)]"
     >
       {opciones.map((opcion) => {

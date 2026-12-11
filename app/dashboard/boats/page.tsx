@@ -163,7 +163,7 @@ export default function BoatsPage() {
         subtitulo="Gestiona tus barcos, la galería de fotos y las experiencias a bordo."
         icono={Ship}
         acciones={
-          <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
+          <button data-seccion-tour="nuevo-barco" onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
             <Plus size={18} /> {t("boton.anadir-barco-real")}
           </button>
         }
@@ -171,7 +171,7 @@ export default function BoatsPage() {
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div className="surface lux-elevated overflow-hidden rounded-2xl">
+      <div data-seccion-tour="tabla-flota" className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse align-middle">
             <thead>
@@ -250,7 +250,7 @@ export default function BoatsPage() {
                         </span>
                       </td>
                       <td data-label={t("comunes.acciones")} className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => setGestorBarco(boat)} className="text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors" title={t("flota.fotos-experiencias")}>
+                        <button data-seccion-tour="fotos-experiencias" onClick={() => setGestorBarco(boat)} className="text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors" title={t("flota.fotos-experiencias")}>
                           <ImagePlus size={16} />
                         </button>
                         <button onClick={() => openEditModal(boat)} className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors" title={t("boton.editar")}>
@@ -292,7 +292,7 @@ export default function BoatsPage() {
                   <input type="number" required min="0" step="0.01" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
                 </div>
               </div>
-              <div>
+              <div data-seccion-tour="modalidad-tarifa">
                 <label htmlFor="modalidadTarifa" className="block text-sm font-medium text-slate-300 mb-1">{t("flota.modalidad-tarifa")}</label>
                 <select id="modalidadTarifa" value={newModalidad} onChange={(e) => setNewModalidad(e.target.value as ModalidadTarifa)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors [&>option]:text-slate-900">
                   <option value="pendiente_confirmar">{t("flota.modalidad-pendiente")}</option>

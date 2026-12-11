@@ -423,7 +423,7 @@ export default function PanelAdmin({
       />
 
       {/* Pestañas */}
-      <div className="flex flex-wrap gap-2">
+      <div data-seccion-tour="pestanas-admin" className="flex flex-wrap gap-2">
         {pestanas.map((item) => {
           const Icono = item.icon;
           const activa = pestana === item.id;
@@ -533,7 +533,7 @@ export default function PanelAdmin({
             </div>
           </section>
 
-          <form onSubmit={handleEmpresa} className="card-luxury space-y-3 p-5">
+          <form data-seccion-tour="empresas-admin" onSubmit={handleEmpresa} className="card-luxury space-y-3 p-5">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink">
               <Plus size={18} className="text-lux-sea" /> Nueva empresa
             </h2>
@@ -862,7 +862,7 @@ export default function PanelAdmin({
 
       {pestana === 'parametros' && (
         <div className="grid gap-4 xl:grid-cols-2">
-          <form onSubmit={handleConfig} className="card-luxury space-y-3 p-5">
+          <form data-seccion-tour="acuerdos-admin" onSubmit={handleConfig} className="card-luxury space-y-3 p-5">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink">
               <CircleDollarSign size={18} className="text-lux-champagne" /> Parámetros globales
             </h2>
@@ -1180,7 +1180,7 @@ export default function PanelAdmin({
             })}
           </div>
 
-          <section className="card-luxury overflow-hidden">
+          <section data-seccion-tour="automatizaciones-admin" className="card-luxury overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/8 p-5">
               <div>
                 <h2 className="font-display text-xl font-semibold text-lux-ink">
@@ -1258,7 +1258,7 @@ export default function PanelAdmin({
       )}
 
       {pestana === 'auditoria' && (
-        <section className="card-luxury overflow-hidden">
+        <section data-seccion-tour="auditoria-admin" className="card-luxury overflow-hidden">
           <div className="border-b border-slate-900/8 p-5">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink"><ScrollText size={18} className="text-lux-sea" /> Auditoría</h2>
             <p className="mt-1 text-xs text-slate-500">Últimos {auditoria.length} registro(s) de <code>public.registro_auditoria</code>. Pulsa un registro para ver la comparativa campo a campo.</p>

@@ -260,7 +260,7 @@ export default function LeadsPage() {
       />
 
       {/* ENLACE PÚBLICO DE CAPTACIÓN (v3 §5.2 paso 1) */}
-      <section className="card-luxury animate-fade-in-up p-5">
+      <section data-seccion-tour="enlace-captacion" className="card-luxury animate-fade-in-up p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <p className="lux-eyebrow text-lux-champagne">{t("leads.enlace-publico")}</p>
@@ -306,7 +306,7 @@ export default function LeadsPage() {
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div className="surface lux-elevated overflow-hidden rounded-2xl">
+      <div data-seccion-tour="tabla-leads" className="surface lux-elevated overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse align-middle">
             <thead>
@@ -394,7 +394,7 @@ export default function LeadsPage() {
                             <button onClick={() => setLeadAConvertir(lead)} className="text-white bg-gradient-to-r from-lux-sea to-lux-turquoise hover:-translate-y-0.5 text-sm font-bold px-3 py-2 rounded-md transition-all shadow-lg shadow-sky-500/20 inline-flex items-center gap-1">
                               <ArrowRight size={16}/> {t("boton.convertir-propuesta")}
                             </button>
-                            <button onClick={() => handleGenerateAiMessage(lead)} className="text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 text-sm font-medium px-3 py-2 rounded-md transition-colors inline-flex items-center gap-1">
+                            <button data-seccion-tour="asistente-ia" onClick={() => handleGenerateAiMessage(lead)} className="text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 text-sm font-medium px-3 py-2 rounded-md transition-colors inline-flex items-center gap-1">
                               <Sparkles size={16}/> {t("leads.analizar")}
                             </button>
                           </>

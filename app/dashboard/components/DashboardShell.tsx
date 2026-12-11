@@ -7,6 +7,7 @@ import type { Database } from "@/utils/database.types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Toaster } from "sonner";
 import TutorialModal from "../TutorialModal";
+import TutorialSeccionModal from "./TutorialSeccionModal";
 import { IdiomaProvider, useIdioma } from "./IdiomaProvider";
 import type { ClaveTraduccion } from "@/utils/i18n";
 import { cambiarEmpresaActiva } from "@/app/actions/sesion";
@@ -547,6 +548,7 @@ function DashboardShellInterno({
       </main>
 
       <TutorialModal contexto={contexto} solicitudApertura={solicitudTour} />
+      <TutorialSeccionModal />
     </div>
   );
 }

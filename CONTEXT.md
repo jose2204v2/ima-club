@@ -172,6 +172,19 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `pendiente_confirmacion` sin sumar a `monto_pagado`; solo la
       confirmación de la agencia liquida (idempotente, con tope en el total)
       y confirmar un abono rechazado lo retracta. Detalle en §6.2.
+- [x] **Fase 14 — Tutoriales detallados por sección — completada**
+      (2026-12-10): `utils/tutoriales-seccion.ts` con guías bilingües ES/EN
+      para las 12 rutas del dashboard (Inicio, Flota, Tarifas, Propuestas,
+      Leads, Clientes, Reservas, Operación, Vista Capitán, Comisiones,
+      Configuración y Admin) y `TutorialSeccionModal` con la mecánica estricta
+      del tour global (spotlight `z-[9999]`, bloqueo fuera del objetivo,
+      Anterior/Siguiente/Finalizar, «Saltar tutorial» y tarjeta centrada si el
+      bloque no está visible). Botón «Tutorial de esta sección / Section guide»
+      en `PageHeaderNautico` y `HeroNautico` (detección por `usePathname()` +
+      evento DOM), modal único montado en `DashboardShell` y anclajes
+      `data-seccion-tour` en los bloques principales. Regla permanente de
+      sincronización en `.clinerules` n.º 6 y `CONTEXT.md` §7/§8. Sin SQL.
+      Detalle en §6.2.
 - [x] **Mantenimiento — Limpieza ESLint/TypeScript en `app` y `utils`** —
       **completada** (2026-12-10): `npx tsc --noEmit` y `npx eslint app utils
       --format compact` sin errores ni avisos. Corregidos los 14
@@ -1844,6 +1857,67 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   = `true` para el rechazo, así el importe llega a la contraparte). Verificado
   contra el código real de la función en BD antes de escribir el trigger.
 
+**Fase 14 — Tutoriales detallados por sección (sin SQL)**
+
+- **`utils/tutoriales-seccion.ts`**: guías paso a paso bilingües (ES/EN,
+  resueltas con `useIdioma()`) para las 12 rutas objetivo: `/dashboard`
+  (hero, accesos rápidos, KPI y próximas salidas), `/dashboard/boats` (alta,
+  modalidad todo incluido/solo barco, galería drag & drop, experiencias y
+  ficha PDF), `/dashboard/rates` (temporadas, franjas y puertos),
+  `/dashboard/proposals` (presentación de flota, alta con TBC, repetir última
+  reserva y envío del enlace), `/dashboard/leads` (enlace público,
+  proveniencia/referidos y asistente IA editable), `/dashboard/clients`
+  (historial, insignia de recurrente y alerta de contratiempos),
+  `/dashboard/reservations` (toggle Lista/Calendario, pase QR,
+  cancelaciones/reembolsos e historial unificado), `/dashboard/operacion`
+  (asignación sin solapes y declaración de contratiempos),
+  `/dashboard/capitan` (Día/Semana/Mes, escaneo QR, check-in con firma, cobro
+  de saldo y propinas privadas), `/dashboard/comisiones` (cuentas separadas
+  por armador/mes, abonos con comprobante y confirmación/rechazo con
+  retractación), `/dashboard/config` (foto e idioma persistente, tema/paleta,
+  WhatsApp/Meta/Resend, diseño de captación/propuesta con vídeo-imagen y %
+  de enganche) y `/dashboard/admin` (empresas/usuarios, acuerdos, tasa
+  fija/porcentual, logs ARM y visor de auditoría). Exporta
+  `EVENTO_ABRIR_TUTORIAL_SECCION` + `solicitarTutorialSeccion()` y los
+  helpers `rutaTutorialDe()` / `pasosDeSeccion()` (coincidencia exacta o por
+  prefijo).
+- **`app/dashboard/components/TutorialSeccionModal.tsx`**: misma mecánica
+  estricta que `TutorialModal` —spotlight en `z-[9999]` con cuatro paneles
+  que bloquean los clics fuera del bloque enfocado, avance con clic real
+  sobre el elemento iluminado (sin cancelar su acción), refresco por
+  scroll/resize/intervalo, tarjeta con Anterior / Siguiente / Finalizar y
+  botón explícito «Saltar tutorial / Skip tutorial»— y fallback centrado con
+  aviso cuando el bloque vive en una pestaña, vista o detalle cerrado.
+  Resuelve el objetivo buscando primero `data-seccion-tour` y, como respaldo,
+  `data-tour` (toggles e historial ya anclados). Al navegar a otra ruta se
+  abandona la guía; no toca la clave `ima_tutorial_seen` del tour global.
+- **Disparador**: botón «Tutorial de esta sección / Section guide» en
+  `PageHeaderNautico` (siempre visible si la ruta tiene guía; detecta la ruta
+  con `usePathname()` vía `rutaTutorialDe`) y en `HeroNautico` (solo en
+  `/dashboard`), que dispara el evento DOM que escucha el modal único montado
+  en `DashboardShell` junto a `TutorialModal`. Claves i18n nuevas
+  `tutorial.seccion-boton`, `tutorial.seccion-abrir` y
+  `tutorial.seccion-sin-objetivo` (ES/EN en `utils/i18n.ts`).
+- **Anclajes `data-seccion-tour`** en los bloques principales: cabecera
+  común, hero y accesos de Inicio, KPI y próximas salidas, alta/modalidad/
+  tabla/fotos de Flota, temporadas y tarifas, presentación/nueva propuesta/
+  tabla/repetir última/enviar al cliente, enlace/tabla/asistente IA de
+  Leads, insignia/historial/alerta de Clientes, toggle/tabla/pase QR/
+  cancelación de Reservas, toggle/escáner/asignación/contratiempos/check-in
+  de Operación, toggle/pago/propinas de Vista Capitán, cuentas/abonos/
+  verificación de Comisiones, perfil-foto-idioma/contacto/tema/Stripe/
+  diseño/enganche de Configuración y pestañas/empresas/acuerdos/ARM/
+  auditoría de Admin. `StaggerGrid` no propaga `data-*`, así que KPI y
+  temporadas se anclan en un `<div>` envoltorio real.
+- **Regla permanente de sincronización** blindada en `.clinerules` n.º 6 y en
+  `CONTEXT.md` §7 (Convenciones) y §8: cualquier alta, cambio o borrado de un
+  segmento, botón o flujo en `/dashboard/*` exige actualizar
+  `utils/tutoriales-seccion.ts` (ES/EN) y sus anclajes antes de cerrar el
+  bloque.
+- Verificación (regla Windows): `cmd /c "npx.cmd tsc --noEmit > tsc.txt 2>&1
+  && npx.cmd eslint app utils >> tsc.txt 2>&1 && echo OK >> tsc.txt"` →
+  `OK` sin errores; temporales eliminados antes del commit.
+
 ### 6.3 Módulos en progreso (WIP)
 
 - Portal público del cliente (`/client/[id]`): ✅ server-side con service role
@@ -2168,6 +2242,11 @@ conviene no contradecir sin motivo)_
   `npm run db:types` (snapshot del esquema en `scripts/schema-snapshot.txt`).
 - **Nombres de tablas y columnas en español, snake_case** (coherente con la
   especificación funcional).
+- **Regla permanente de sincronización de tutoriales:** cada vez que se cree,
+  modifique o elimine un segmento, botón o flujo funcional en cualquier pestaña
+  de `/dashboard/*`, es obligatorio crear o actualizar sus pasos correspondientes
+  en `utils/tutoriales-seccion.ts` (en español e inglés) antes de cerrar el
+  bloque, reflejando los nuevos anclajes con `data-seccion-tour="..."`.
 - **Componentes UI:** _(rellena: shadcn/ui, Tailwind, otro...)_
 
 ---
@@ -2184,3 +2263,8 @@ conviene no contradecir sin motivo)_
   §8 de la especificación (son las zonas más delicadas del negocio).
 - Cuando termines un bloque de trabajo, **recuérdame actualizar la §6 de este
   archivo** (estado actual).
+- **Sincronización de tutoriales (obligatorio):** cada vez que se cree, modifique
+  o elimine un segmento, botón o flujo funcional en cualquier pestaña de
+  `/dashboard/*`, crea o actualiza sus pasos en `utils/tutoriales-seccion.ts`
+  (español e inglés) y sus anclajes `data-seccion-tour="..."` antes de cerrar el
+  bloque.

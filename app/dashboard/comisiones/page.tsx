@@ -535,7 +535,7 @@ export default function ComisionesPage() {
             const armadorActivo = bloque.ownerId === empresaActivaId;
 
             return (
-              <section key={bloque.ownerId} className="card-luxury overflow-hidden rounded-2xl">
+              <section key={bloque.ownerId} data-seccion-tour="cuentas-comisiones" className="card-luxury overflow-hidden rounded-2xl">
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/8 bg-lux-ivory/70 px-4 py-4 md:px-5">
                   <div className="flex items-center gap-3">
                     <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-lux-navy to-lux-sea font-display text-lg font-semibold text-white">
@@ -849,7 +849,7 @@ export default function ComisionesPage() {
                                               </button>
                                             </div>
                                           ) : (
-                                            <button type="button" onClick={() => { setAbonoPara(fila.comision_id); setImporteAbono(""); setRefAbono(""); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20">
+                                            <button data-seccion-tour="abonos-comisiones" type="button" onClick={() => { setAbonoPara(fila.comision_id); setImporteAbono(""); setRefAbono(""); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20">
                                               <Check size={12} /> {t("comisiones.registrar-pago-abono")}
                                             </button>
                                           )
@@ -879,7 +879,7 @@ export default function ComisionesPage() {
                                                   ) : null}
                                                   {!armadorActivo && abono.estado_verificacion !== "confirmado" ? (
                                                     <>
-                                                      <button type="button" onClick={() => void confirmarAbono(abono.id)} disabled={procesando === abono.id} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white disabled:opacity-50">
+                                                      <button data-seccion-tour="verificacion-abonos" type="button" onClick={() => void confirmarAbono(abono.id)} disabled={procesando === abono.id} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white disabled:opacity-50">
                                                         {procesando === abono.id ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} />}
                                                         {t("comisiones.confirmar-abono")}
                                                       </button>

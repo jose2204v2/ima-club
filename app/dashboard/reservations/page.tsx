@@ -408,7 +408,7 @@ export default function ReservationsPage() {
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
       {vista === "lista" ? (
-        <div className="surface lux-elevated overflow-hidden rounded-2xl">
+        <div data-seccion-tour="tabla-reservas" className="surface lux-elevated overflow-hidden rounded-2xl">
           <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse align-middle">
             <thead>
@@ -523,7 +523,7 @@ export default function ReservationsPage() {
                   <p className="text-xs text-slate-400 mt-3 mb-1">Barco</p>
                   <p className="font-medium text-blue-400 flex items-center gap-2"><Anchor size={14}/> {selectedRes.barcos?.nombre}</p>
                 </div>
-                <div className="bg-white p-4 rounded-xl flex flex-col items-center justify-center shadow-inner">
+                <div data-seccion-tour="pase-qr" className="bg-white p-4 rounded-xl flex flex-col items-center justify-center shadow-inner">
                   <Image src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=IMA-CLUB-RES-${selectedRes.id}`} alt="QR" width={128} height={128} className="w-32 h-32" />
                   <p className="text-xs text-center text-slate-800 font-bold mt-2 flex items-center gap-1"><QrCode size={14}/> Check-in QR</p>
                 </div>
@@ -713,7 +713,7 @@ export default function ReservationsPage() {
                   )}
 
                   {activeTab === "cancelacion" && (
-                    <div className="space-y-4">
+                    <div data-seccion-tour="cancelacion-reserva" className="space-y-4">
                       {selectedRes.status === "cancelada" ? (
                         <div className="bg-red-500/10 border border-red-500/30 p-4 rounded-xl text-sm">
                           <p className="text-red-300 font-bold">Reserva cancelada</p>

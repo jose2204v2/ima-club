@@ -332,7 +332,7 @@ export default function DisenoCaptacion() {
   const fondoPrevia = `linear-gradient(90deg, ${primario}, ${acento})`;
 
   return (
-    <section className="card-luxury relative overflow-hidden rounded-2xl">
+    <section data-seccion-tour="diseno-captacion" className="card-luxury relative overflow-hidden rounded-2xl">
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-champagne via-lux-turquoise to-transparent" />
       <div className="border-b border-slate-900/8 p-5 md:p-6">
         <p className="lux-eyebrow text-lux-champagne">Formulario público · /inquire y propuesta · /client</p>

@@ -180,7 +180,7 @@ export default function PerfilFoto() {
   const inicial = (nombre || email || "U").trim().charAt(0).toUpperCase();
 
   return (
-    <section className="card-luxury relative overflow-hidden p-5 md:p-6">
+    <section data-seccion-tour="perfil-foto-idioma" className="card-luxury relative overflow-hidden p-5 md:p-6">
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-champagne via-lux-turquoise to-transparent" />
 
       <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">

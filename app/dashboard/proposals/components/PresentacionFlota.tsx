@@ -335,7 +335,7 @@ export default function PresentacionFlota() {
 
   return (
     <>
-      <button type="button" onClick={abrir} className="btn-lux-ghost w-full sm:w-auto">
+      <button data-seccion-tour="presentacion-flota" type="button" onClick={abrir} className="btn-lux-ghost w-full sm:w-auto">
         <Sparkles size={17} /> Personalizar presentación de flota
       </button>
 

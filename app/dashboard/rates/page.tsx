@@ -166,6 +166,7 @@ export default function RatesPage() {
           </div>
         </div>
         
+        <div data-seccion-tour="temporadas">
         <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {seasons.map(season => (
             <StaggerItem key={season.id} className="h-full">
@@ -193,6 +194,7 @@ export default function RatesPage() {
             </StaggerItem>
           ))}
         </StaggerGrid>
+        </div>
       </div>
 
       {/* SECCIÓN 2: TARIFAS POR BARCO */}
@@ -202,12 +204,12 @@ export default function RatesPage() {
             <h2 className="text-2xl font-bold text-white tracking-tight">Tarifas por Barco</h2>
             <p className="text-slate-400 mt-1">Precios base según barco, temporada, duración y puerto. Las duraciones y puertos salen de tus franjas horarias.</p>
           </div>
-          <button onClick={() => setIsModalOpen(true)} className="btn-lux">
+          <button data-seccion-tour="nueva-tarifa" onClick={() => setIsModalOpen(true)} className="btn-lux">
             <Plus size={18} /> Nueva Tarifa
           </button>
         </div>
 
-        <div className="surface lux-elevated overflow-hidden rounded-2xl">
+        <div data-seccion-tour="tarifas-barco" className="surface lux-elevated overflow-hidden rounded-2xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse align-middle">
               <thead>

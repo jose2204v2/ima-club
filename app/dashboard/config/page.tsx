@@ -229,7 +229,7 @@ export default function ConfigPage() {
       <ConfigArmador />
 
       {/* Stripe Connect */}
-      <div className="surface lux-elevated rounded-2xl overflow-hidden">
+      <div data-seccion-tour="stripe-config" className="surface lux-elevated rounded-2xl overflow-hidden">
         <div className="p-5 md:p-6 border-b border-slate-900/8 flex items-start justify-between gap-4">
           <div>
             <h2 className="font-display text-lg md:text-xl font-semibold tracking-tight text-white">

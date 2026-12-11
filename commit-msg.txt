@@ -1,1 +1,0 @@
-fix(ts): corregir sintaxis y tipado de update en comisiones, captacion, HistorialMovimientos y portales

@@ -5,7 +5,8 @@ import { createClient } from "@/utils/client";
 import { actualizarAvatarPerfil } from "@/app/actions/empresa";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { toast } from "sonner";
-import { Camera, CheckCircle2, LoaderCircle, Trash2, UserRound } from "lucide-react";
+import { Camera, CheckCircle2, LoaderCircle, Trash2, UserRound, Languages } from "lucide-react";
+import { useIdioma } from "../components/IdiomaProvider";
 import { TIPOS_IMAGEN, validarArchivoSeguro } from "@/utils/archivos-seguros";
 
 /**
@@ -27,6 +28,7 @@ const CAMPO =
   "min-h-11 w-full rounded-xl border border-slate-900/12 bg-white px-3 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20";
 
 export default function PerfilFoto() {
+  const { idioma, t, cambiarIdioma, guardandoIdioma } = useIdioma();
   const supabase = useMemo(() => createClient(), []);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -300,6 +302,41 @@ export default function PerfilFoto() {
             placeholder="Tus apellidos"
             autoComplete="family-name"
           />
+        </div>
+        <div className="sm:col-span-2 rounded-xl border border-slate-900/10 bg-slate-50/60 p-4">
+          <p className={ETIQUETA}>
+            <Languages size={13} className="mr-1 inline" />
+            {t("config.idioma-titulo")}
+          </p>
+          <p className="mb-3 text-xs leading-relaxed text-slate-500">{t("config.idioma-descripcion")}</p>
+          <div className="flex items-center gap-2" role="group" aria-label={t("config.idioma-titulo")}>
+            <button
+              type="button"
+              disabled={guardandoIdioma}
+              onClick={() => void cambiarIdioma("es")}
+              aria-pressed={idioma === "es"}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${idioma === "es" ? "border border-lux-sea bg-lux-sea text-white" : "border border-slate-900/15 bg-white text-lux-ink hover:border-lux-sea/40"}`}
+            >
+              <span aria-hidden="true">🇪🇸</span> Español
+            </button>
+            <button
+              type="button"
+              disabled={guardandoIdioma}
+              onClick={() => void cambiarIdioma("en")}
+              aria-pressed={idioma === "en"}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${idioma === "en" ? "border border-lux-sea bg-lux-sea text-white" : "border border-slate-900/15 bg-white text-lux-ink hover:border-lux-sea/40"}`}
+            >
+              <span aria-hidden="true">🇬🇧</span> English
+            </button>
+            {guardandoIdioma ? (
+              <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                <LoaderCircle size={13} className="animate-spin text-lux-sea" />
+                {t("config.idioma-guardando")}
+              </span>
+            ) : (
+              <span className="text-xs font-medium text-emerald-600">{t("config.idioma-guardado")}</span>
+            )}
+          </div>
         </div>
         <div className="sm:col-span-2">
           <button

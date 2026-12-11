@@ -31,6 +31,7 @@ import CheckInModal from "@/app/dashboard/components/CheckInModal";
 import ReportarIncidenciaModal from "@/app/dashboard/components/ReportarIncidenciaModal";
 import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
 import PageHeaderNautico from "@/app/dashboard/components/PageHeaderNautico";
+import { useIdioma } from "@/app/dashboard/components/IdiomaProvider";
 import ItinerarioCalendar, {
   ToggleVistaItinerario,
   type EventoItinerario,
@@ -72,6 +73,16 @@ function colorEstado(estado: string): string {
 }
 
 export default function CapitanPage() {
+  const { t, tTexto } = useIdioma();
+  const etiquetaEstadoCapitan = (estado: string): string => {
+    switch (estado) {
+      case "confirmada": return t("estado.confirmada");
+      case "en_curso": return t("estado.en_curso");
+      case "completada": return t("estado.completada");
+      case "pagada": return t("estado.pagada");
+      default: return tTexto(estado.replace("_", " "));
+    }
+  };
   const supabase = useMemo(() => createClient(), []);
 
   const [fecha, setFecha] = useState(() => fechaHoyISO());
@@ -315,7 +326,7 @@ export default function CapitanPage() {
           type="button"
           onClick={() => setFecha((f) => desplazarFechaISO(f, -1))}
           className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10"
-          aria-label="Día anterior"
+          aria-label={t("operacion.dia-anterior")}
         >
           <ChevronLeft size={18} />
         </button>
@@ -335,7 +346,7 @@ export default function CapitanPage() {
           type="button"
           onClick={() => setFecha((f) => desplazarFechaISO(f, 1))}
           className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10"
-          aria-label="Día siguiente"
+          aria-label={t("operacion.dia-siguiente")}
         >
           <ChevronRight size={18} />
         </button>
@@ -344,14 +355,14 @@ export default function CapitanPage() {
           onClick={() => setFecha(fechaHoyISO())}
           className="px-3 py-2 rounded-lg text-sm font-medium bg-blue-600/20 text-blue-300 border border-blue-500/30"
         >
-          Hoy
+          {t("comando.hoy")}
         </button>
       </div>
 
       <div className="flex items-center justify-between gap-2">
         <ToggleVistaItinerario vista={vista} onCambiar={setVista} tourId="capitan-toggle-vista" />
         <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Mi itinerario
+          {t("capitan.itinerario")}
         </p>
       </div>
 
@@ -364,7 +375,7 @@ export default function CapitanPage() {
       <div className="surface rounded-2xl p-4 flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm text-slate-300">
           <CircleDollarSign size={18} className="text-emerald-400" />
-          Pendiente de cobro
+          {t("comando.pendiente-cobro")}
         </div>
         <p className="text-lg font-bold text-emerald-400">{formatearEuros(totalPendiente)}</p>
       </div>
@@ -381,15 +392,15 @@ export default function CapitanPage() {
             setVista("lista");
           }}
           tourId="itinerario-capitan"
-          vacio="No tienes salidas en este mes o semana."
+          vacio={t("capitan.sin-salidas-rango")}
         />
       ) : cargando ? (
         <div className="surface rounded-2xl p-6 text-center text-slate-400 text-sm">
-          <LoaderCircle className="animate-spin mx-auto mb-2" size={20} /> Cargando tus salidas...
+          <LoaderCircle className="animate-spin mx-auto mb-2" size={20} /> {t("capitan.cargando-salidas")}
         </div>
       ) : salidas.length === 0 ? (
         <div className="surface rounded-2xl p-6 text-center text-slate-400 text-sm">
-          No tienes salidas asignadas el {fecha}.
+          {t("capitan.sin-salidas-dia")} {fecha}.
         </div>
       ) : (
         salidas.map((salida) => {
@@ -410,38 +421,38 @@ export default function CapitanPage() {
                 <span
                   className={`text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full border ${colorEstado(salida.estado)}`}
                 >
-                  {salida.estado.replace('_', ' ')}
+                  {etiquetaEstadoCapitan(salida.estado)}
                 </span>
               </div>
 
               <div className="flex items-center gap-2 text-sm">
                 <Anchor size={15} className="text-blue-400 shrink-0" />
-                <span className="text-white font-semibold">{salida.barco_nombre ?? 'Barco'}</span>
+                <span className="text-white font-semibold">{salida.barco_nombre ?? t("comun.barco")}</span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="bg-white/5 border border-white/10 rounded-lg p-2">
                   <p className="text-slate-500 uppercase tracking-wider text-[9px] font-bold">
-                    Titular
+                    {t("operacion.titular")}
                   </p>
-                  <p className="text-white mt-0.5">{salida.titular ?? 'Sin titular'}</p>
+                  <p className="text-white mt-0.5">{salida.titular ?? t("operacion.sin-titular")}</p>
                 </div>
                 <div className="bg-white/5 border border-white/10 rounded-lg p-2">
                   <p className="text-slate-500 uppercase tracking-wider text-[9px] font-bold flex items-center gap-1">
-                    <Users size={10} /> Pasajeros
+                    <Users size={10} /> {t("operacion.pasajeros")}
                   </p>
                   <p className="text-white mt-0.5">{salida.pasajeros ?? 0}</p>
                 </div>
                 <div className="bg-white/5 border border-white/10 rounded-lg p-2 col-span-2">
                   <p className="text-slate-500 uppercase tracking-wider text-[9px] font-bold flex items-center gap-1">
-                    <Coins size={10} /> Extras
+                    <Coins size={10} /> {t("operacion.extras")}
                   </p>
-                  <p className="text-white mt-0.5">{salida.extras ?? 'Sin extras'}</p>
+                  <p className="text-white mt-0.5">{salida.extras ?? t("operacion.sin-extras")}</p>
                 </div>
               </div>
 
               <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-lg p-3 flex items-center justify-between">
-                <span className="text-xs text-slate-300">Pendiente de cobro</span>
+                <span className="text-xs text-slate-300">{t("comando.pendiente-cobro")}</span>
                 <span className="font-bold text-emerald-400">{formatearEuros(pendiente)}</span>
               </div>
 
@@ -470,14 +481,14 @@ export default function CapitanPage() {
                   onClick={() => setCheckIn(salida)}
                   className="text-xs font-semibold px-3 py-2.5 rounded-lg bg-blue-600 text-white flex items-center justify-center gap-1"
                 >
-                  <Check size={14} /> Check-in
+                  <Check size={14} /> {t("capitan.check-in")}
                 </button>
                 <button
                   type="button"
                   onClick={() => abrirPropina(salida)}
                   className="text-xs font-semibold px-3 py-2.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center justify-center gap-1"
                 >
-                  <Coins size={14} /> Propina
+                  <Coins size={14} /> {t("capitan.propina")}
                 </button>
               </div>
 
@@ -486,7 +497,7 @@ export default function CapitanPage() {
                 onClick={() => setIncidenciaPara(salida)}
                 className="w-full text-xs font-semibold px-3 py-2.5 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/30 flex items-center justify-center gap-1"
               >
-                <AlertTriangle size={14} /> Reportar incidencia
+                <AlertTriangle size={14} /> {t("operacion.reportar-incidencia")}
               </button>
             </article>
           );
@@ -496,16 +507,15 @@ export default function CapitanPage() {
       <section className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3">
         <div className="flex items-center gap-2">
           <WalletCards size={18} className="text-amber-300" />
-          <h2 className="font-bold text-white text-sm">Propinas con tarjeta</h2>
+          <h2 className="font-bold text-white text-sm">{t("capitan.propinas-tarjeta")}</h2>
         </div>
         <p className="text-[11px] text-slate-400 leading-snug">
-          Este es tu enlace de propinas: compártelo o muéstralo como QR. El importe lo cobras tú
-          directamente, sin pasar por la plataforma.
+          {t("capitan.propinas-descripcion")}
         </p>
 
         {metodos.length === 0 ? (
           <p className="text-xs text-slate-500 italic">
-            Todavía no has guardado un método de cobro.
+            {t("capitan.sin-metodo")}
           </p>
         ) : (
           <div className="space-y-3">
@@ -578,7 +588,7 @@ export default function CapitanPage() {
             ) : (
               <QrCode size={14} />
             )}
-            Guardar método de cobro
+            {t("capitan.guardar-metodo")}
           </button>
         </form>
       </section>
@@ -586,7 +596,7 @@ export default function CapitanPage() {
       {checkIn && (
         <CheckInModal
           reservaId={checkIn.reserva_id}
-          titulo={`${checkIn.barco_nombre ?? 'Barco'} · ${formatearFranja(checkIn)}`}
+          titulo={`${checkIn.barco_nombre ?? t("comun.barco")} · ${formatearFranja(checkIn)}`}
           onClose={() => setCheckIn(null)}
           onDone={() => void cargarSalidas()}
         />
@@ -595,7 +605,7 @@ export default function CapitanPage() {
       {incidenciaPara && (
         <ReportarIncidenciaModal
           reservaId={incidenciaPara.reserva_id}
-          titulo={`${incidenciaPara.barco_nombre ?? 'Barco'} · ${formatearFranja(incidenciaPara)}`}
+          titulo={`${incidenciaPara.barco_nombre ?? t("comun.barco")} · ${formatearFranja(incidenciaPara)}`}
           onClose={() => setIncidenciaPara(null)}
           onDone={() => {
             toast.success('Incidencia reportada: agencia y armador han sido avisados.');
@@ -613,10 +623,10 @@ export default function CapitanPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Coins size={18} className="text-amber-300" /> Propina en efectivo
+                  <Coins size={18} className="text-amber-300" /> {t("capitan.propina-efectivo")}
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  {propinaPara.barco_nombre ?? 'Barco'} · {formatearFranja(propinaPara)}
+                  {propinaPara.barco_nombre ?? t("comun.barco")} · {formatearFranja(propinaPara)}
                 </p>
               </div>
               <button
@@ -635,20 +645,20 @@ export default function CapitanPage() {
                 min="0"
                 step="0.01"
                 required
-                placeholder="Importe (€)"
+                placeholder={t("capitan.importe")}
                 value={importePropina}
                 onChange={(e) => setImportePropina(e.target.value)}
                 className="w-full bg-[#0b1120] text-white px-3 py-2.5 rounded-lg text-sm border border-white/10 outline-none focus:border-amber-400"
               />
               <input
                 type="text"
-                placeholder="Nota (opcional)"
+                placeholder={t("capitan.nota-opcional")}
                 value={notasPropina}
                 onChange={(e) => setNotasPropina(e.target.value)}
                 className="w-full bg-[#0b1120] text-white px-3 py-2.5 rounded-lg text-sm border border-white/10 outline-none focus:border-amber-400"
               />
               <p className="text-[11px] text-slate-500 leading-snug">
-                Tus propinas son privadas: solo tú las ves, nunca la empresa ni el cliente.
+                {t("capitan.propinas-privadas-nota")}
               </p>
             </div>
 
@@ -662,7 +672,7 @@ export default function CapitanPage() {
               ) : (
                 <Coins size={16} />
               )}
-              Registrar propina
+              {t("capitan.registrar-propina")}
             </button>
           </form>
         </div>

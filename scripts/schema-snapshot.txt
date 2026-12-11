@@ -55,7 +55,7 @@ tareas|id:uuid:=,reservation_id:uuid:?,usuario_id:uuid:?,description:text:?,due_
 tarifas|id:uuid:=,barco_id:uuid:?,temporada_id:uuid:?,duracion_horas:numeric:!,price:numeric:!,discount_pct:numeric:?,created_at:timestamptz:?,route:text:=
 comision_abonos|id:uuid:=,comision_id:uuid:?,empresa_emisora_id:uuid:?,rol_actor:text:!,monto:numeric:!,referencia:text:?,notas:text:?,created_at:timestamptz:=
 temporadas|id:uuid:=,name:text:!,start_date:date:?,end_date:date:?,created_at:timestamptz:?
-usuarios|id:uuid:=,auth_id:uuid:?,role:enum:user_role:!,first_name:text:?,last_name:text:?,phone:text:?,created_at:timestamptz:?,email:text:?,locale:text:=,updated_at:timestamptz:=,avatar_url:text:?
+usuarios|id:uuid:=,auth_id:uuid:?,role:enum:user_role:!,first_name:text:?,last_name:text:?,phone:text:?,created_at:timestamptz:?,email:text:?,locale:text:=,updated_at:timestamptz:=,avatar_url:text:?,idioma:text:=
 
 [ENUMS]
 boat_status|disponible,reservado,tbc,bloqueado

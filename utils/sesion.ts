@@ -29,6 +29,7 @@ export type ContextoSesion = {
   esAdminPlataforma: boolean;
   /** Foto de perfil profesional del usuario (`usuarios.avatar_url`, Fase 5). */
   avatarUrl: string | null;
+  idioma: 'es' | 'en';
   membresias: MembresiaEmpresa[];
   empresaActivaId: string | null;
   empresaActiva: MembresiaEmpresa | null;

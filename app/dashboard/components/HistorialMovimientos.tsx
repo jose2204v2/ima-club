@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/utils/client";
+import { useIdioma } from "./IdiomaProvider";
+import type { ClaveTraduccion as _ClaveTraduccionHistorial } from "@/utils/i18n";
 import type { Database } from "@/utils/database.types";
 import {
   AlertTriangle, Anchor, Banknote, CalendarCheck, History, Percent,
@@ -9,12 +11,12 @@ import {
 
 type Movimiento = Database["public"]["Tables"]["movimientos_historial"]["Row"];
 
-const CATEGORIAS: Record<string, { etiqueta: string; clase: string }> = {
-  reserva: { etiqueta: "Reserva", clase: "border-sky-500/30 bg-sky-500/10 text-sky-700" },
-  pago: { etiqueta: "Pago", clase: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" },
-  comision: { etiqueta: "Comisión", clase: "border-amber-500/30 bg-amber-500/10 text-amber-700" },
-  cancelacion: { etiqueta: "Cancelación", clase: "border-rose-500/30 bg-rose-500/10 text-rose-700" },
-  incidencia: { etiqueta: "Incidencia", clase: "border-purple-500/30 bg-purple-500/10 text-purple-700" },
+const CATEGORIAS: Record<string, { clave: _ClaveTraduccionHistorial; clase: string }> = {
+  reserva: { clave: "historial.cat-reserva", clase: "border-sky-500/30 bg-sky-500/10 text-sky-700" },
+  pago: { clave: "historial.cat-pago", clase: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" },
+  comision: { clave: "historial.cat-comision", clase: "border-amber-500/30 bg-amber-500/10 text-amber-700" },
+  cancelacion: { clave: "historial.cat-cancelacion", clase: "border-rose-500/30 bg-rose-500/10 text-rose-700" },
+  incidencia: { clave: "historial.cat-incidencia", clase: "border-purple-500/30 bg-purple-500/10 text-purple-700" },
 };
 
 function iconoCategoria(cat: string) {
@@ -37,8 +39,10 @@ function fechaLegible(iso: string): string {
 
 /** Línea de tiempo de `movimientos_historial` filtrada por la RLS del usuario. */
 export default function HistorialMovimientos({
-  reservaId, limite = 50, titulo = "Historial de Movimientos",
+  reservaId, limite = 50, titulo,
 }: { reservaId?: string; limite?: number; titulo?: string }) {
+  const { t } = useIdioma();
+  const tituloEfectivo = titulo ?? t("historial.titulo-defecto");
   const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,22 +74,22 @@ export default function HistorialMovimientos({
           <History size={17} />
         </span>
         <div>
-          <h2 className="font-display text-base font-semibold text-lux-ink">{titulo}</h2>
+          <h2 className="font-display text-base font-semibold text-lux-ink">{tituloEfectivo}</h2>
           <p className="text-[11px] text-slate-500">
-            Reservas, cobros, abonos y contratiempos en tiempo real.
+            {t("historial.subtitulo")}
           </p>
         </div>
       </header>
 
       {cargando ? (
-        <p className="py-6 text-center text-sm text-slate-500">Cargando movimientos…</p>
+        <p className="py-6 text-center text-sm text-slate-500">{t("historial.cargando")}</p>
       ) : error ? (
         <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700">
           Error: {error}
         </p>
       ) : movimientos.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-500">
-          Todavía no hay movimientos registrados.
+          {t("historial.sin-movimientos")}
         </p>
       ) : (
         <ol className="space-y-2">
@@ -101,7 +105,7 @@ export default function HistorialMovimientos({
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-semibold text-lux-ink">{mov.titulo}</p>
                     <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${cat.clase}`}>
-                      {cat.etiqueta}
+                      {t(cat.clave)}
                     </span>
                     {mov.importe !== null && (
                       <span className="text-sm font-bold text-emerald-600">

@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Pencil, Trash2, Ship, X, ImagePlus, Images } from "lucide-react";
 import GestorMultimedia, { leerExperiencias } from "./GestorMultimedia";
 import PageHeaderNautico from "../components/PageHeaderNautico";
+import { useIdioma } from "../components/IdiomaProvider";
 
 type Boat = {
   id: string;
@@ -33,6 +34,7 @@ const item = {
 };
 
 export default function BoatsPage() {
+  const { t } = useIdioma();
   const [boats, setBoats] = useState<Boat[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -150,7 +152,7 @@ export default function BoatsPage() {
         icono={Ship}
         acciones={
           <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
-            <Plus size={18} /> Añadir Barco
+            <Plus size={18} /> {t("boton.anadir-barco-real")}
           </button>
         }
       />
@@ -162,12 +164,12 @@ export default function BoatsPage() {
           <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-3 py-3 font-medium">Nombre del Barco</th>
-                <th className="px-3 py-3 font-medium">Galería</th>
-                <th className="px-3 py-3 font-medium">Capacidad</th>
-                <th className="px-3 py-3 font-medium">Precio Base</th>
-                <th className="px-3 py-3 font-medium">Estado</th>
-                <th className="px-3 py-3 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">{t("comun.nombre-barco")}</th>
+                <th className="px-3 py-3 font-medium">{t("comun.galeria")}</th>
+                <th className="px-3 py-3 font-medium">{t("comun.capacidad")}</th>
+                <th className="px-3 py-3 font-medium">{t("comun.precio-base")}</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.estado-estado")}</th>
+                <th className="px-3 py-3 font-medium text-right">{t("comunes.acciones")}</th>
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
@@ -178,9 +180,9 @@ export default function BoatsPage() {
               className="divide-y divide-white/5"
             >
               {loading ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">Cargando barcos...</td></tr>
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">{t("flota.cargando-barcos")}</td></tr>
               ) : boats.length === 0 ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">No hay barcos registrados.</td></tr>
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">{t("flota.sin-barcos")}</td></tr>
               ) : (
                 <AnimatePresence>
                   {boats.map((boat) => (
@@ -189,7 +191,7 @@ export default function BoatsPage() {
                       variants={item}
                       className="hover:bg-white/5 transition-colors group"
                     >
-                      <td data-label="Barco" className="px-3 py-3 font-medium text-white">
+                      <td data-label={t("tabla.barco")} className="px-3 py-3 font-medium text-white">
                         <div className="flex items-center gap-3">
                           <div className="h-11 w-16 shrink-0 overflow-hidden rounded-lg border border-white/15 bg-white/5">
                             {boat.imagenes?.[0] ? (
@@ -214,7 +216,7 @@ export default function BoatsPage() {
                           </span>
                         </div>
                       </td>
-                      <td data-label="Galería" className="px-3 py-3 text-slate-300">
+                      <td data-label={t("comun.galeria")} className="px-3 py-3 text-slate-300">
                         <span className="inline-flex items-center gap-1 text-xs font-medium">
                           <Images size={13} className="text-slate-400" />
                           {boat.imagenes?.length ?? 0} foto(s)
@@ -228,21 +230,21 @@ export default function BoatsPage() {
                           </span>
                         ) : null}
                       </td>
-                      <td data-label="Capacidad" className="px-3 py-3 text-slate-300">{boat.capacidad} personas</td>
-                      <td data-label="Precio" className="px-3 py-3 text-slate-300">{boat.precio_base} €</td>
-                      <td data-label="Estado" className="px-3 py-3">
+                      <td data-label={t("comun.capacidad")} className="px-3 py-3 text-slate-300">{boat.capacidad} {t("comunes.personas")}</td>
+                      <td data-label={t("tabla.precio")} className="px-3 py-3 text-slate-300">{boat.precio_base} €</td>
+                      <td data-label={t("tabla.estado-estado")} className="px-3 py-3">
                         <span className={`badge-lux ${boat.activo ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : "border-red-500/20 bg-red-500/10 text-red-400"}`}>
-                          {boat.activo ? "Activo" : "Inactivo"}
+                          {boat.activo ? t("estado.activo") : t("estado.inactivo")}
                         </span>
                       </td>
-                      <td data-label="Acciones" className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
-                        <button onClick={() => setGestorBarco(boat)} className="text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors" title="Fotos y experiencias">
+                      <td data-label={t("comunes.acciones")} className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                        <button onClick={() => setGestorBarco(boat)} className="text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors" title={t("flota.fotos-experiencias")}>
                           <ImagePlus size={16} />
                         </button>
-                        <button onClick={() => openEditModal(boat)} className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors" title="Editar">
+                        <button onClick={() => openEditModal(boat)} className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors" title={t("boton.editar")}>
                           <Pencil size={16} />
                         </button>
-                        <button onClick={() => handleDeleteBoat(boat.id, boat.nombre)} className="text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 p-2 rounded-md transition-colors" title="Eliminar">
+                        <button onClick={() => handleDeleteBoat(boat.id, boat.nombre)} className="text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 p-2 rounded-md transition-colors" title={t("boton.eliminar")}>
                           <Trash2 size={16} />
                         </button>
                       </td>
@@ -260,32 +262,32 @@ export default function BoatsPage() {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="surface lux-elevated w-full max-w-md overflow-hidden rounded-2xl flex flex-col max-h-[90vh]">
             <div className="flex justify-between items-center p-6 border-b border-slate-900/8 shrink-0">
-              <h2 className="text-xl font-bold text-white">{editingId ? "Editar Barco" : "Añadir Nuevo Barco"}</h2>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
+              <h2 className="text-xl font-bold text-white">{editingId ? t("flota.editar-barco") : t("flota.anadir-barco")}</h2>
+              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors" aria-label={t("comun.cerrar")}><X size={20} /></button>
             </div>
             <form onSubmit={handleSaveBoat} className="p-6 space-y-4 overflow-y-auto custom-scrollbar">
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">Nombre del Barco</label>
+                <label className="block text-sm font-medium text-slate-300 mb-1">{t("comun.nombre-barco")}</label>
                 <input type="text" required value={newName} onChange={(e) => setNewName(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1">Capacidad</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">{t("comun.capacidad")}</label>
                   <input type="number" required min="1" value={newCapacity} onChange={(e) => setNewCapacity(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1">Precio Base (€)</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">{t("comunes.precio")}</label>
                   <input type="number" required min="0" step="0.01" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
                 </div>
               </div>
               <div className="flex items-center gap-2 mt-2">
                 <input type="checkbox" id="isActive" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="w-4 h-4 accent-blue-500 cursor-pointer" />
-                <label htmlFor="isActive" className="text-sm font-medium text-slate-300 cursor-pointer">Barco Activo</label>
+                <label htmlFor="isActive" className="text-sm font-medium text-slate-300 cursor-pointer">{t("flota.barco-activo")}</label>
               </div>
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-lux-ghost order-2 flex-1 sm:order-1">Cancelar</button>
+                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-lux-ghost order-2 flex-1 sm:order-1">{t("boton.cancelar")}</button>
                 <button type="submit" disabled={saving} className="btn-lux order-1 flex-1 sm:order-2">
-                  {saving ? "Guardando..." : (editingId ? "Actualizar" : "Guardar")}
+                  {saving ? t("boton.guardar") + "..." : (editingId ? t("boton.editar") : t("boton.guardar"))}
                 </button>
               </div>
             </form>

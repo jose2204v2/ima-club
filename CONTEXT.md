@@ -145,6 +145,18 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       Pagado/Pendiente en `/dashboard/comisiones`, `ItinerarioCalendar` con vistas
       Día/Semana/Mes y filtros Todas/Pendientes/Completadas (el capitán nunca ve
       importes) y tutorial actualizado. Detalle en §6.2.
+- [x] **Fase 12 — Idioma persistente por perfil ES/EN — completada**
+      (2026-12-10): migración `0030` (`usuarios.idioma text NOT NULL DEFAULT
+      'es' CHECK (idioma IN ('es', 'en'))`), diccionario tipado ES/EN
+      (`utils/i18n.ts` + `utils/i18n-types.ts`, con `ClaveTraduccion` derivada
+      del diccionario ES y `Record` completo en EN, de modo que la compilación
+      falla si falta una clave), `IdiomaProvider` montado en `DashboardShell`
+      desde `ContextoSesion.idioma` y Server Action `guardarIdiomaUsuario`
+      (Zod) que persiste el cambio en la BD del perfil y revalida el layout;
+      selector ES/EN en «Mi Perfil y Foto» (Configuración) y traducción
+      aplicada con `useIdioma()` en shell/cabecera, tutorial, historial de
+      movimientos y las páginas principales. El idioma se guarda por perfil
+      y se aplica en todos los dispositivos y sesiones. Detalle en §6.2.
 - [x] **Mantenimiento — Limpieza ESLint/TypeScript en `app` y `utils`** —
       **completada** (2026-12-10): `npx tsc --noEmit` y `npx eslint app utils
       --format compact` sin errores ni avisos. Corregidos los 14
@@ -1717,6 +1729,39 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - Tipos regenerados con `npm run db:types` (41 tablas, 9 enums, 69 relaciones,
   15 funciones; snapshot con `monto_pagado`, ambas tablas y sus FK). Verificación:
   `npx tsc --noEmit` y `npx eslint app utils` con `EXIT=0`.
+
+**Fase 12 — Idioma persistente por perfil ES/EN (`0030`)**
+
+- Migración `supabase/migrations/0030_fase12_idioma_usuario_persistente.sql`:
+  `ALTER TABLE public.usuarios ADD COLUMN IF NOT EXISTS idioma text NOT NULL
+  DEFAULT 'es' CHECK (idioma IN ('es', 'en'))` (idempotente).
+- Diccionario: `utils/i18n-types.ts` define el tipo `Idioma = "es" | "en"`;
+  `utils/i18n.ts` define `TRADUCCIONES_ES` (~390 claves), deriva
+  `ClaveTraduccion = keyof typeof TRADUCCIONES_ES` y tipa
+  `TRADUCCIONES_EN: Record<ClaveTraduccion, string>` completo (si falta una
+  clave en inglés, `tsc` no pasa), más `traducir(idioma, clave)` y
+  `tTexto(idioma, textoEs)` (lookup inverso ES→EN para traducir textos ya
+  escritos en los componentes sin reescribir cada pantalla).
+- Persistencia: `obtenerContextoSesion()` (`app/actions/sesion.ts`) lee
+  `usuarios.idioma` y lo expone como `ContextoSesion.idioma` (con fallback
+  `'es'` si el perfil no trae valor); `guardarIdiomaUsuario`
+  (`app/actions/empresa.ts`, Zod `z.enum(['es', 'en'])` y sesión válida) hace
+  `UPDATE usuarios SET idioma` solo sobre la fila del usuario autenticado y
+  `revalidatePath('/dashboard', 'layout')`. Tipos regenerados con
+  `npm run db:types` (`utils/database.types.ts` y `scripts/schema-snapshot.txt`
+  incluyen la nueva columna).
+- UI: `IdiomaProvider` (`app/dashboard/components/IdiomaProvider.tsx`) se
+  monta en `DashboardShell` con `inicial = contexto.idioma` y expone
+  `{ idioma, t, tTexto, cambiarIdioma, guardandoIdioma }`; al cambiar de
+  idioma guarda primero en servidor y solo aplica el nuevo estado si la
+  acción devuelve `ok`. Selector ES/EN en la tarjeta «Mi Perfil y Foto» de
+  `/dashboard/config` (`PerfilFoto.tsx`, con `aria-pressed` y estado
+  deshabilitado mientras guarda). Traducción aplicada vía `useIdioma()` en
+  `DashboardShell`, `PageHeaderNautico`, `TutorialModal`,
+  `HistorialMovimientos` y las páginas `boats`, `proposals`, `leads`,
+  `clients`, `reservations`, `operacion`, `capitan` y `comisiones`.
+- Verificación del cierre: `npx tsc --noEmit` y `npx eslint app utils`
+  terminan sin errores (`OK` en `tsc.txt`, limpio antes del commit).
 
 ### 6.3 Módulos en progreso (WIP)
 

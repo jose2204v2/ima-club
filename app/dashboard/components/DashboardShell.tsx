@@ -7,6 +7,8 @@ import type { Database } from "@/utils/database.types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Toaster } from "sonner";
 import TutorialModal from "../TutorialModal";
+import { IdiomaProvider, useIdioma } from "./IdiomaProvider";
+import type { ClaveTraduccion } from "@/utils/i18n";
 import { cambiarEmpresaActiva } from "@/app/actions/sesion";
 import {
   esTripulacion,
@@ -97,27 +99,66 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
   return NAV.filter((item) => claves.has(item.key));
 }
 
+/** Clave i18n por `key` de navegación. */
+const CLAVE_NAV: Record<string, ClaveTraduccion> = {
+  inicio: "nav.inicio",
+  leads: "nav.leads",
+  proposals: "nav.propuestas",
+  clients: "nav.clientes",
+  boats: "nav.flota",
+  rates: "nav.tarifas",
+  calendar: "nav.calendario",
+  reservations: "nav.reservas",
+  productos: "nav.productos",
+  acuerdos: "nav.acuerdos",
+  operacion: "nav.operacion",
+  trabajadores: "nav.trabajadores",
+  capitan: "nav.capitan",
+  comisiones: "nav.comisiones",
+  extras: "nav.extras",
+  config: "nav.configuracion",
+  admin: "nav.administracion",
+};
+
 /** Etiqueta legible del tipo de cuenta. */
-function etiquetaTipos(membresia: MembresiaEmpresa | null): string {
-  if (!membresia) return "Sin empresa activa";
+function etiquetaTipos(
+  membresia: MembresiaEmpresa | null,
+  tt: (textoEs: string) => string,
+): string {
+  if (!membresia) return tt("Sin empresa activa");
   const etiquetas: Record<string, string> = {
     agencia: "Agencia",
     armador: "Armador",
     proveedor_servicios: "Proveedor",
   };
-  return membresia.tipos.map((tipo) => etiquetas[tipo] ?? tipo).join(" · ") || "Empresa";
+  return (
+    membresia.tipos.map((tipo) => tt(etiquetas[tipo] ?? tipo)).join(" · ") || tt("Empresa")
+  );
 }
 
-export default function DashboardShell({
+export default function DashboardShell(props: {
+  contexto: ContextoSesion;
+  children: React.ReactNode;
+  /** Variables CSS del tema por empresa (Fase 10); ausente = tema por defecto. */
+  variablesTema?: Record<string, string>;
+}) {
+  return (
+    <IdiomaProvider inicial={props.contexto.idioma}>
+      <DashboardShellInterno {...props} />
+    </IdiomaProvider>
+  );
+}
+
+function DashboardShellInterno({
   contexto,
   children,
   variablesTema,
 }: {
   contexto: ContextoSesion;
   children: React.ReactNode;
-  /** Variables CSS del tema por empresa (Fase 10); ausente = tema por defecto. */
   variablesTema?: Record<string, string>;
 }) {
+  const { t, tTexto } = useIdioma();
   const pathname = usePathname();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -247,14 +288,14 @@ export default function DashboardShell({
               <div className="gold-line mt-1.5 w-16" />
               <p className="mt-1.5 truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-lux-champagne-soft">
                 {empresaActiva?.empresaNombre ??
-                  (contexto.esAdminPlataforma ? "Admin plataforma" : "Sin empresa activa")}
+                  t(contexto.esAdminPlataforma ? "sidebar.admin-plataforma" : "sidebar.sin-empresa")}
               </p>
             </div>
           </div>
           <button
             onClick={() => setIsSidebarOpen(false)}
             className="text-white/70 transition-colors hover:text-white md:hidden"
-            aria-label="Cerrar menú"
+            aria-label={t("sidebar.cerrar-menu")}
           >
             <X size={22} />
           </button>
@@ -263,17 +304,17 @@ export default function DashboardShell({
         {/* Selector de empresa activa */}
         <div className="px-3 pt-3" data-tour="empresa">
           <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-200/60">
-            Empresa activa
+            {t("sidebar.empresa-activa")}
           </label>
           <div className="relative mt-1.5">
             <select
               value={contexto.empresaActivaId ?? ""}
               onChange={(e) => void handleCambiarEmpresa(e.target.value)}
               disabled={cambiandoEmpresa || contexto.membresias.length <= 1}
-              aria-label="Empresa activa"
+              aria-label={t("sidebar.empresa-activa")}
               className="w-full appearance-none rounded-xl border border-white/15 bg-white/10 px-3 py-2 pr-8 text-sm text-white outline-none transition-colors hover:border-lux-turquoise/50 focus:border-lux-turquoise disabled:cursor-not-allowed disabled:opacity-80 [&>option]:bg-white [&>option]:text-slate-900"
             >
-              {contexto.membresias.length === 0 && <option value="">Sin membresías</option>}
+              {contexto.membresias.length === 0 && <option value="">{t("sidebar.sin-membresias")}</option>}
               {contexto.membresias.map((m) => (
                 <option key={m.empresaId} value={m.empresaId}>
                   {m.empresaNombre}
@@ -286,7 +327,7 @@ export default function DashboardShell({
             />
           </div>
           <p className="mt-1.5 text-[10px] font-semibold uppercase tracking-wider text-lux-champagne-soft/90">
-            {etiquetaTipos(empresaActiva)}
+            {etiquetaTipos(empresaActiva, tTexto)}
             {empresaActiva?.puesto ? ` · ${empresaActiva.puesto}` : ""}
           </p>
         </div>
@@ -334,7 +375,7 @@ export default function DashboardShell({
                     isActive ? "text-lux-turquoise" : "text-sky-200/60 group-hover:text-lux-aqua"
                   }`}
                 />
-                <span className="relative truncate">{item.name}</span>
+                <span className="relative truncate">{t(CLAVE_NAV[item.key] ?? "nav.inicio")}</span>
               </Link>
             );
           })}
@@ -348,7 +389,7 @@ export default function DashboardShell({
             className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-sky-100/70 transition-colors hover:bg-rose-500/15 hover:text-white"
           >
             <LogOut size={18} />
-            <span className="text-sm">Cerrar sesión</span>
+            <span className="text-sm">{t("sidebar.cerrar-sesion")}</span>
           </button>
         </div>
       </aside>
@@ -361,22 +402,22 @@ export default function DashboardShell({
               onClick={() => setIsSidebarOpen(true)}
               data-tour="menu-movil"
               className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-lux-ink md:hidden"
-              aria-label="Abrir menú"
+              aria-label={t("sidebar.abrir-menu")}
             >
               <Menu size={22} />
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="truncate font-display text-base font-semibold tracking-tight text-lux-ink md:text-lg">
-                  {empresaActiva?.empresaNombre ?? "Panel de control"}
+                  {empresaActiva?.empresaNombre ?? t("header.panel-control")}
                 </h2>
                 <span className="hidden shrink-0 rounded-full border border-lux-champagne/30 bg-lux-champagne/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-lux-champagne sm:inline-flex">
-                  {etiquetaTipos(empresaActiva)}
+                  {etiquetaTipos(empresaActiva, tTexto)}
                 </span>
               </div>
               {/* Breadcrumb dinámico (Fase 6) */}
               <nav
-                aria-label="Ruta de navegación"
+                aria-label={t("header.ruta-navegacion")}
                 className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400"
               >
                 <Link
@@ -384,13 +425,13 @@ export default function DashboardShell({
                   className="transition-colors hover:text-lux-sea"
                   aria-current={!seccionActual || seccionActual.path === "/dashboard" ? "page" : undefined}
                 >
-                  Inicio
+                  {t("header.inicio")}
                 </Link>
                 {seccionActual && seccionActual.path !== "/dashboard" ? (
                   <>
                     <ChevronRight size={10} className="shrink-0 text-slate-300" />
                     <span className="truncate text-lux-champagne" aria-current="page">
-                      {seccionActual.name}
+                      {t(CLAVE_NAV[seccionActual.key] ?? "nav.inicio")}
                     </span>
                   </>
                 ) : null}
@@ -404,12 +445,12 @@ export default function DashboardShell({
               type="button"
               onClick={() => setSolicitudTour((previo) => previo + 1)}
               data-tour="ayuda-cabecera"
-              aria-label="Abrir la guía interactiva"
-              title="Guía interactiva"
+              aria-label={t("header.abrir-guia")}
+              title={t("header.guia-interactiva")}
               className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-lux-champagne/45 bg-white px-2.5 py-1.5 text-xs font-semibold text-lux-champagne transition-colors hover:border-lux-champagne hover:bg-lux-champagne/10 hover:text-lux-navy md:px-3"
             >
               <Compass size={16} />
-              <span className="hidden sm:inline">Guía interactiva</span>
+              <span className="hidden sm:inline">{t("header.guia-interactiva")}</span>
             </button>
 
             <div className="relative" ref={dropdownRef}>
@@ -417,7 +458,7 @@ export default function DashboardShell({
                 onClick={() => setShowNotifications(!showNotifications)}
                 data-tour="notificaciones"
                 className="relative rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-lux-ink"
-                aria-label="Notificaciones"
+                aria-label={t("header.notificaciones")}
               >
                 <Bell size={19} />
                 {unreadCount > 0 && (
@@ -437,20 +478,20 @@ export default function DashboardShell({
                     className="surface absolute right-0 mt-2 w-[calc(100vw-2rem)] overflow-hidden p-0 shadow-2xl sm:w-80"
                   >
                     <div className="flex items-center justify-between border-b border-slate-900/8 px-3 py-2.5">
-                      <h3 className="text-sm font-semibold text-lux-ink">Notificaciones</h3>
+                      <h3 className="text-sm font-semibold text-lux-ink">{t("header.notificaciones")}</h3>
                       {unreadCount > 0 && (
                         <button
                           onClick={markAllAsRead}
                           className="text-xs font-medium text-lux-sea transition-colors hover:text-lux-navy"
                         >
-                          Marcar leídas
+                          {t("header.marcar-leidas")}
                         </button>
                       )}
                     </div>
                     <div className="custom-scrollbar max-h-80 overflow-y-auto">
                       {notifications.length === 0 ? (
                         <p className="p-6 text-center text-sm text-slate-500">
-                          No tienes notificaciones.
+                          {t("header.sin-notificaciones")}
                         </p>
                       ) : (
                         notifications.map((n) => (

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { asignarTrabajadorReserva, cobrarSaldoManual } from "@/app/actions/operacion";
 import PageHeaderNautico from "../components/PageHeaderNautico";
+import { useIdioma } from "../components/IdiomaProvider";
 import CheckInModal from "@/app/dashboard/components/CheckInModal";
 import ReportarIncidenciaModal from "@/app/dashboard/components/ReportarIncidenciaModal";
 import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
@@ -68,6 +69,17 @@ function colorEstado(estado: string): string {
 }
 
 export default function OperacionPage() {
+  const { t, tTexto } = useIdioma();
+  const etiquetaEstadoOperacion = (estado: string): string => {
+    switch (estado) {
+      case "confirmada": return t("estado.confirmada");
+      case "en_curso": return t("estado.en_curso");
+      case "completada": return t("estado.completada");
+      case "pagada": return t("estado.pagada");
+      case "pendiente_pago": return t("estado.pendiente-pago");
+      default: return tTexto(estado.replace("_", " "));
+    }
+  };
   const supabase = useMemo(() => createClient(), []);
 
   const [fecha, setFecha] = useState(() => fechaHoyISO());
@@ -289,7 +301,7 @@ export default function OperacionPage() {
               type="button"
               onClick={() => setFecha((f) => desplazarFechaISO(f, -1))}
               className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-              aria-label="Día anterior"
+              aria-label={t("operacion.dia-anterior")}
             >
               <ChevronLeft size={18} />
             </button>
@@ -309,7 +321,7 @@ export default function OperacionPage() {
               type="button"
               onClick={() => setFecha((f) => desplazarFechaISO(f, 1))}
               className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-              aria-label="Día siguiente"
+              aria-label={t("operacion.dia-siguiente")}
             >
               <ChevronRight size={18} />
             </button>
@@ -318,7 +330,7 @@ export default function OperacionPage() {
               onClick={() => setFecha(fechaHoyISO())}
               className="h-11 rounded-xl border border-lux-champagne/50 bg-white/10 px-3 text-xs font-bold uppercase tracking-wider text-lux-champagne-soft backdrop-blur-sm transition-colors hover:bg-white/20"
             >
-              Hoy
+              {t("comando.hoy")}
             </button>
             <ToggleVistaItinerario
               vista={vista}
@@ -339,7 +351,7 @@ export default function OperacionPage() {
         <div className="surface card-luxury-hover rounded-xl px-3 py-2.5 flex items-center gap-3">
           <Anchor size={18} className="text-blue-400" />
           <div>
-            <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Salidas</p>
+            <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">{t("comando.salidas")}</p>
             <p className="text-white font-bold">{salidas.length}</p>
           </div>
         </div>
@@ -347,7 +359,7 @@ export default function OperacionPage() {
           <CircleDollarSign size={18} className="text-emerald-400" />
           <div>
             <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
-              Pendiente de cobro
+              {t("comando.pendiente-cobro")}
             </p>
             <p className="text-white font-bold">{formatearEuros(totalPendiente)}</p>
           </div>
@@ -366,17 +378,17 @@ export default function OperacionPage() {
             setVista("lista");
           }}
           tourId="itinerario-operacion"
-          vacio="No hay salidas de la flota en este mes o semana."
+          vacio={t("operacion.sin-salidas-rango")}
         />
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {cargando ? (
           <div className="xl:col-span-2 surface rounded-2xl p-8 text-center text-slate-400">
-            <LoaderCircle className="animate-spin mx-auto mb-2" size={22} /> Cargando salidas...
+            <LoaderCircle className="animate-spin mx-auto mb-2" size={22} /> {t("operacion.cargando-salidas")}
           </div>
         ) : salidas.length === 0 ? (
           <div className="xl:col-span-2 surface rounded-2xl p-8 text-center text-slate-400">
-            No hay salidas para el {fecha}.
+            {t("operacion.sin-salidas-dia")} {fecha}.
           </div>
         ) : (
           salidas.map((salida) => {
@@ -403,13 +415,13 @@ export default function OperacionPage() {
                   <span
                     className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${colorEstado(salida.estado)}`}
                   >
-                    {salida.estado.replace('_', ' ')}
+                    {etiquetaEstadoOperacion(salida.estado)}
                   </span>
                 </div>
 
                 <div className="flex items-center gap-2 text-sm">
                   <Anchor size={16} className="text-blue-400 shrink-0" />
-                  <span className="text-white font-semibold">{salida.barco_nombre ?? 'Barco'}</span>
+                  <span className="text-white font-semibold">{salida.barco_nombre ?? t("comun.barco")}</span>
                   {salida.barco_empresa && (
                     <span className="text-slate-500 text-xs">· {salida.barco_empresa}</span>
                   )}
@@ -418,42 +430,42 @@ export default function OperacionPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   <div className="surface rounded-xl p-3">
                     <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
-                      Titular
+                      {t("operacion.titular")}
                     </p>
-                    <p className="text-white font-medium mt-1">{salida.titular ?? 'Sin titular'}</p>
+                    <p className="text-white font-medium mt-1">{salida.titular ?? t("operacion.sin-titular")}</p>
                   </div>
                   <div className="surface rounded-xl p-3">
                     <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
-                      <Users size={12} /> Pasajeros
+                      <Users size={12} /> {t("operacion.pasajeros")}
                     </p>
                     <p className="text-white font-medium mt-1">{salida.pasajeros ?? 0}</p>
                   </div>
                   <div className="surface rounded-xl p-3 sm:col-span-2">
                     <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
-                      <Coins size={12} /> Extras
+                      <Coins size={12} /> {t("operacion.extras")}
                     </p>
-                    <p className="text-white font-medium mt-1">{salida.extras ?? 'Sin extras'}</p>
+                    <p className="text-white font-medium mt-1">{salida.extras ?? t("operacion.sin-extras")}</p>
                   </div>
                 </div>
 
                 <div className="surface rounded-xl p-3 text-sm space-y-1">
                   <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
-                    Equipo asignado
+                    {t("operacion.equipo-asignado")}
                   </p>
                   <p className="text-white">
-                    <span className="text-slate-400">Capitán:</span>{' '}
-                    {salida.capitan ?? 'Sin asignar'}
+                    <span className="text-slate-400">{t("operacion.capitan")}:</span>{' '}
+                    {salida.capitan ?? t("operacion.sin-asignar")}
                   </p>
                   <p className="text-white">
-                    <span className="text-slate-400">Tripulación:</span>{' '}
-                    {salida.tripulacion ?? 'Sin asignar'}
+                    <span className="text-slate-400">{t("operacion.tripulacion")}:</span>{' '}
+                    {salida.tripulacion ?? t("operacion.sin-asignar")}
                   </p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 surface rounded-xl p-3">
                   <div>
                     <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">
-                      Pendiente de cobro
+                      {t("comando.pendiente-cobro")}
                     </p>
                     <p className="text-xl font-bold text-emerald-400">{formatearEuros(pendiente)}</p>
                   </div>
@@ -483,20 +495,20 @@ export default function OperacionPage() {
                     onClick={() => setCheckIn(salida)}
                     className="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2"
                   >
-                    <Check size={16} /> Check-in y firma de contrato
+                    <Check size={16} /> {t("operacion.check-in")}
                   </button>
                   <button
                     type="button"
                     onClick={() => setIncidenciaPara(salida)}
                     className="bg-amber-500/15 text-amber-200 border border-amber-500/30 hover:bg-amber-500 hover:text-[#0f172a] font-semibold py-2.5 rounded-xl transition-colors flex items-center justify-center gap-2"
                   >
-                    <AlertTriangle size={16} /> Reportar incidencia
+                    <AlertTriangle size={16} /> {t("operacion.reportar-incidencia")}
                   </button>
                 </div>
 
                 <div className="pt-3 border-t border-white/10 space-y-2">
                   <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
-                    <UserPlus size={12} /> Asignar trabajador
+                    <UserPlus size={12} /> {t("operacion.asignar-trabajador")}
                   </p>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <select
@@ -506,7 +518,7 @@ export default function OperacionPage() {
                       }
                       className="flex-1 bg-[#0b1120] text-white px-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500"
                     >
-                      <option value="">Elige trabajador</option>
+                      <option value="">{t("operacion.elige-trabajador")}</option>
                       {trabajadores.map((trabajador) => (
                         <option key={trabajador.id} value={trabajador.id}>
                           {trabajador.nombre}
@@ -540,7 +552,7 @@ export default function OperacionPage() {
                       ) : (
                         <UserPlus size={14} />
                       )}
-                      Asignar
+                      {t("operacion.asignar")}
                     </button>
                   </div>
                 </div>
@@ -554,8 +566,8 @@ export default function OperacionPage() {
       {checkIn && (
         <CheckInModal
           reservaId={checkIn.reserva_id}
-          titulo={`${checkIn.barco_nombre ?? 'Barco'} · ${formatearFranja(checkIn)} · ${
-            checkIn.titular ?? 'Sin titular'
+          titulo={`${checkIn.barco_nombre ?? t("comun.barco")} · ${formatearFranja(checkIn)} · ${
+            checkIn.titular ?? t("operacion.sin-titular")
           }`}
           onClose={() => setCheckIn(null)}
           onDone={() => void cargarSalidas()}
@@ -565,9 +577,9 @@ export default function OperacionPage() {
       {incidenciaPara && (
         <ReportarIncidenciaModal
           reservaId={incidenciaPara.reserva_id}
-          titulo={`${incidenciaPara.barco_nombre ?? 'Barco'} · ${formatearFranja(
+          titulo={`${incidenciaPara.barco_nombre ?? t("comun.barco")} · ${formatearFranja(
             incidenciaPara
-          )} · ${incidenciaPara.titular ?? 'Sin titular'}`}
+          )} · ${incidenciaPara.titular ?? t("operacion.sin-titular")}`}
           onClose={() => setIncidenciaPara(null)}
           onDone={() => {
             toast.success('Incidencia reportada: agencia y armador han sido avisados.');

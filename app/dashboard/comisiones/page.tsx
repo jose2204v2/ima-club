@@ -30,6 +30,7 @@ import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { fechaHoyISO, formatearEuros } from "@/utils/operacion";
 import type { ContextoSesion } from "@/utils/sesion";
 import PageHeaderNautico from "../components/PageHeaderNautico";
+import { useIdioma } from "../components/IdiomaProvider";
 import { StaggerGrid, StaggerItem, InteractiveCard } from "../components/MotionPrimitives";
 
 /**
@@ -82,11 +83,12 @@ const MESES = [
   "diciembre",
 ];
 
-function etiquetaMes(clave: string): string {
+function etiquetaMes(clave: string, tTextoLocal?: (textoEs: string) => string): string {
   const [anio, mes] = clave.split("-");
   const indice = Number(mes) - 1;
   if (!anio || indice < 0 || indice > 11) return clave;
-  return `${MESES[indice]} ${anio}`;
+  const nombreMesEs = MESES[indice];
+  return `${tTextoLocal ? tTextoLocal(nombreMesEs) : nombreMesEs} ${anio}`;
 }
 
 function claveMes(fecha: string | null): string {
@@ -124,22 +126,6 @@ function colorEstado(estado: string): string {
   }
 }
 
-function etiquetaEstado(estado: string): string {
-  switch (estado) {
-    case "pagada_armador":
-      return "Pagada por el armador";
-    case "pagada":
-    case "confirmada":
-      return "Recibida";
-    case "anulada":
-      return "Anulada";
-    case "pendiente":
-      return "Pendiente";
-    default:
-      return estado;
-  }
-}
-
 /** Importe de la comisión ignorando las anuladas. */
 const importeDe = (fila: LedgerRow): number =>
   fila.estado === "anulada" ? 0 : Number(fila.commission_amount ?? 0);
@@ -158,6 +144,17 @@ function estadoDelMes(filas: LedgerRow[]): EstadoMes {
 }
 
 export default function ComisionesPage() {
+  const { t, tTexto } = useIdioma();
+  const etiquetaEstadoComision = (estado: string): string => {
+    switch (estado) {
+      case "pagada_armador": return t("estado.pagada-armador");
+      case "pagada":
+      case "confirmada": return t("estado.recibida");
+      case "anulada": return t("estado.anulada");
+      case "pendiente": return t("estado.pendiente");
+      default: return estado;
+    }
+  };
   const supabase = useMemo(() => createClient(), []);
 
   const [contexto, setContexto] = useState<ContextoSesion | null>(null);
@@ -264,7 +261,7 @@ export default function ComisionesPage() {
           .sort((a, b) => b[0].localeCompare(a[0]))
           .map(([clave, filasMes]) => ({
             clave,
-            etiqueta: clave === "sin-fecha" ? "Sin fecha de charter" : etiquetaMes(clave),
+            etiqueta: clave === "sin-fecha" ? t("comisiones.sin-fecha-charter") : etiquetaMes(clave, tTexto),
             filas: filasMes,
             total: filasMes.reduce((total, fila) => total + importeDe(fila), 0),
             totalPendiente: filasMes
@@ -292,7 +289,7 @@ export default function ComisionesPage() {
         };
       })
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
-  }, [visibles]);
+  }, [visibles, t, tTexto]);
 
   const totalPendiente = bloques.reduce((total, bloque) => total + bloque.totalPendiente, 0);
   const totalLiquidado = bloques.reduce((total, bloque) => total + bloque.totalLiquidado, 0);
@@ -333,7 +330,7 @@ export default function ComisionesPage() {
     }
 
     toast.success(
-      `Liquidación registrada: ${resultado.data.actualizadas} comisión(es). La agencia debe confirmar la recepción.`
+      `${t("comisiones.toast-liquidada")} ${resultado.data.actualizadas} ${t("comisiones.toast-liquidada-sufijo")}`
     );
     cerrarFormulario();
     await cargar();
@@ -354,7 +351,7 @@ export default function ComisionesPage() {
       return;
     }
 
-    toast.success(`Cobro declarado: ${resultado.data.actualizadas} comisión(es). Ya puedes confirmarlas.`);
+    toast.success(`${t("comisiones.toast-cobro")} ${resultado.data.actualizadas} ${t("comisiones.toast-cobro-sufijo")}`);
     cerrarFormulario();
     await cargar();
   };
@@ -370,14 +367,14 @@ export default function ComisionesPage() {
       return;
     }
 
-    toast.success(`Recepción confirmada: ${resultado.data.actualizadas} comisión(es).`);
+    toast.success(`${t("comisiones.toast-recepcion")} ${resultado.data.actualizadas} ${t("comisiones.comision-es")}.`);
     await cargar();
   };
 
   const guardarAbono = async (comisionId: string, usarTotal: boolean, totalPendiente: number) => {
     const monto = usarTotal ? totalPendiente : Number(importeAbono.replace(",", "."));
     if (!Number.isFinite(monto) || monto <= 0) {
-      toast.error("Indica un importe mayor que cero.");
+      toast.error(t("comisiones.toast-importe-cero"));
       return;
     }
     setProcesando(comisionId);
@@ -388,7 +385,7 @@ export default function ComisionesPage() {
     setProcesando(null);
     if (!resultado.ok) { toast.error(resultado.error); return; }
     toast.success(
-      `Abono registrado: ${formatearEuros(resultado.data.montoPagado)} pagado · ${formatearEuros(resultado.data.pendiente)} pendiente.`
+      `${t("comisiones.toast-abono")} ${formatearEuros(resultado.data.montoPagado)} ${t("comisiones.pagado")} · ${formatearEuros(resultado.data.pendiente)} ${t("comisiones.pendiente")}.`
     );
     setAbonoPara(null); setImporteAbono(""); setRefAbono("");
     await cargar();
@@ -420,35 +417,34 @@ export default function ComisionesPage() {
         <StaggerItem className="h-full">
           <InteractiveCard className="card-luxury flex h-full flex-col rounded-2xl p-5">
             <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-              {esAgencia && !esArmador ? "Pendiente de cobrar" : "Pendiente de pagar"}
+              {esAgencia && !esArmador ? t("comisiones.pendiente-cobrar") : t("comisiones.pendiente-pagar")}
             </p>
             <p className="mt-1 text-2xl font-bold text-amber-600">
               {formatearEuros(totalPendiente)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">{lineasPendientes} comisión(es)</p>
+            <p className="mt-1 text-xs text-slate-500">{lineasPendientes} {t("comisiones.comision-es")}</p>
           </InteractiveCard>
         </StaggerItem>
         <StaggerItem className="h-full">
           <InteractiveCard className="card-luxury flex h-full flex-col rounded-2xl p-5">
             <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-              Liquidadas
+              {t("comisiones.liquidadas")}
             </p>
             <p className="mt-1 text-2xl font-bold text-emerald-600">
               {formatearEuros(totalLiquidado)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Histórico confirmado por la agencia</p>
+            <p className="mt-1 text-xs text-slate-500">{t("comisiones.historico")}</p>
           </InteractiveCard>
         </StaggerItem>
       </StaggerGrid>
 
       {cargando ? (
         <div className="surface rounded-2xl p-8 text-center text-slate-500">
-          <LoaderCircle className="mx-auto mb-2 animate-spin" size={22} /> Cargando comisiones…
+          <LoaderCircle className="mx-auto mb-2 animate-spin" size={22} /> {t("comisiones.cargando")}
         </div>
       ) : bloques.length === 0 ? (
         <div className="surface rounded-2xl p-8 text-center text-slate-500">
-          No hay comisiones registradas para esta empresa. Se generan solas al confirmarse el pago de
-          una reserva.
+          {t("comisiones.sin-comisiones")}
         </div>
       ) : (
         <div className="space-y-6">
@@ -464,23 +460,23 @@ export default function ComisionesPage() {
                       {bloque.nombre.trim().charAt(0).toUpperCase() || "A"}
                     </span>
                     <div>
-                      <p className="lux-eyebrow text-lux-champagne">Cuenta independiente</p>
+                      <p className="lux-eyebrow text-lux-champagne">{t("comisiones.cuenta-independiente")}</p>
                       <h2 className="font-display text-lg font-semibold tracking-tight text-lux-ink md:text-xl">
-                        Cuenta con {bloque.nombre}
+                        {t("comisiones.cuenta-con")} {bloque.nombre}
                       </h2>
                       <p className="text-[11px] text-slate-500">
-                        {bloque.meses.length} mes(es) ·{" "}
+                        {bloque.meses.length} {t("comisiones.meses")} ·{" "}
                         {bloque.meses.reduce((total, mes) => total + mes.filas.length, 0)}{" "}
-                        comisión(es)
+                        {t("comisiones.comision-es")}
                       </p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <span className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700">
-                      Pendiente {formatearEuros(bloque.totalPendiente)}
+                      {t("comisiones.pendiente")} {formatearEuros(bloque.totalPendiente)}
                     </span>
                     <span className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700">
-                      Liquidado {formatearEuros(bloque.totalLiquidado)}
+                      {t("comisiones.liquidado")} {formatearEuros(bloque.totalLiquidado)}
                     </span>
                   </div>
                 </header>
@@ -515,13 +511,13 @@ export default function ComisionesPage() {
                                 {mes.etiqueta}
                               </span>
                               <span className="block text-[11px] text-slate-500">
-                                {mes.filas.length} comisión(es) · {formatearEuros(mes.total)}
+                                {mes.filas.length} {t("comisiones.comision-es")} · {formatearEuros(mes.total)}
                               </span>
                             </span>
                           </button>
 
                           <span className={`badge-lux ${colorEstado(mes.estado)}`}>
-                            {etiquetaEstado(mes.estado)}
+                            {etiquetaEstadoComision(mes.estado)}
                           </span>
                         </div>
 
@@ -536,7 +532,7 @@ export default function ComisionesPage() {
                                   }
                                   className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-500"
                                 >
-                                  <Check size={14} /> Liquidar mes (
+                                  <Check size={14} /> {t("comisiones.liquidar-mes")} (
                                   {formatearEuros(mes.totalPendiente)})
                                 </button>
                               ) : null}
@@ -549,7 +545,7 @@ export default function ComisionesPage() {
                                   }
                                   className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/20"
                                 >
-                                  <HandCoins size={14} /> Declarar cobro del armador
+                                  <HandCoins size={14} /> {t("comisiones.declarar-cobro")}
                                 </button>
                               ) : null}
 
@@ -565,7 +561,7 @@ export default function ComisionesPage() {
                                   ) : (
                                     <Check size={14} />
                                   )}
-                                  Confirmar recepción ({mes.idsDeclaradas.length})
+                                  {t("comisiones.confirmar-recepcion")} ({mes.idsDeclaradas.length})
                                 </button>
                               ) : null}
                             </div>
@@ -575,8 +571,8 @@ export default function ComisionesPage() {
                               <div className="rounded-xl border border-slate-900/10 bg-lux-ivory/70 p-3">
                                 <p className="mb-2 text-[11px] font-semibold text-slate-600">
                                   {armadorActivo
-                                    ? "Registra la fecha y la referencia de la transferencia al agente."
-                                    : "Declara cuándo te pagó el armador lo debido."}
+                                    ? t("comisiones.registra-fecha-liquidar")
+                                    : t("comisiones.declara-cuando")}
                                 </p>
                                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                   <input
@@ -587,7 +583,7 @@ export default function ComisionesPage() {
                                   />
                                   <input
                                     type="text"
-                                    placeholder="Referencia (transferencia, Bizum…)"
+                                    placeholder={t("comisiones.referencia-placeholder")}
                                     value={referencia}
                                     onChange={(evento) => setReferencia(evento.target.value)}
                                     className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea"
@@ -611,15 +607,15 @@ export default function ComisionesPage() {
                                       <Check size={14} />
                                     )}
                                     {armadorActivo
-                                      ? `Liquidar ${idsAccion.length} comisión(es)`
-                                      : `Declarar ${idsAccion.length} comisión(es)`}
+                                      ? `${t("comisiones.liquidar-estas")} ${idsAccion.length}`
+                                      : `${t("comisiones.declarar-estas")} ${idsAccion.length}`}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={cerrarFormulario}
                                     className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-xs font-semibold text-slate-600"
                                   >
-                                    Cancelar
+                                    {t("boton.cancelar")}
                                   </button>
                                 </div>
                               </div>
@@ -636,7 +632,7 @@ export default function ComisionesPage() {
                                     <div className="min-w-0">
                                       <p className="flex items-center gap-1.5 text-sm font-semibold text-lux-ink">
                                         <Anchor size={13} className="text-lux-sea" />{" "}
-                                        {fila.barco_nombre ?? "Barco"}
+                                        {fila.barco_nombre ?? t("comun.barco")}
                                       </p>
                                       <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
                                         <span className="inline-flex items-center gap-1">
@@ -648,12 +644,12 @@ export default function ComisionesPage() {
                                         </span>
                                         <span className="inline-flex items-center gap-1">
                                           <Users size={11} />{" "}
-                                          {fila.cliente_nombre ?? "Cliente de la agencia"}
+                                          {fila.cliente_nombre ?? t("comisiones.cliente-agencia")}
                                         </span>
                                       </p>
                                     </div>
                                     <span className={`badge-lux ${colorEstado(fila.estado)}`}>
-                                      {etiquetaEstado(fila.estado)}
+                                      {etiquetaEstadoComision(fila.estado)}
                                     </span>
                                   </div>
 
@@ -661,7 +657,7 @@ export default function ComisionesPage() {
                                   <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
                                     <div className="rounded-lg border border-slate-900/8 bg-white px-2 py-1.5">
                                       <p className="text-[9px] font-bold uppercase text-slate-400">
-                                        Base
+                                        {t("comisiones.base")}
                                       </p>
                                       <p className="text-lux-ink">
                                         {formatearEuros(Number(fila.base_amount ?? 0))}
@@ -677,7 +673,7 @@ export default function ComisionesPage() {
                                     </div>
                                     <div className="rounded-lg border border-slate-900/8 bg-white px-2 py-1.5">
                                       <p className="text-[9px] font-bold uppercase text-slate-400">
-                                        Importe
+                                        {t("comisiones.importe")}
                                       </p>
                                       <p className="font-semibold text-emerald-600">
                                         {formatearEuros(Number(fila.commission_amount ?? 0))}
@@ -685,7 +681,7 @@ export default function ComisionesPage() {
                                     </div>
                                     <div className="rounded-lg border border-slate-900/8 bg-white px-2 py-1.5">
                                       <p className="text-[9px] font-bold uppercase text-slate-400">
-                                        Pago
+                                        {t("comisiones.pago")}
                                       </p>
                                       <p className="text-lux-ink">
                                         {fila.pagada_el ? fechaHoraLegible(fila.pagada_el) : "—"}
@@ -697,12 +693,12 @@ export default function ComisionesPage() {
                                     <Receipt size={11} />
                                     {fila.referencia
                                       ? `Ref. ${fila.referencia}`
-                                      : "Sin referencia de pago"}
+                                      : t("comisiones.sin-referencia")}
                                     {fila.confirmada_el
-                                      ? ` · confirmada el ${fechaHoraLegible(fila.confirmada_el)}`
+                                      ? ` · ${t("comisiones.confirmada-el")} ${fechaHoraLegible(fila.confirmada_el)}`
                                       : ""}
                                     {fila.declarada_por_agencia
-                                      ? " · declarada por la agencia"
+                                      ? ` · ${t("comisiones.declarada-agencia")}`
                                       : ""}
                                   </p>
 
@@ -714,7 +710,7 @@ export default function ComisionesPage() {
                                       }
                                       className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20"
                                     >
-                                      <Check size={12} /> Liquidar esta comisión
+                                      <Check size={12} /> {t("comisiones.liquidar-esta")}
                                     </button>
                                   ) : null}
 
@@ -729,9 +725,9 @@ export default function ComisionesPage() {
                                       <div className="mt-3 space-y-2">
                                         <div>
                                           <div className="flex flex-wrap justify-between gap-1 text-[11px] font-semibold">
-                                            <span className="text-slate-600">{armadorActivo ? "Pagado" : "Recibido"}: {formatearEuros(pagadoFila)}</span>
-                                            <span className="text-amber-700">Pendiente: {formatearEuros(pendienteFila)}</span>
-                                            <span className="text-slate-500">Total: {formatearEuros(totalFila)}</span>
+                                            <span className="text-slate-600">{armadorActivo ? t("comisiones.pagado") : t("comisiones.recibido")}: {formatearEuros(pagadoFila)}</span>
+                                            <span className="text-amber-700">{t("comisiones.pendiente")}: {formatearEuros(pendienteFila)}</span>
+                                            <span className="text-slate-500">{t("comisiones.total")}: {formatearEuros(totalFila)}</span>
                                           </div>
                                           <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-200">
                                             <div className="h-full rounded-full bg-gradient-to-r from-lux-sea to-lux-turquoise transition-all duration-500" style={{ width: `${pct}%` }} />
@@ -741,39 +737,39 @@ export default function ComisionesPage() {
                                           abonoPara === fila.comision_id ? (
                                             <div className="rounded-lg border border-slate-900/10 bg-white p-3">
                                               <p className="mb-2 text-[11px] font-semibold text-slate-600">
-                                                {armadorActivo ? "Registra un pago parcial o el total pendiente." : "Declara cuánto has recibido (parcial o total)."}
+                                                {armadorActivo ? t("comisiones.registra-parcial") : t("comisiones.declara-recibido")}
                                               </p>
                                               <div className="flex flex-wrap gap-1.5">
                                                 <button type="button" onClick={() => void guardarAbono(fila.comision_id, true, pendienteFila)} disabled={procesando === fila.comision_id} className="inline-flex min-h-9 items-center rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50">
-                                                  Total pendiente · {formatearEuros(pendienteFila)}
+                                                  {t("comisiones.total-pendiente")} · {formatearEuros(pendienteFila)}
                                                 </button>
-                                                <button type="button" onClick={() => setAbonoPara(null)} className="inline-flex min-h-9 items-center rounded-lg border border-slate-900/12 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600">Cancelar</button>
+                                                <button type="button" onClick={() => setAbonoPara(null)} className="inline-flex min-h-9 items-center rounded-lg border border-slate-900/12 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-600">{t("boton.cancelar")}</button>
                                               </div>
                                               <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                                <input type="number" min="0" step="0.01" placeholder="Importe parcial (€)" value={importeAbono} onChange={(e) => setImporteAbono(e.target.value)} className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea" />
-                                                <input type="text" placeholder="Referencia (transferencia…)" value={refAbono} onChange={(e) => setRefAbono(e.target.value)} className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea" />
+                                                <input type="number" min="0" step="0.01" placeholder={t("comisiones.importe-parcial")} value={importeAbono} onChange={(e) => setImporteAbono(e.target.value)} className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea" />
+                                                <input type="text" placeholder={t("comisiones.referencia-corta")} value={refAbono} onChange={(e) => setRefAbono(e.target.value)} className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea" />
                                               </div>
                                               <button type="button" onClick={() => void guardarAbono(fila.comision_id, false, pendienteFila)} disabled={procesando === fila.comision_id} className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
-                                                {procesando === fila.comision_id ? "Guardando…" : "Registrar abono parcial"}
+                                                {procesando === fila.comision_id ? t("comisiones.guardando") : t("comisiones.registrar-abono")}
                                               </button>
                                             </div>
                                           ) : (
                                             <button type="button" onClick={() => { setAbonoPara(fila.comision_id); setImporteAbono(""); setRefAbono(""); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20">
-                                              <Check size={12} /> Registrar pago / abono
+                                              <Check size={12} /> {t("comisiones.registrar-pago-abono")}
                                             </button>
                                           )
                                         ) : null}
                                         <button type="button" onClick={() => setHistorialAbierto((prev) => ({ ...prev, [fila.comision_id]: !historialAbierto[fila.comision_id] }))} aria-expanded={historialAbierto[fila.comision_id] ?? false} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:border-lux-sea/40 hover:text-lux-ink">
                                           {historialAbierto[fila.comision_id] ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-                                          Historial de abonos y movimientos ({(abonosPorComision[fila.comision_id] ?? []).length})
+                                          {t("comisiones.historial-abonos")} ({(abonosPorComision[fila.comision_id] ?? []).length})
                                         </button>
                                         {historialAbierto[fila.comision_id] ? (
                                           <div className="space-y-1.5 rounded-lg border border-slate-900/8 bg-white p-2.5">
                                             {(abonosPorComision[fila.comision_id] ?? []).length === 0 ? (
-                                              <p className="text-[11px] text-slate-500">Sin abonos registrados todavía.</p>
+                                              <p className="text-[11px] text-slate-500">{t("comisiones.sin-abonos")}</p>
                                             ) : (abonosPorComision[fila.comision_id] ?? []).map((abono) => (
                                               <p key={abono.id} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                                                <span><strong className="text-lux-ink">{formatearEuros(abono.monto)}</strong>{" · "}{abono.rol_actor === "armador" ? "Armador" : "Agencia"}{abono.referencia ? ` · ${abono.referencia}` : ""}</span>
+                                                <span><strong className="text-lux-ink">{formatearEuros(abono.monto)}</strong>{" · "}{abono.rol_actor === "armador" ? t("comisiones.armador") : t("comisiones.agencia")}{abono.referencia ? ` · ${abono.referencia}` : ""}</span>
                                                 <span className="text-slate-400">{fechaHoraLegible(abono.created_at)}</span>
                                               </p>
                                             ))}
@@ -788,8 +784,7 @@ export default function ComisionesPage() {
 
                             {mes.estado === "pagada_armador" && !armadorActivo ? (
                               <p className="flex items-center gap-1.5 rounded-lg border border-blue-500/20 bg-blue-500/5 px-3 py-2 text-[11px] text-blue-700">
-                                <AlertTriangle size={12} /> El armador ya declaró el pago de este mes:
-                                confirma la recepción cuando lo tengas en cuenta.
+                                <AlertTriangle size={12} /> {t("comisiones.armador-ya-declaro")}
                               </p>
                             ) : null}
                           </div>
@@ -804,7 +799,7 @@ export default function ComisionesPage() {
         </div>
       )}
 
-      <HistorialMovimientos limite={50} titulo="Historial Unificado de Movimientos" />
+      <HistorialMovimientos limite={50} titulo={t("comisiones.historial-unificado")} />
     </div>
   );
 }

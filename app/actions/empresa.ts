@@ -246,6 +246,30 @@ export async function actualizarAvatarPerfil(
   return { ok: true, data: { avatarUrl } };
 }
 
+/**
+ * Guarda el idioma del usuario autenticado (Fase 12).
+ */
+export async function guardarIdiomaUsuario(
+  idioma: 'es' | 'en'
+): Promise<ResultadoAccion<{ idioma: 'es' | 'en' }>> {
+  const parsed = z.enum(['es', 'en']).safeParse(idioma);
+  if (!parsed.success) return { ok: false, error: 'Idioma inválido.' };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('usuarios')
+    .update({ idioma: parsed.data })
+    .eq('id', contexto.usuarioId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard', 'layout');
+  return { ok: true, data: { idioma: parsed.data } };
+}
+
 const tramoSchema = z.object({
   diasAntes: z.number().int().min(0, 'Los días no pueden ser negativos').max(365),
   porcentaje: z.number().min(0).max(100),

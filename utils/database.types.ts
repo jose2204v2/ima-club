@@ -2024,6 +2024,7 @@ export type Database = {
           locale: string
           updated_at: string
           avatar_url: string | null
+          idioma: string
         }
         Insert: {
           id?: string
@@ -2037,6 +2038,7 @@ export type Database = {
           locale?: string
           updated_at?: string
           avatar_url?: string | null
+          idioma?: string
         }
         Update: {
           id?: string
@@ -2050,6 +2052,7 @@ export type Database = {
           locale?: string
           updated_at?: string
           avatar_url?: string | null
+          idioma?: string
         }
         Relationships: []
       }

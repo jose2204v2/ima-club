@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import PageHeaderNautico from "../components/PageHeaderNautico";
+import { useIdioma } from "../components/IdiomaProvider";
 import { AnimatedRow, AnimatedTableBody } from "../components/MotionPrimitives";
 import {
   ETIQUETA_RESOLUCION_INCIDENCIA,
@@ -100,6 +101,7 @@ const colorResolucion = (resolucion: string): string => {
 };
 
 export default function ClientsPage() {
+  const { t } = useIdioma();
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -299,7 +301,7 @@ export default function ClientsPage() {
         icono={Users}
         acciones={
           <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
-            <UserPlus size={18} /> Añadir Cliente
+            <UserPlus size={18} /> {t("boton.anadir-cliente")}
           </button>
         }
       />
@@ -311,18 +313,18 @@ export default function ClientsPage() {
           <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-3 py-3 font-medium">Nombre Completo</th>
-                <th className="px-3 py-3 font-medium">Email</th>
-                <th className="px-3 py-3 font-medium">Teléfono</th>
-                <th className="px-3 py-3 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">{t("comun.nombre-completo")}</th>
+                <th className="px-3 py-3 font-medium">{t("comun.email")}</th>
+                <th className="px-3 py-3 font-medium">{t("comun.telefono")}</th>
+                <th className="px-3 py-3 font-medium text-right">{t("comunes.acciones")}</th>
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
             <AnimatedTableBody className="divide-y divide-white/5">
               {loading ? (
-                <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-400">Cargando clientes...</td></tr>
+                <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-400">{t("comun.cargando-clientes")}</td></tr>
               ) : clients.length === 0 ? (
-                <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-400">No hay clientes registrados.</td></tr>
+                <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-400">{t("comun.sin-clientes")}</td></tr>
               ) : (
                 <AnimatePresence>
                   {clients.map((c) => (
@@ -330,7 +332,7 @@ export default function ClientsPage() {
                       key={c.id} 
                       className="hover:bg-white/5 transition-colors group"
                     >
-                      <td data-label="Cliente" className="px-3 py-3 font-medium text-white flex items-center gap-2">
+                      <td data-label={t("comun.cliente")} className="px-3 py-3 font-medium text-white flex items-center gap-2">
                         <Users size={16} className="shrink-0 text-blue-400" />
                         <span className="min-w-0">
                           <span className="block truncate">{c.nombre} {c.apellidos}</span>
@@ -350,35 +352,35 @@ export default function ClientsPage() {
                             ) : null}
                             {(reservasPorCliente[c.id]?.length ?? 0) >= 2 ? (
                               <span className="inline-flex items-center gap-1 rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lux-champagne">
-                                <Repeat size={9} /> Cliente recurrente (
-                                {reservasPorCliente[c.id].length} reservas)
+                                <Repeat size={9} /> {t("clientes.recurrente")} (
+                                {reservasPorCliente[c.id].length} {t("clientes.reservas-plural")})
                               </span>
                             ) : null}
                             {(incidenciasPorCliente[c.id]?.length ?? 0) > 0 ? (
                               <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-600">
                                 <AlertTriangle size={9} />{" "}
-                                {incidenciasPorCliente[c.id].length} contratiempo(s)
+                                {incidenciasPorCliente[c.id].length} {t("clientes.contratiempos-count")}
                               </span>
                             ) : null}
                           </span>
                         </span>
                       </td>
-                      <td data-label="Email" className="px-3 py-3 text-slate-300">
+                      <td data-label={t("comun.email")} className="px-3 py-3 text-slate-300">
                         <span className="cell-truncate" title={c.email ?? undefined}>{c.email || "—"}</span>
                       </td>
-                      <td data-label="Teléfono" className="px-3 py-3 text-slate-300">{c.phone || "—"}</td>
-                      <td data-label="Acciones" className="px-3 py-3 text-right opacity-80 group-hover:opacity-100 transition-opacity">
+                      <td data-label={t("comun.telefono")} className="px-3 py-3 text-slate-300">{c.phone || "—"}</td>
+                      <td data-label={t("comunes.acciones")} className="px-3 py-3 text-right opacity-80 group-hover:opacity-100 transition-opacity">
                         <button 
                           onClick={() => setDetalleCliente(c)}
                           className="text-amber-600 hover:text-amber-700 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors"
-                          title="Historial de reservas y contratiempos"
+                          title={t("clientes.historial")}
                         >
                           <History size={16} />
                         </button>
                         <button 
                           onClick={() => openEditModal(c)}
                           className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors"
-                          title="Editar Cliente"
+                          title={t("clientes.editar")}
                         >
                           <Pencil size={16} />
                         </button>
@@ -398,27 +400,27 @@ export default function ClientsPage() {
           <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#0f172a]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex justify-between items-center p-6 border-b border-white/10 shrink-0">
               <h2 className="text-xl font-bold text-white">
-                {editingId ? "Editar Cliente" : "Añadir Nuevo Cliente"}
+                {editingId ? t("clientes.editar") : t("clientes.anadir-nuevo")}
               </h2>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
             </div>
             <form onSubmit={handleSaveClient} className="p-6 space-y-4 overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1">Nombre</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">{t("clientes.nombre")}</label>
                   <input type="text" required value={firstName} onChange={(e) => setFirstName(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1">Apellido</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">{t("clientes.apellido")}</label>
                   <input type="text" required value={lastName} onChange={(e) => setLastName(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">Email</label>
+                <label className="block text-sm font-medium text-slate-300 mb-1">{t("comun.email")}</label>
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">Teléfono</label>
+                <label className="block text-sm font-medium text-slate-300 mb-1">{t("comun.telefono")}</label>
                 <div className="flex gap-2">
                   <select
                     aria-label="Prefijo internacional"
@@ -444,13 +446,13 @@ export default function ClientsPage() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1">¿Cómo nos conoció?</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">{t("leads.como-conocio")}</label>
                   <select
                     value={proveniencia}
                     onChange={(e) => setProveniencia(e.target.value)}
                     className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors"
                   >
-                    <option value="" className="bg-slate-800">Sin dato</option>
+                    <option value="" className="bg-slate-800">{t("comun.sin-dato")}</option>
                     {PROVENIENCIAS.map((opcion) => (
                       <option key={opcion.valor} value={opcion.valor} className="bg-slate-800">
                         {opcion.etiqueta}
@@ -459,7 +461,7 @@ export default function ClientsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1">Referido por</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">{t("leads.referido-por")}</label>
                   <input
                     type="text"
                     value={referidoPor}
@@ -473,7 +475,7 @@ export default function ClientsPage() {
 
               {requiereDetalleProveniencia(proveniencia) && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1">Detalle del canal «Otro»</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">{t("leads.detalle-otro")}</label>
                   <input
                     type="text"
                     value={provenienciaDetalle}
@@ -486,9 +488,9 @@ export default function ClientsPage() {
               )}
 
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>
+                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">{t("boton.cancelar")}</button>
                 <button type="submit" disabled={saving} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all disabled:opacity-50 order-1 sm:order-2">
-                  {saving ? "Guardando..." : (editingId ? "Actualizar Cliente" : "Guardar Cliente")}
+                  {saving ? t("boton.guardar") + "..." : (editingId ? t("clientes.actualizar") : t("clientes.guardar-cliente"))}
                 </button>
               </div>
             </form>
@@ -503,7 +505,7 @@ export default function ClientsPage() {
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/10 p-5">
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                  Historial del cliente
+                  {t("clientes.historial-cliente")}
                 </p>
                 <h2 className="mt-1 truncate font-display text-xl font-bold text-white">
                   {detalleCliente.nombre} {detalleCliente.apellidos}
@@ -511,18 +513,18 @@ export default function ClientsPage() {
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {(reservasPorCliente[detalleCliente.id]?.length ?? 0) >= 2 ? (
                     <span className="inline-flex items-center gap-1 rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lux-champagne">
-                      <Repeat size={9} /> Cliente recurrente (
-                      {reservasPorCliente[detalleCliente.id].length} reservas)
+                      <Repeat size={9} /> {t("clientes.recurrente")} (
+                      {reservasPorCliente[detalleCliente.id].length} {t("clientes.reservas-plural")})
                     </span>
                   ) : (
                     <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-300">
-                      {reservasPorCliente[detalleCliente.id]?.length ?? 0} reserva(s)
+                      {reservasPorCliente[detalleCliente.id]?.length ?? 0} {t("clientes.reserva-count")}
                     </span>
                   )}
                   {(incidenciasPorCliente[detalleCliente.id]?.length ?? 0) > 0 ? (
                     <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-300">
                       <AlertTriangle size={9} />{" "}
-                      {incidenciasPorCliente[detalleCliente.id].length} contratiempo(s)
+                      {incidenciasPorCliente[detalleCliente.id].length} {t("clientes.contratiempos-count")}
                     </span>
                   ) : null}
                 </div>
@@ -540,11 +542,11 @@ export default function ClientsPage() {
             <div className="custom-scrollbar flex-1 space-y-5 overflow-y-auto p-5">
               <section>
                 <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
-                  <CalendarDays size={15} className="text-blue-400" /> Reservas
+                  <CalendarDays size={15} className="text-blue-400" /> {t("nav.reservas")}
                 </h3>
                 {(reservasPorCliente[detalleCliente.id]?.length ?? 0) === 0 ? (
                   <p className="rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-xs text-slate-400">
-                    Este cliente todavía no tiene reservas.
+                    {t("clientes.sin-reservas-cliente")}
                   </p>
                 ) : (
                   <ul className="space-y-2">
@@ -575,11 +577,11 @@ export default function ClientsPage() {
 
               <section>
                 <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
-                  <AlertTriangle size={15} className="text-rose-400" /> Contratiempos registrados
+                  <AlertTriangle size={15} className="text-rose-400" /> {t("clientes.contratiempos-registrados")}
                 </h3>
                 {(incidenciasPorCliente[detalleCliente.id]?.length ?? 0) === 0 ? (
                   <p className="rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-xs text-slate-400">
-                    Sin contratiempos: este cliente no tiene No-Shows ni incidencias registradas.
+                    {t("clientes.sin-contratiempos")}
                   </p>
                 ) : (
                   <ul className="space-y-2">
@@ -601,7 +603,7 @@ export default function ClientsPage() {
                               {etiquetaTipo(incidencia.tipo)}
                               {incidencia.es_fuerza_mayor ? (
                                 <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-300">
-                                  Fuerza mayor
+                                  {t("clientes.fuerza-mayor")}
                                 </span>
                               ) : null}
                             </p>
@@ -620,10 +622,10 @@ export default function ClientsPage() {
                           ) : null}
                           <p className="mt-1 text-[10px] text-slate-500">
                             {reserva
-                              ? `Reserva del ${fechaLegible(reserva.fecha)} · ${reserva.clave_franja}`
-                              : "Reserva no disponible"}
+                              ? `${t("clientes.reserva-del")} ${fechaLegible(reserva.fecha)} · ${reserva.clave_franja}`
+                              : t("clientes.reserva-no-disponible")}
                             {incidencia.created_at
-                              ? ` · registrado el ${fechaLegible(incidencia.created_at)}`
+                              ? ` · ${t("clientes.registrado-el")} ${fechaLegible(incidencia.created_at)}`
                               : ""}
                           </p>
                         </li>
@@ -640,7 +642,7 @@ export default function ClientsPage() {
                 onClick={() => setDetalleCliente(null)}
                 className="w-full rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/15"
               >
-                Cerrar
+                {t("comun.cerrar")}
               </button>
             </div>
           </div>

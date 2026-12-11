@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
+import { useIdioma } from "./IdiomaProvider";
 
 /**
  * Cabecera editorial náutica de las pantallas internas (Fase 6).
@@ -52,6 +53,7 @@ export default function PageHeaderNautico({
   compacto?: boolean;
 }) {
   const reducido = useReducedMotion();
+  const { tTexto } = useIdioma();
 
   return (
     <motion.section
@@ -90,7 +92,7 @@ export default function PageHeaderNautico({
           <div className="flex flex-wrap items-center gap-2">
             <span className="hero-eyebrow inline-flex items-center gap-1.5 rounded-full border border-lux-champagne/50 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-champagne-soft backdrop-blur-sm">
               {Icono ? <Icono size={12} /> : null}
-              {eyebrow}
+              {tTexto(eyebrow)}
             </span>
             {pills.map((pill) => (
               <span
@@ -99,17 +101,17 @@ export default function PageHeaderNautico({
                   CLASES_PILL[pill.tono ?? "cristal"]
                 }`}
               >
-                {pill.texto}
+                {tTexto(pill.texto)}
               </span>
             ))}
           </div>
 
           <h1 className="mt-3 font-display text-3xl font-semibold leading-[1.08] tracking-tight text-white md:text-4xl">
-            {titulo}
+            {tTexto(titulo)}
           </h1>
           <div className="gold-line mt-3 w-24" />
           {subtitulo ? (
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-sky-100/80">{subtitulo}</p>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-sky-100/80">{tTexto(subtitulo)}</p>
           ) : null}
         </div>
 

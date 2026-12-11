@@ -27,6 +27,7 @@ import ItinerarioCalendar, {
 } from "../components/ItinerarioCalendar";
 import { horasDeClaveFranja } from "@/utils/operacion";
 import HistorialMovimientos from "../components/HistorialMovimientos";
+import { useIdioma } from "../components/IdiomaProvider";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
@@ -56,6 +57,19 @@ const item = {
 };
 
 export default function ReservationsPage() {
+  const { t } = useIdioma();
+  const etiquetaEstadoReserva = (estado: string | null): string => {
+    switch (estado) {
+      case "pagada": return t("estado.pagada");
+      case "confirmada": return t("estado.confirmada");
+      case "pendiente_pago": return t("estado.pendiente-pago");
+      case "en_curso": return t("estado.en_curso");
+      case "completada": return t("estado.completada");
+      case "cancelada": return t("estado.cancelada");
+      case "pendiente": return t("estado.pendiente");
+      default: return estado ?? "";
+    }
+  };
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -399,12 +413,12 @@ export default function ReservationsPage() {
           <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-3 py-3 font-medium">Cliente</th>
-                <th className="px-3 py-3 font-medium">Barco</th>
-                <th className="px-3 py-3 font-medium">Fecha</th>
-                <th className="px-3 py-3 font-medium">Total</th>
-                <th className="px-3 py-3 font-medium">Estado</th>
-                <th className="px-3 py-3 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">{t("comun.cliente")}</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.barco")}</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.fecha")}</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.total")}</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.estado-estado")}</th>
+                <th className="px-3 py-3 font-medium text-right">{t("comunes.acciones")}</th>
               </tr>
             </thead>
             <motion.tbody 
@@ -414,9 +428,9 @@ export default function ReservationsPage() {
               className="divide-y divide-white/5"
             >
               {loading ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">Cargando...</td></tr>
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">{t("reservas.cargar-reservas")}</td></tr>
               ) : reservations.length === 0 ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">No hay reservas registradas.</td></tr>
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">{t("comun.sin-reservas")}</td></tr>
               ) : (
                 <AnimatePresence>
                   {reservations.map((r) => {
@@ -439,7 +453,7 @@ export default function ReservationsPage() {
                         <td data-label="Importe" className="px-3 py-3 text-slate-300 font-bold">
                           {totalPrice.toFixed(2)} €
                           <div className="text-[10px] text-slate-500 font-normal mt-1">
-                            Pagado: {totalPaid.toFixed(2)} | Faltan: {pending.toFixed(2)}
+                            {t("reservas.pagado")}: {totalPaid.toFixed(2)} | {t("reservas.faltan")}: {pending.toFixed(2)}
                           </div>
                         </td>
                         <td data-label="Estado" className="px-3 py-3">
@@ -448,23 +462,23 @@ export default function ReservationsPage() {
                             r.status === 'confirmada' ? "border-blue-500/20 bg-blue-500/10 text-blue-400" : 
                             "border-amber-500/20 bg-amber-500/10 text-amber-400"
                           }`}>
-                            {r.status}
+                            {etiquetaEstadoReserva(r.status)}
                           </span>
                         </td>
-                        <td data-label="Acciones" className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => openDetailsModal(r)} className="text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title="Ver detalles">
+                        <td data-label={t("comunes.acciones")} className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                          <button onClick={() => openDetailsModal(r)} className="text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title={t("reservas.ver-detalles")}>
                             <Eye size={16} />
                           </button>
                           
                           {pending > 0.01 && totalPaid === 0 && (
                             <button onClick={() => handleChargeDeposit(r)} disabled={processingId === r.id} className="text-white bg-blue-600/20 hover:bg-blue-600 text-blue-400 hover:text-white text-sm font-medium px-3 py-2 rounded-md transition-all disabled:opacity-50 flex items-center gap-1">
-                              <CreditCard size={16} /> Depósito
+                              <CreditCard size={16} /> {t("comando.deposito")}
                             </button>
                           )}
                           
                           {pending > 0.01 && totalPaid > 0 && (
                             <button onClick={() => handleChargePending(r, pending)} disabled={processingId === r.id} className="text-white bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white text-sm font-medium px-3 py-2 rounded-md transition-all disabled:opacity-50 flex items-center gap-1">
-                              <Banknote size={16} /> Cobrar {pending.toFixed(2)} €
+                              <Banknote size={16} /> {t("boton.cobrar")} {pending.toFixed(2)} €
                             </button>
                           )}
                         </td>
@@ -487,14 +501,14 @@ export default function ReservationsPage() {
         />
       )}
 
-      <HistorialMovimientos limite={50} titulo="Historial Unificado de Movimientos" />
+      <HistorialMovimientos limite={50} titulo={t("comisiones.historial-unificado")} />
 
       {isModalOpen && selectedRes && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#0f172a]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex justify-between items-center p-5 md:p-6 border-b border-white/10 shrink-0 bg-white/5">
               <div>
-                <h2 className="text-xl font-bold text-white tracking-tight">Detalles de la Reserva</h2>
+                <h2 className="text-xl font-bold text-white tracking-tight">{t("reservas.detalles")}</h2>
                 <p className="text-sm text-slate-400">{selectedRes.fecha} · {selectedRes.clave_franja}</p>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors"><X size={24} /></button>

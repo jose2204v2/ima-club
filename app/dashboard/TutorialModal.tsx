@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { esTripulacion, type ContextoSesion } from "@/utils/sesion";
+import { useIdioma } from "./components/IdiomaProvider";
 
 /**
  * Tour interactivo guiado con *spotlight* (Fase 4, experiencia de usuario).
@@ -337,6 +338,7 @@ export default function TutorialModal({
   /** Contador que incrementa el botón «Guía interactiva» del shell (Fase 5 fix). */
   solicitudApertura?: number;
 }) {
+  const { t } = useIdioma();
   const rol = useMemo(() => rolDeContexto(contexto), [contexto]);
   const pasos = PASOS[rol];
   const claveVisto = `ima_tutorial_seen:${rol}`;
@@ -587,7 +589,7 @@ export default function TutorialModal({
                     className="pointer-events-none fixed z-[1] max-w-[15rem] rounded-lg bg-white px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-lux-sea shadow-[var(--shadow-card)]"
                     style={{ top: hueco.bottom + 10, left: Math.max(10, hueco.left) }}
                   >
-                    Pulsa ☰ para abrir el menú
+                    {t("tutorial.pulsa-menu")}
                   </span>
                 </>
               )}
@@ -602,7 +604,7 @@ export default function TutorialModal({
             role="dialog"
             aria-modal="true"
             aria-live="polite"
-            aria-label={`Guía de ${ETIQUETA_ROL[rol]}`}
+            aria-label={`${t("tutorial.guia")} ${ETIQUETA_ROL[rol]}`}
             style={posicion.estilo}
             className={`pointer-events-auto fixed animate-scale-in overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-[0_34px_70px_-30px_rgba(7,26,47,0.65)] ${
               posicion.centrada
@@ -626,15 +628,15 @@ export default function TutorialModal({
             <button
               type="button"
               onClick={cerrar}
-              aria-label="Saltar tutorial"
+              aria-label={t("tutorial.saltar")}
               className="absolute right-3 top-[38px] inline-flex items-center gap-1 rounded-lg border border-slate-900/10 bg-white px-2 py-1 text-[11px] font-semibold text-slate-500 shadow-sm transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
             >
-              <X size={12} /> Saltar tutorial
+              <X size={12} /> {t("tutorial.saltar")}
             </button>
 
             <div className="px-5 pb-4 pt-4">
               <p className="lux-eyebrow">
-                {ETIQUETA_ROL[rol]} · Paso {paso + 1} de {pasos.length}
+                {ETIQUETA_ROL[rol]} · {t("tutorial.paso")} {paso + 1} {t("tutorial.de")} {pasos.length}
               </p>
               <h2 className="mt-1.5 flex items-center gap-2 pr-24 font-display text-lg font-semibold leading-tight tracking-tight text-lux-ink">
                 <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-lux-turquoise/10 text-lux-sea ring-1 ring-lux-turquoise/20">
@@ -646,11 +648,7 @@ export default function TutorialModal({
 
               {sinObjetivo && (
                 <p className="mt-3 rounded-lg border border-lux-champagne/30 bg-lux-champagne/5 p-2.5 text-[11px] leading-snug text-slate-600">
-                  Este paso vive en el menú lateral, que ahora está plegado. Pulsa el botón{" "}
-                  <strong className="font-semibold text-lux-ink">☰</strong> iluminado para abrirlo
-                  (el tour enfocará el paso) o continúa con{" "}
-                  <strong className="font-semibold text-lux-ink">Siguiente</strong>. El resto de la
-                  pantalla está bloqueado mientras dura la guía.
+                  {t("tutorial.sin-objetivo")}
                 </p>
               )}
             </div>
@@ -664,7 +662,7 @@ export default function TutorialModal({
                   className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-900/10 bg-white px-3 text-xs font-medium text-slate-600 transition-colors hover:border-lux-sea/30 disabled:opacity-40"
                 >
                   <ArrowLeft size={13} />
-                  Anterior
+                  {t("tutorial.anterior")}
                 </button>
 
                 <button
@@ -674,11 +672,11 @@ export default function TutorialModal({
                 >
                   {esUltimo ? (
                     <>
-                      Finalizar <Check size={13} />
+                      {t("tutorial.finalizar")} <Check size={13} />
                     </>
                   ) : (
                     <>
-                      Siguiente <ArrowRight size={13} />
+                      {t("tutorial.siguiente")} <ArrowRight size={13} />
                     </>
                   )}
                 </button>

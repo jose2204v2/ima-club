@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import ConvertirPropuestaDrawer from "./components/ConvertirPropuestaDrawer";
 import PageHeaderNautico from "../components/PageHeaderNautico";
+import { useIdioma } from "../components/IdiomaProvider";
 import type { ContextoSesion } from "@/utils/sesion";
 import {
   PREFIJOS_TELEFONO,
@@ -50,6 +51,15 @@ const item = {
 };
 
 export default function LeadsPage() {
+  const { t } = useIdioma();
+  const etiquetaEstadoLead = (estado: string | null): string => {
+    switch (estado) {
+      case "convertido": return t("estado.convertido");
+      case "nuevo": return t("estado.nuevo");
+      case "pendiente": return t("estado.pendiente");
+      default: return estado ?? "";
+    }
+  };
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -244,7 +254,7 @@ export default function LeadsPage() {
         icono={Target}
         acciones={
           <button onClick={() => setIsModalOpen(true)} className="btn-lux w-full sm:w-auto">
-            <Plus size={18} /> Añadir Lead
+            <Plus size={18} /> {t("boton.anadir-lead")}
           </button>
         }
       />
@@ -253,18 +263,17 @@ export default function LeadsPage() {
       <section className="card-luxury animate-fade-in-up p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <p className="lux-eyebrow text-lux-champagne">Enlace público de captación</p>
+            <p className="lux-eyebrow text-lux-champagne">{t("leads.enlace-publico")}</p>
             <h2 className="mt-1 font-display text-xl font-semibold tracking-tight text-lux-ink">
-              Tu formulario de charter, listo para compartir
+              {t("leads.formulario-list")}
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Pégalo en Instagram, tu web o WhatsApp: cada solicitud entra en este CRM y avisa en la
-              campana.
+              {t("leads.formulario-desc")}
             </p>
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-900/8 bg-slate-50 px-3 py-2">
               <Link2 size={14} className="shrink-0 text-lux-sea" />
               <code className="truncate text-xs text-lux-ink">
-                {enlaceCaptacion ?? "Selecciona una agencia activa para generar el enlace."}
+                {enlaceCaptacion ?? t("leads.selecciona-agencia")}
               </code>
             </div>
           </div>
@@ -275,11 +284,11 @@ export default function LeadsPage() {
               disabled={!enlaceCaptacion}
               onClick={() =>
                 enlaceCaptacion &&
-                copyToClipboard(enlaceCaptacion, "Enlace de captación copiado")
+                copyToClipboard(enlaceCaptacion, t("leads.enlace-copiado"))
               }
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Copy size={16} /> Copiar enlace
+              <Copy size={16} /> {t("leads.copiar-enlace")}
             </button>
             {enlaceCaptacion && (
               <a
@@ -288,7 +297,7 @@ export default function LeadsPage() {
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-900/12 bg-white px-4 py-2.5 text-sm font-semibold text-lux-ink transition-colors hover:bg-slate-50"
               >
-                <ExternalLink size={16} /> Abrir
+                <ExternalLink size={16} /> {t("leads.abrir")}
               </a>
             )}
           </div>
@@ -302,11 +311,11 @@ export default function LeadsPage() {
           <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-3 py-3 font-medium">Nombre</th>
-                <th className="px-3 py-3 font-medium">Contacto</th>
-                <th className="px-3 py-3 font-medium">Detalles Solicitud</th>
-                <th className="px-3 py-3 font-medium">Estado</th>
-                <th className="px-3 py-3 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.nombre")}</th>
+                <th className="px-3 py-3 font-medium">{t("comun.contacto")}</th>
+                <th className="px-3 py-3 font-medium">{t("comun.detalles-solicitud")}</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.estado-estado")}</th>
+                <th className="px-3 py-3 font-medium text-right">{t("comunes.acciones")}</th>
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
@@ -317,9 +326,9 @@ export default function LeadsPage() {
               className="divide-y divide-white/5"
             >
               {loading ? (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-400">Cargando...</td></tr>
+                <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-400">{t("comun.cargando")}</td></tr>
               ) : leads.length === 0 ? (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-400">No hay leads registrados.</td></tr>
+                <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-400">{t("comun.sin-leads")}</td></tr>
               ) : (
                 <AnimatePresence>
                   {leads.map((lead) => (
@@ -328,7 +337,7 @@ export default function LeadsPage() {
                       variants={item}
                       className="hover:bg-white/5 transition-colors group"
                     >
-                      <td data-label="Cliente" className="px-3 py-3 font-medium text-white">
+                      <td data-label={t("comun.cliente")} className="px-3 py-3 font-medium text-white">
                         <div className="flex flex-wrap items-center gap-2">
                           <Target size={16} className="shrink-0 text-blue-400" />
                           <span className="min-w-0 truncate">
@@ -350,7 +359,7 @@ export default function LeadsPage() {
                           ) : null}
                         </div>
                       </td>
-                      <td data-label="Contacto" className="px-3 py-3 text-slate-300">
+                      <td data-label={t("comun.contacto")} className="px-3 py-3 text-slate-300">
                         {lead.email && (
                           <div className="flex items-center gap-1 text-sm">
                             <Mail size={12} className="shrink-0" />
@@ -363,34 +372,34 @@ export default function LeadsPage() {
                           </div>
                         )}
                       </td>
-                      <td data-label="Preferencias" className="px-3 py-3 text-slate-300 text-sm">
+                      <td data-label={t("leads.preferencias")} className="px-3 py-3 text-slate-300 text-sm">
                         <div className="flex flex-col gap-1">
                           {lead.personas && <span className="flex items-center gap-1">👥 {lead.personas} pax</span>}
                           {lead.budget && <span className="flex items-center gap-1">💶 {lead.budget} €</span>}
                           {lead.fecha && <span className="flex items-center gap-1">📅 {lead.fecha}</span>}
                         </div>
                       </td>
-                      <td data-label="Estado" className="px-3 py-3">
+                      <td data-label={t("tabla.estado-estado")} className="px-3 py-3">
                         <span className={`badge-lux ${
                           lead.status === 'convertido'
                             ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
                             : "border-blue-500/20 bg-blue-500/10 text-blue-400"
                         }`}>
-                          {lead.status}
+                          {etiquetaEstadoLead(lead.status)}
                         </span>
                       </td>
-                      <td data-label="Acciones" className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                      <td data-label={t("comunes.acciones")} className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
                         {lead.status !== 'convertido' && (
                           <>
                             <button onClick={() => setLeadAConvertir(lead)} className="text-white bg-gradient-to-r from-lux-sea to-lux-turquoise hover:-translate-y-0.5 text-sm font-bold px-3 py-2 rounded-md transition-all shadow-lg shadow-sky-500/20 inline-flex items-center gap-1">
-                              <ArrowRight size={16}/> Convertir a Propuesta
+                              <ArrowRight size={16}/> {t("boton.convertir-propuesta")}
                             </button>
                             <button onClick={() => handleGenerateAiMessage(lead)} className="text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 text-sm font-medium px-3 py-2 rounded-md transition-colors inline-flex items-center gap-1">
-                              <Sparkles size={16}/> Analizar
+                              <Sparkles size={16}/> {t("leads.analizar")}
                             </button>
                           </>
                         )}
-                        <button onClick={() => abrirEdicionProveniencia(lead)} className="text-lux-sea hover:text-lux-turquoise bg-lux-turquoise/10 hover:bg-lux-turquoise/20 p-2 rounded-md transition-colors" title="Editar proveniencia y referido">
+                        <button onClick={() => abrirEdicionProveniencia(lead)} className="text-lux-sea hover:text-lux-turquoise bg-lux-turquoise/10 hover:bg-lux-turquoise/20 p-2 rounded-md transition-colors" title={t("leads.editar-proveniencia")}>
                           <Pencil size={16} />
                         </button>
                         <button onClick={() => handleDeleteLead(lead.id)} className="text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 p-2 rounded-md transition-colors" title="Eliminar">
@@ -411,13 +420,13 @@ export default function LeadsPage() {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#0f172a]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex justify-between items-center p-6 border-b border-white/10 shrink-0">
-              <h2 className="text-xl font-bold text-white">Nuevo Lead</h2>
+              <h2 className="text-xl font-bold text-white">{t("leads.nuevo")}</h2>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
             </div>
             <form onSubmit={handleAddLead} className="p-6 space-y-4 overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input type="text" required placeholder="Nombre" value={firstName} onChange={e => setFirstName(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
-                <input type="text" required placeholder="Apellido" value={lastName} onChange={e => setLastName(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
+                <input type="text" required placeholder={t("tabla.nombre")} value={firstName} onChange={e => setFirstName(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
+                <input type="text" required placeholder={t("leads.apellido")} value={lastName} onChange={e => setLastName(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
@@ -445,21 +454,21 @@ export default function LeadsPage() {
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input type="text" placeholder="Nº Personas" value={personas} onChange={e => setPersonas(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
-                <input type="number" placeholder="Presupuesto (€)" value={budget} onChange={e => setBudget(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
+                <input type="text" placeholder={t("leads.personas-ph")} value={personas} onChange={e => setPersonas(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
+                <input type="number" placeholder={t("leads.presupuesto-ph")} value={budget} onChange={e => setBudget(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none" />
                 <select value={duracion} onChange={e => setDuracion(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none">
-                  <option value="" className="bg-slate-800">Duración...</option>
-                  <option value="10:00-13:30 (Morning)" className="bg-slate-800">Mañana (3.5h)</option>
-                  <option value="14:00-17:30 (Afternoon)" className="bg-slate-800">Tarde (3.5h)</option>
-                  <option value="10:00-17:00 (Full Day Mañana)" className="bg-slate-800">Día Completo (7h)</option>
+                  <option value="" className="bg-slate-800">{t("leads.duracion-ph")}</option>
+                  <option value="10:00-13:30 (Morning)" className="bg-slate-800">{t("leads.manana")}</option>
+                  <option value="14:00-17:30 (Afternoon)" className="bg-slate-800">{t("leads.tarde")}</option>
+                  <option value="10:00-17:00 (Full Day Mañana)" className="bg-slate-800">{t("leads.dia-completo")}</option>
                 </select>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">¿Cómo nos conoció?</label>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">{t("leads.como-conocio")}</label>
                   <select value={proveniencia} onChange={e => setProveniencia(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none">
                     {PROVENIENCIAS.map((opcion) => (
                       <option key={opcion.valor} value={opcion.valor} className="bg-slate-800">
@@ -469,7 +478,7 @@ export default function LeadsPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Referido por</label>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">{t("leads.referido-por")}</label>
                   <input
                     type="text"
                     value={referidoPor}
@@ -492,8 +501,8 @@ export default function LeadsPage() {
                 />
               )}
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>
-                <button type="submit" disabled={saving} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all disabled:opacity-50 order-1 sm:order-2">{saving ? "Guardando..." : "Guardar Lead"}</button>
+                <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">{t("boton.cancelar")}</button>
+                <button type="submit" disabled={saving} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all disabled:opacity-50 order-1 sm:order-2">{saving ? t("boton.guardar") + "..." : t("leads.guardar-lead")}</button>
               </div>
             </form>
           </motion.div>
@@ -506,7 +515,7 @@ export default function LeadsPage() {
           <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#0f172a]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl w-full max-w-md overflow-hidden">
             <div className="flex justify-between items-center p-6 border-b border-white/10">
               <div className="min-w-0">
-                <h2 className="text-xl font-bold text-white">Proveniencia y referido</h2>
+                <h2 className="text-xl font-bold text-white">{t("leads.editar-proveniencia")}</h2>
                 <p className="mt-1 truncate text-xs text-slate-400">
                   {leadEditando.first_name} {leadEditando.last_name}
                 </p>
@@ -515,13 +524,13 @@ export default function LeadsPage() {
             </div>
             <form onSubmit={guardarProvenienciaLead} className="p-6 space-y-4">
               <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">¿Cómo nos conoció?</label>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">{t("leads.como-conocio")}</label>
                 <select
                   value={editProveniencia}
                   onChange={e => setEditProveniencia(e.target.value)}
                   className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:border-blue-500 outline-none"
                 >
-                  <option value="" className="bg-slate-800">Sin dato</option>
+                  <option value="" className="bg-slate-800">{t("comun.sin-dato")}</option>
                   {PROVENIENCIAS.map((opcion) => (
                     <option key={opcion.valor} value={opcion.valor} className="bg-slate-800">
                       {opcion.etiqueta}
@@ -532,7 +541,7 @@ export default function LeadsPage() {
 
               {requiereDetalleProveniencia(editProveniencia) && (
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Detalle del canal «Otro»</label>
+                  <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">{t("leads.detalle-otro")}</label>
                   <input
                     type="text"
                     value={editProvenienciaDetalle}
@@ -545,7 +554,7 @@ export default function LeadsPage() {
               )}
 
               <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Referido por</label>
+                <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">{t("leads.referido-por")}</label>
                 <input
                   type="text"
                   value={editReferidoPor}
@@ -557,9 +566,9 @@ export default function LeadsPage() {
               </div>
 
               <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                <button type="button" onClick={() => setLeadEditando(null)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">Cancelar</button>
+                <button type="button" onClick={() => setLeadEditando(null)} className="flex-1 bg-white/5 hover:bg-white/10 text-white font-medium py-2.5 rounded-lg transition-colors order-2 sm:order-1">{t("boton.cancelar")}</button>
                 <button type="submit" disabled={guardandoEdicion} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg transition-all disabled:opacity-50 order-1 sm:order-2 inline-flex items-center justify-center gap-2">
-                  {guardandoEdicion ? "Guardando..." : (<><Check size={16} /> Guardar</>)}
+                  {guardandoEdicion ? t("boton.guardar") + "..." : (<><Check size={16} /> {t("boton.guardar")}</>)}
                 </button>
               </div>
             </form>
@@ -581,20 +590,20 @@ export default function LeadsPage() {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#0f172a]/95 backdrop-blur-2xl rounded-2xl border border-white/10 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex justify-between items-center p-6 border-b border-white/10 bg-white/5 shrink-0">
-              <h2 className="text-xl font-bold text-white flex items-center gap-2"><Sparkles size={20} className="text-purple-400"/> Análisis IA</h2>
+              <h2 className="text-xl font-bold text-white flex items-center gap-2"><Sparkles size={20} className="text-purple-400"/> {t("leads.analisis-ia")}</h2>
               <button onClick={() => setIsAiModalOpen(false)} className="text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
             </div>
             <div className="p-6 overflow-y-auto custom-scrollbar">
               {generatingAi ? (
                 <div className="flex flex-col items-center justify-center py-16">
                   <div className="w-10 h-10 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-                  <p className="text-purple-300 font-medium animate-pulse">Analizando perfil del cliente...</p>
+                  <p className="text-purple-300 font-medium animate-pulse">{t("leads.analizando")}</p>
                 </div>
               ) : aiData && (
                 <div className="space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="bg-white/5 border border-white/10 p-4 rounded-xl">
-                      <p className="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1">Temperatura</p>
+                      <p className="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1">{t("leads.temperatura")}</p>
                       <div className="flex items-center gap-2">
                         <span className="text-2xl">{aiData.temperature === 'Caliente' ? '🔥' : aiData.temperature === 'Tibio' ? '🌤️' : '❄️'}</span>
                         <span className="text-lg font-bold uppercase text-white">{aiData.temperature}</span>
@@ -611,11 +620,11 @@ export default function LeadsPage() {
                     </div>
                   </div>
                   <div className="bg-blue-500/10 border border-blue-500/30 p-4 rounded-xl">
-                    <p className="text-sm font-bold text-blue-400 mb-1 flex items-center gap-2">🧠 Análisis Interno</p>
+                    <p className="text-sm font-bold text-blue-400 mb-1 flex items-center gap-2">🧠 {t("leads.analisis-interno")}</p>
                     <p className="text-slate-300 text-sm">{aiData.analysis}</p>
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-slate-300 mb-2">📱 Mensaje Sugerido:</p>
+                    <p className="text-sm font-bold text-slate-300 mb-2">📱 {t("leads.mensaje-sugerido")}</p>
                     <div className="bg-[#0f172a] p-4 rounded-xl border border-white/10 text-slate-200 text-sm whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar">
                       {aiData.message}
                     </div>

@@ -9,6 +9,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import { toast } from "sonner"; 
 import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock, Ship, FileText, Repeat } from "lucide-react"; 
 import PageHeaderNautico from "../components/PageHeaderNautico";
+import { useIdioma } from "../components/IdiomaProvider";
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
 import { crearPropuesta } from "@/app/actions/registros";
@@ -66,6 +67,17 @@ const item = {
 };
 
 export default function ProposalsPage() {
+  const { t } = useIdioma();
+  const etiquetaEstadoPropuesta = (estado: string | null): string => {
+    switch (estado) {
+      case "aceptada": return t("estado.aceptada");
+      case "rechazada": return t("estado.rechazada");
+      case "borrador": return t("estado.borrador");
+      case "pendiente": return t("estado.pendiente");
+      case "convertido": return t("estado.convertido");
+      default: return estado ?? "";
+    }
+  };
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [boats, setBoats] = useState<Boat[]>([]);
@@ -451,7 +463,7 @@ export default function ProposalsPage() {
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <PresentacionFlota />
             <button onClick={openModal} className="btn-lux w-full sm:w-auto">
-              <Plus size={18} /> Nueva Propuesta
+              <Plus size={18} /> {t("propuestas.nueva")}
             </button>
           </div>
         }
@@ -464,12 +476,12 @@ export default function ProposalsPage() {
           <table className="w-full text-left border-collapse align-middle">
             <thead>
               <tr className="bg-slate-50 text-slate-500 text-sm border-b border-slate-900/8">
-                <th className="px-3 py-3 font-medium">Cliente</th>
-                <th className="px-3 py-3 font-medium">Barco</th>
-                <th className="px-3 py-3 font-medium">Fecha / Hora</th>
-                <th className="px-3 py-3 font-medium">Precio</th>
-                <th className="px-3 py-3 font-medium">Estado</th>
-                <th className="px-3 py-3 font-medium text-right">Acciones</th>
+                <th className="px-3 py-3 font-medium">{t("comun.cliente")}</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.barco")}</th>
+                <th className="px-3 py-3 font-medium">{t("comun.fecha-hora")}</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.precio")}</th>
+                <th className="px-3 py-3 font-medium">{t("tabla.estado-estado")}</th>
+                <th className="px-3 py-3 font-medium text-right">{t("comunes.acciones")}</th>
               </tr>
             </thead>
             {/* APLICAMOS LA ANIMACIÓN AL TBODY */}
@@ -480,9 +492,9 @@ export default function ProposalsPage() {
               className="divide-y divide-white/5"
             >
               {loading ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">Cargando...</td></tr>
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">{t("comun.cargando")}</td></tr>
               ) : proposals.length === 0 ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">No hay propuestas creadas.</td></tr>
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">{t("comun.sin-propuestas")}</td></tr>
               ) : (
                 <AnimatePresence>
                   {proposals.map((p) => {
@@ -494,7 +506,7 @@ export default function ProposalsPage() {
                         variants={item}
                         className={`transition-colors group ${unread > 0 ? 'bg-orange-500/5 hover:bg-orange-500/10' : 'hover:bg-white/5'}`}
                       >
-                        <td data-label="Cliente" className="px-3 py-3 font-medium text-white">
+                        <td data-label={t("comun.cliente")} className="px-3 py-3 font-medium text-white">
                           <div className="flex items-center gap-2">
                             {unread > 0 && (
                               <span className="relative flex h-3 w-3">
@@ -505,8 +517,8 @@ export default function ProposalsPage() {
                             {p.clientes?.nombre} {p.clientes?.apellidos}
                           </div>
                         </td>
-                        <td data-label="Barco" className="px-3 py-3 text-slate-300">{p.barcos?.nombre}</td>
-                        <td data-label="Fecha" className="px-3 py-3 text-slate-300">
+                        <td data-label={t("tabla.barco")} className="px-3 py-3 text-slate-300">{p.barcos?.nombre}</td>
+                        <td data-label={t("tabla.fecha")} className="px-3 py-3 text-slate-300">
                           {p.fecha} <br/><span className="text-xs text-slate-500">{p.clave_franja}</span>
                           {tbc && (
                             <span className="mt-1 flex items-center gap-1 text-[10px] font-bold text-orange-400">
@@ -514,28 +526,28 @@ export default function ProposalsPage() {
                             </span>
                           )}
                         </td>
-                        <td data-label="Precio" className="px-3 py-3 text-slate-300 font-bold">{p.total_price} €</td>
-                        <td data-label="Estado" className="px-3 py-3">
+                        <td data-label={t("tabla.precio")} className="px-3 py-3 text-slate-300 font-bold">{p.total_price} €</td>
+                        <td data-label={t("tabla.estado-estado")} className="px-3 py-3">
                           <span className={`badge-lux ${p.status === 'aceptada' ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400" : "border-amber-500/20 bg-amber-500/10 text-amber-400"}`}>
-                            {p.status}
+                            {etiquetaEstadoPropuesta(p.status)}
                           </span>
                         </td>
-                        <td data-label="Acciones" className="px-3 py-3 text-right flex items-center justify-end gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => copyClientLink(p.id)} className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title="Copiar enlace">
+                        <td data-label={t("comunes.acciones")} className="px-3 py-3 text-right flex items-center justify-end gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                          <button onClick={() => copyClientLink(p.id)} className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title={t("propuestas.copiar-enlace")}>
                             <Link2 size={16} />
                           </button>
-                          <button onClick={() => { setChatProposal({ id: p.id, name: p.clientes?.nombre || '' }); setIsChatOpen(true); }} className={`relative text-white p-2 rounded-md transition-colors ${unread > 0 ? 'bg-orange-600 hover:bg-orange-500' : 'bg-white/5 hover:bg-white/10'}`} title="Abrir chat">
+                          <button onClick={() => { setChatProposal({ id: p.id, name: p.clientes?.nombre || '' }); setIsChatOpen(true); }} className={`relative text-white p-2 rounded-md transition-colors ${unread > 0 ? 'bg-orange-600 hover:bg-orange-500' : 'bg-white/5 hover:bg-white/10'}`} title={t("propuestas.abrir-chat")}>
                             <MessageSquare size={16} />
                             {unread > 0 && <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center border-2 border-[#0f172a]">{unread}</span>}
                           </button>
                           {tbc && (
-                            <button onClick={() => handleReleaseTbc(p)} className="text-orange-400 hover:text-orange-300 bg-orange-500/10 hover:bg-orange-500/20 p-2 rounded-md transition-colors" title="Liberar TBC">
+                            <button onClick={() => handleReleaseTbc(p)} className="text-orange-400 hover:text-orange-300 bg-orange-500/10 hover:bg-orange-500/20 p-2 rounded-md transition-colors" title={t("propuestas.liberar-tbc")}>
                               <Unlock size={16} />
                             </button>
                           )}
                           {p.status === 'borrador' && (
                             <button onClick={() => copyClientLink(p.id)} className="text-white bg-emerald-600/20 hover:bg-emerald-600 text-emerald-300 hover:text-white text-sm font-medium px-3 py-2 rounded-md transition-all flex items-center gap-1" title="La reserva se crea sola cuando el cliente paga">
-                              <Link2 size={16} /> Enviar al cliente
+                              <Link2 size={16} /> {t("propuestas.enviar-cliente")}
                             </button>
                           )}
                           <button onClick={() => requestDeleteProposal(p.id, p.clientes?.nombre || "")} className="text-slate-500 hover:text-red-400 hover:bg-red-500/10 p-2 rounded-md transition-colors" title="Eliminar">
@@ -557,24 +569,24 @@ export default function ProposalsPage() {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="surface lux-elevated w-full max-w-lg overflow-hidden rounded-2xl flex flex-col max-h-[90vh]">
             <div className="flex justify-between items-center p-6 border-b border-slate-900/8 shrink-0">
-              <h2 className="text-xl font-bold text-white">Nueva Propuesta</h2>
+              <h2 className="text-xl font-bold text-white">{t("propuestas.nueva")}</h2>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors"><X size={20} /></button>
             </div>
             <form onSubmit={handleAddProposal} className="p-6 space-y-4 overflow-y-auto custom-scrollbar">
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">Cliente</label>
+                <label className="block text-sm font-medium text-slate-300 mb-1">{t("comun.cliente")}</label>
                 <select required value={selectedClient} onChange={(e) => setSelectedClient(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
-                  <option value="">Selecciona un cliente...</option>
+                  <option value="">{t("propuestas.selecciona-cliente")}</option>
                   {clients.map(c => <option key={c.id} value={c.id} className="bg-slate-800">{c.nombre} {c.apellidos}</option>)}
                 </select>
 
                 {ultimaReservaVisible ? (
                   <div className="mt-2 rounded-xl border border-lux-champagne/40 bg-lux-champagne/10 p-3">
                     <p className="text-[11px] font-semibold text-slate-200">
-                      Última reserva: {ultimaReservaVisible.fecha} · {ultimaReservaVisible.claveFranja}
+                      {t("propuestas.ultima-reserva")} {ultimaReservaVisible.fecha} · {ultimaReservaVisible.claveFranja}
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-400">
-                      Base {ultimaReservaVisible.precioBase.toLocaleString("es-ES")} € · Margen{" "}
+                      {t("propuestas.base")} {ultimaReservaVisible.precioBase.toLocaleString("es-ES")} € · {t("propuestas.margen")}{" "}
                       {ultimaReservaVisible.margen.toLocaleString("es-ES")} €
                     </p>
                     <button
@@ -582,28 +594,28 @@ export default function ProposalsPage() {
                       onClick={repetirUltimaReserva}
                       className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-lux-champagne to-lux-sea px-3 py-1.5 text-[11px] font-bold text-white shadow-[var(--shadow-glow-sea)] transition-transform hover:-translate-y-0.5"
                     >
-                      <Repeat size={12} /> Repetir última reserva
+                      <Repeat size={12} /> {t("propuestas.repetir-ultima")}
                     </button>
                   </div>
                 ) : null}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1">Barco</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">{t("tabla.barco")}</label>
                   <select required value={selectedBoat} onChange={(e) => { setSelectedBoat(e.target.value); setPrecioForzado(null); }} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors">
-                    <option value="">Selecciona...</option>
+                    <option value="">{t("propuestas.selecciona")}</option>
                     {boats.map(b => {
                       const ocupado = availableBoatIds !== null && !availableBoatIds.has(b.id);
                       return (
                         <option key={b.id} value={b.id} className="bg-slate-800" disabled={ocupado}>
-                          {b.nombre}{ocupado ? " (ocupado)" : ""}
+                          {b.nombre}{ocupado ? ` ${t("propuestas.ocupado")}` : ""}
                         </option>
                       );
                     })}
                   </select>
                   {availableBoatIds !== null && (
                     <p className="mt-1 text-[11px] text-slate-500">
-                      {availableBoatIds.size} barco(s) de tus acuerdos libres para {timeSlot}.
+                      {availableBoatIds.size} {t("propuestas.barcos-libres")} {timeSlot}.
                     </p>
                   )}
                   {boats.length > 0 && (
@@ -617,7 +629,7 @@ export default function ProposalsPage() {
                             type="button"
                             disabled={ocupado}
                             onClick={() => { setSelectedBoat(b.id); setPrecioForzado(null); }}
-                            title={ocupado ? `${b.nombre} (ocupado)` : b.nombre}
+                            title={ocupado ? `${b.nombre} ${t("propuestas.ocupado")}` : b.nombre}
                             className={`relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${
                               activo
                                 ? "border-lux-turquoise ring-2 ring-lux-turquoise/30"
@@ -647,18 +659,18 @@ export default function ProposalsPage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-1">Fecha</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-1">{t("tabla.fecha")}</label>
                   <input type="date" required value={date} min={new Date().toISOString().split("T")[0]} onChange={(e) => { setDate(e.target.value); setPrecioForzado(null); }} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">Horarios Disponibles</label>
+                <label className="block text-sm font-medium text-slate-300 mb-2">{t("propuestas.horarios")}</label>
                 {!selectedBoat ? (
                   <div className="text-sm text-slate-500 bg-white/5 p-4 rounded-lg text-center border border-white/10 border-dashed">
-                    Selecciona un barco y fecha para ver disponibilidad.
+                    {t("propuestas.selecciona-barco-fecha")}
                   </div>
                 ) : checkingAvailability ? (
-                  <div className="text-sm text-slate-400 p-3 text-center">Comprobando...</div>
+                  <div className="text-sm text-slate-400 p-3 text-center">{t("propuestas.comprobando")}</div>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
                     {franjas.map(franja => {
@@ -684,7 +696,7 @@ export default function ProposalsPage() {
               {/* MARGEN DE AGENCIA Y TOTAL AL CLIENTE (Bloque 2) */}
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1">
-                  Margen de agencia (€)
+                  {t("propuestas.margen-agencia")}
                 </label>
                 <input
                   type="number"
@@ -696,19 +708,19 @@ export default function ProposalsPage() {
                   className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors"
                 />
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Total al cliente:{" "}
+                  {t("propuestas.total-cliente")}{" "}
                   <span className="font-semibold text-white">
                     {(Number(price || 0) + Number(margen || 0)).toLocaleString("es-ES")} €
                   </span>{" "}
-                  (precio base + margen de la agencia)
+                  {t("propuestas.total-cliente-nota")}
                 </p>
               </div>
 
               {/* CAMPO DE PRECIO AUTOMÁTICO */}
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1">Precio base del barco (€)</label>
+                <label className="block text-sm font-medium text-slate-300 mb-1">{t("propuestas.precio-base-barco")}</label>
                 <div className="relative">
-                  <input type="number" readOnly value={price} className="w-full bg-white/5 text-emerald-400 font-bold text-lg px-4 py-2.5 rounded-lg border border-white/10 cursor-not-allowed" placeholder="Esperando cálculo..." />
+                  <input type="number" readOnly value={price} className="w-full bg-white/5 text-emerald-400 font-bold text-lg px-4 py-2.5 rounded-lg border border-white/10 cursor-not-allowed" placeholder={t("propuestas.esperando-calculo")} />
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">
                     <Lock size={16} />
                   </div>
@@ -721,9 +733,9 @@ export default function ProposalsPage() {
               </div>
 
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-lux-ghost order-2 flex-1 sm:order-1">Cancelar</button>
+                <button type="button" onClick={() => setIsModalOpen(false)} className="btn-lux-ghost order-2 flex-1 sm:order-1">{t("boton.cancelar")}</button>
                 <button type="submit" disabled={saving || !timeSlot || !price} className="btn-lux order-1 flex-1 sm:order-2">
-                  {saving ? "Guardando..." : "Crear Propuesta"}
+                  {saving ? t("boton.guardar") + "..." : t("propuestas.crear")}
                 </button>
               </div>
             </form>

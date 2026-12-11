@@ -1,1 +1,0 @@
-fix(syntax): reparar cierres JSX y llaves en registros, DashboardShell, rates y ResumenDashboard

@@ -466,7 +466,7 @@ export default function ReservationsPage() {
                           </span>
                         </td>
                         <td data-label={t("comunes.acciones")} className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => openDetailsModal(r)} className="text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title={t("reservas.ver-detalles")}>
+                          <button data-tour-tab="detalle-reserva" onClick={() => openDetailsModal(r)} className="text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title={t("reservas.ver-detalles")}>
                             <Eye size={16} />
                           </button>
                           
@@ -538,6 +538,7 @@ export default function ReservationsPage() {
                     return (
                       <button 
                         key={tab.id}
+                        data-tour-tab={`reserva-${tab.id}`}
                         onClick={() => setActiveTab(tab.id)}
                         className={`px-3 py-2 text-sm font-medium whitespace-nowrap rounded-t-lg transition-colors flex items-center gap-2 ${
                           isActive ? "text-blue-400 border-b-2 border-blue-400 bg-white/5" : "text-slate-400 hover:text-white hover:bg-white/5"

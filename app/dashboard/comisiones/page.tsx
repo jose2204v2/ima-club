@@ -579,6 +579,7 @@ export default function ComisionesPage() {
                         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
                           <button
                             type="button"
+                            data-tour-tab="mes-comisiones"
                             onClick={() => alternarMes(clave)}
                             className="flex items-center gap-2 text-left"
                             aria-expanded={abierto}
@@ -854,7 +855,7 @@ export default function ComisionesPage() {
                                             </button>
                                           )
                                         ) : null}
-                                        <button type="button" onClick={() => setHistorialAbierto((prev) => ({ ...prev, [fila.comision_id]: !historialAbierto[fila.comision_id] }))} aria-expanded={historialAbierto[fila.comision_id] ?? false} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:border-lux-sea/40 hover:text-lux-ink">
+                                        <button type="button" data-tour-tab="historial-abonos-comisiones" onClick={() => setHistorialAbierto((prev) => ({ ...prev, [fila.comision_id]: !historialAbierto[fila.comision_id] }))} aria-expanded={historialAbierto[fila.comision_id] ?? false} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-900/10 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:border-lux-sea/40 hover:text-lux-ink">
                                           {historialAbierto[fila.comision_id] ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                                           {t("comisiones.historial-abonos")} ({(abonosPorComision[fila.comision_id] ?? []).length})
                                         </button>

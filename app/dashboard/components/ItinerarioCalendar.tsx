@@ -197,6 +197,7 @@ export function ToggleVistaItinerario({
           <button
             key={opcion.valor}
             type="button"
+            data-tour-tab={`vista-${opcion.valor}`}
             onClick={() => onCambiar(opcion.valor)}
             aria-pressed={activa}
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold tracking-wide transition-all duration-200 ${

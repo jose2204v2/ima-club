@@ -466,6 +466,7 @@ export default function PanelAdmin({
             <button
               key={item.id}
               type="button"
+              data-tour-tab={`admin-${item.id}`}
               onClick={() => setPestana(item.id)}
               className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all ${
                 activa

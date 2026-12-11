@@ -97,36 +97,85 @@ export default function TutorialSeccionModal() {
   const actual = pasos[Math.min(paso, Math.max(pasos.length - 1, 0))];
   const esUltimo = paso >= pasos.length - 1;
 
+  /**
+   * Mide el objetivo y devuelve si ya es enfocable. Solo centra/falla cuando
+   * `agotar` es true: durante los reintentos por animación (o tras el
+   * auto-clic) la tarjeta conserva su último encuadre en lugar de parpadear
+   * al fallback.
+   */
+  const intentarMedir = useCallback(
+    (agotar: boolean): boolean => {
+      if (typeof window === "undefined" || !actual) return false;
+      const elemento = buscarObjetivo(actual.objetivo);
+      if (!esEnfocable(elemento)) {
+        if (agotar) {
+          setCaja(null);
+          setSinObjetivo(true);
+        }
+        return false;
+      }
+      setSinObjetivo(false);
+      const siguiente = aCaja(elemento.getBoundingClientRect());
+      setCaja((previo) =>
+        previo &&
+        previo.top === siguiente.top &&
+        previo.left === siguiente.left &&
+        previo.width === siguiente.width &&
+        previo.height === siguiente.height
+          ? previo
+          : siguiente
+      );
+      return true;
+    },
+    [actual],
+  );
+
   /** Mide el objetivo; si no es enfocable, `caja = null` centra la tarjeta. */
   const medir = useCallback(() => {
-    if (typeof window === "undefined" || !actual) return;
-    const elemento = buscarObjetivo(actual.objetivo);
-    if (!esEnfocable(elemento)) {
-      setCaja(null);
-      setSinObjetivo(true);
-      return;
+    intentarMedir(true);
+  }, [intentarMedir]);
+
+  /**
+   * Auto-navegación entre vistas: si el objetivo vive en una pestaña/toggle/
+   * acordeón oculto y el paso define `prepararSelector`, se pulsa el botón
+   * una única vez (nunca si el preparador coincide con el propio objetivo,
+   * p. ej. `toggle-vista`) y se re-mide tras el cambio de vista.
+   */
+  const prepararObjetivo = useCallback((): boolean => {
+    if (typeof window === "undefined" || !actual?.prepararSelector) return false;
+    if (esEnfocable(buscarObjetivo(actual.objetivo))) return true;
+    const selectores = Array.isArray(actual.prepararSelector)
+      ? actual.prepararSelector
+      : [actual.prepararSelector];
+    let preparado = false;
+    for (const selector of selectores) {
+      const disparador = document.querySelector<HTMLElement>(selector);
+      if (!disparador || !esEnfocable(disparador)) continue;
+      if (
+        disparador.closest(`[data-seccion-tour="${actual.objetivo}"]`) ||
+        disparador.closest(`[data-tour="${actual.objetivo}"]`)
+      ) {
+        continue;
+      }
+      disparador.click();
+      preparado = true;
+      if (esEnfocable(buscarObjetivo(actual.objetivo))) break;
     }
-    setSinObjetivo(false);
-    const siguiente = aCaja(elemento.getBoundingClientRect());
-    setCaja((previo) =>
-      previo &&
-      previo.top === siguiente.top &&
-      previo.left === siguiente.left &&
-      previo.width === siguiente.width &&
-      previo.height === siguiente.height
-        ? previo
-        : siguiente
-    );
+    return preparado;
   }, [actual]);
 
   useEffect(() => {
     if (!abierto || !actual) return;
+    // Si el paso abre otra vista, se pulsa ahora; el objetivo se re-mide a
+    // los 250 ms (y en reintentos suaves) una vez renderizada la sub-sección.
+    prepararObjetivo();
     buscarObjetivo(actual.objetivo)?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
-    const temporizadores = [0, 120, 340, 700, 1200].map((retraso) =>
-      window.setTimeout(medir, retraso)
+    const retrasos = [0, 250, 450, 900, 1500];
+    const temporizadores = retrasos.map((retraso, indice) =>
+      window.setTimeout(() => intentarMedir(indice === retrasos.length - 1), retraso),
     );
     return () => temporizadores.forEach((temporizador) => window.clearTimeout(temporizador));
-  }, [abierto, actual, medir]);
+  }, [abierto, actual, intentarMedir, prepararObjetivo]);
 
   useEffect(() => {
     if (!abierto) return;

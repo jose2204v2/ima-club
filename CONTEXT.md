@@ -198,6 +198,13 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `/client/[id]`, con auditoría previa al cargo en
       `/api/stripe/cobrar`; editor fiscal/legal en `/dashboard/admin` y
       paso de tutorial `legal-admin` (ES/EN). Detalle en §6.2.
+- [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
+      detallados por sección** — **completada** (2026-12-11):
+      `prepararSelector` en `utils/tutoriales-seccion.ts` y auto-clic +
+      re-medición fluida en `TutorialSeccionModal.tsx`; anclas
+      `data-tour-tab` en `PanelAdmin`, `ToggleVistaItinerario`, Comisiones y
+      el detalle de Reservas, sin tocar SQL ni la lógica de negocio. Detalle
+      en §6.2.
 - [x] **Mantenimiento — Limpieza ESLint/TypeScript en `app` y `utils`** —
       **completada** (2026-12-10): `npx tsc --noEmit` y `npx eslint app utils
       --format compact` sin errores ni avisos. Corregidos los 14
@@ -1988,6 +1995,39 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   que persiste `propuestas.terminos_aceptados_at` + `version_terminos`
   (calculada en servidor) **antes** de los cargos de Stripe, en la
   vuelta 3DS también, de forma idempotente (solo si aún es NULL).
+
+**Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
+detallados por sección (2026-12-11)**
+
+- `utils/tutoriales-seccion.ts`: `PasoSeccion.prepararSelector?: string |
+  string[]` (sexto parámetro opcional de `paso()`), selector CSS —o secuencia
+  ordenada— del botón que abre la vista oculta del objetivo.
+- `app/dashboard/components/TutorialSeccionModal.tsx`: al cambiar de paso, si
+  el objetivo (`data-seccion-tour`/`data-tour`) no es enfocable y el paso
+  define `prepararSelector`, pulsa el disparador una vez (nunca si el
+  preparador es el propio objetivo, p. ej. `toggle-vista`), hace
+  `scrollIntoView({ behavior: 'smooth', block: 'center' })` y re-mide a los
+  250 ms con reintentos suaves `[0, 250, 450, 900, 1500]`; el fallback
+  centrado solo aparece al agotar los reintentos, sin parpadeo durante las
+  animaciones de `PageTransition`/`StaggerGrid`. El intervalo de 700 ms y el
+  avance por clic real sobre el spotlight se conservan.
+- Anclas `data-tour-tab`: `admin-{id}` en las pestañas de `PanelAdmin`
+  (`admin-empresas`, `admin-parametros`, `admin-automatizaciones`,
+  `admin-auditoria`), `vista-lista`/`vista-calendario` en
+  `ToggleVistaItinerario`, `mes-comisiones` e
+  `historial-abonos-comisiones` en `/dashboard/comisiones`, y
+  `detalle-reserva`/`reserva-{tab}` en el detalle de
+  `/dashboard/reservations`.
+- Pasos conectados: Admin (`empresas-admin`, `acuerdos-admin`,
+  `legal-admin`, `automatizaciones-admin`, `auditoria-admin`); Reservas
+  (`tabla-reservas` → Lista, `cancelacion-reserva` → pestaña Cancelación);
+  Operación (`asignacion-trabajador`, `contratiempos-operacion`,
+  `checkin-operacion` → Lista); Capitán (`propinas-capitan` → Lista);
+  Comisiones (`verificacion-abonos` → mes + historial de abonos). Sin
+  preparador a propósito: destinos tras modal de fila (Barcos/Clientes/
+  Reservas `pase-qr`), el comprobante dentro del formulario de abono, la
+  confirmación de abono sin abonos previos y toda Configuración (pila
+  vertical sin pestañas ni acordeones; la resuelve la re-medición).
 
 ### 6.3 Módulos en progreso (WIP)
 

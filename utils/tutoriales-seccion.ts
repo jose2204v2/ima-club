@@ -21,6 +21,13 @@
 export type PasoSeccion = {
   /** Valor de `data-seccion-tour` del bloque a enfocar (respaldo: `data-tour`). */
   objetivo: string;
+  /**
+   * Botón/pestaña/toggle que abre la vista del objetivo cuando está oculta:
+   * selector CSS (p. ej. `[data-tour-tab="admin-parametros"]`) o secuencia de
+   * selectores a pulsar en orden. Si el objetivo ya es visible, el modal no
+   * lo busca siquiera.
+   */
+  prepararSelector?: string | string[];
   titulo: { es: string; en: string };
   descripcion: { es: string; en: string };
 };
@@ -31,8 +38,10 @@ const paso = (
   tituloEn: string,
   descripcionEs: string,
   descripcionEn: string,
+  prepararSelector?: string | string[],
 ): PasoSeccion => ({
   objetivo,
+  ...(prepararSelector ? { prepararSelector } : {}),
   titulo: { es: tituloEs, en: tituloEn },
   descripcion: { es: descripcionEs, en: descripcionEn },
 });
@@ -276,6 +285,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Paid vs remaining",
       "La lista muestra cliente, barco, fecha, franja, total y estado, con el desglose pagado/falta por reserva. Desde el ojo abres el detalle completo: pasajeros, tareas, extras, contrato, incidencias, propinas y cancelación.",
       "The list shows client, boat, date, slot, total and status, with the paid/remaining breakdown per reservation. The eye opens the full detail: passengers, tasks, extras, contract, incidents, tips and cancellation.",
+      '[data-tour-tab="vista-lista"]',
     ),
     paso(
       "pase-qr",
@@ -290,6 +300,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Cancellations & refunds",
       "La pestaña Cancelación calcula el % según tu política (y el reembolso íntegro con tasa incluida si cancela el armador), reembolsa en Stripe por cada cuenta, anula la comisión si aplica y libera la franja en una sola operación atómica.",
       "The Cancellation tab computes the % from your policy (and the full refund including the fee when the owner cancels), refunds via Stripe per account, voids the commission if applicable and releases the slot in one atomic operation.",
+      '[data-tour-tab="reserva-cancelacion"]',
     ),
     paso(
       "historial-movimientos",
@@ -327,6 +338,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Assignment without overlaps",
       "Asigna capitán o tripulación por salida: el sistema bloquea solapes multiempresa, días libres y documentación caducada, y avisa al trabajador. Nunca asignes a ciegas: la comprobación es automática.",
       "Assign captain or crew per departure: the system blocks cross-company overlaps, days off and expired documents, and notifies the worker. Never assign blindly: the check is automatic.",
+      '[data-tour-tab="vista-lista"]',
     ),
     paso(
       "contratiempos-operacion",
@@ -334,6 +346,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Report incidents",
       "Desde «Reportar incidencia» declaras meteorología, no-show, avería o retraso con su resolución (reembolso, sin reembolso, fuerza mayor…). Agencia y armador reciben el aviso y queda en el historial del cliente.",
       "From «Report incident» you declare weather, no-show, breakdown or delay with its resolution (refund, no refund, force majeure…). Agency and owner are notified and it stays in the client's history.",
+      '[data-tour-tab="vista-lista"]',
     ),
     paso(
       "checkin-operacion",
@@ -341,6 +354,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Check-in with signature & balance collection",
       "El check-in registra pasajeros y firma el contrato (la reserva pasa a «en curso»). El saldo pendiente se cobra en efectivo o TPV desde la misma tarjeta; al cobrar, la reserva se completa.",
       "Check-in records passengers and signs the contract (the reservation moves to «in progress»). The pending balance is collected by cash or card terminal from the same card; once collected, the reservation completes.",
+      '[data-tour-tab="vista-lista"]',
     ),
   ],
   "/dashboard/capitan": [
@@ -378,6 +392,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Private tips",
       "Tu enlace/QR de propinas va directo a tu método (PayPal, Revolut, Bizum…): el importe lo cobras tú, sin pasar por la plataforma. Las propinas que registras son privadas: solo las ves tú.",
       "Your tip link/QR goes straight to your method (PayPal, Revolut, Bizum…): you collect the amount yourself, bypassing the platform. The tips you record are private: only you see them.",
+      '[data-tour-tab="vista-lista"]',
     ),
   ],
   "/dashboard/comisiones": [
@@ -408,6 +423,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Verification, rejection & retraction",
       "La agencia abre «Verificar abono», revisa el comprobante y confirma (liquida al instante, con tope en el total) o rechaza con motivo visible para el armador. Si hubo un error, confirmar un abono rechazado lo retracta y lo liquida.",
       "The agency opens «Verify instalment», checks the receipt and confirms (settles instantly, capped at the total) or rejects it with a reason visible to the owner. If there was a mistake, confirming a rejected instalment retracts it and settles it.",
+      ['[data-tour-tab="mes-comisiones"]', '[data-tour-tab="historial-abonos-comisiones"]'],
     ),
     paso(
       "historial-movimientos",
@@ -489,6 +505,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Create companies & users",
       "El alta de empresa guarda nombre, tipos (agencia/armador/proveedor), datos fiscales y branding, y crea su política de cancelación (y su config de armador si aplica). «Usuario y membresía» crea el acceso en Auth y lo vincula con puesto y permisos; si el email ya existe, reutiliza el usuario.",
       "Company creation stores name, types (agency/owner/provider), tax data and branding, and creates its cancellation policy (plus owner config when applicable). «User & membership» creates the Auth login and links it with role and permissions; existing emails reuse the user.",
+      '[data-tour-tab="admin-empresas"]',
     ),
     paso(
       "acuerdos-admin",
@@ -496,6 +513,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Agreements & fixed/percentage fee",
       "«Acuerdo armador ↔ agencia» fija % y base comisionable (solo barco o todo incluido) y acceso a la flota. En Parámetros globales eliges la tasa de reserva fija (€) o porcentual (%) y quién asume Stripe: se lee en cada cobro, nunca está fijo en el código.",
       "«Owner ↔ agency agreement» sets % and commissionable base (boat only or all-inclusive) and fleet access. In Global parameters you choose the fixed (€) or percentage (%) booking fee and who bears Stripe: it is read on every charge, never hard-coded.",
+      '[data-tour-tab="admin-parametros"]',
     ),
     paso(
       "legal-admin",
@@ -503,6 +521,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Tax identity & legal texts",
       "En Parámetros y acuerdos, el bloque «Identidad fiscal y textos legales (LSSI / RGPD)» guarda razón social, NIF/CIF, domicilio, email legal y textos adicionales de Aviso legal, Privacidad, Cookies y Condiciones. Se publican en /legal/* sin desplegar código; lo que dejes vacío conserva el texto base.",
       "In Parameters & agreements, the «Tax identity & legal texts (LSSI / GDPR)» block stores company name, tax ID, address, legal email and extra Legal notice, Privacy, Cookies and Terms texts. They are published at /legal/* with no deploy; empty fields keep the base text.",
+      '[data-tour-tab="admin-parametros"]',
     ),
     paso(
       "automatizaciones-admin",
@@ -510,6 +529,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "ARM automation logs",
       "La pestaña Automatizaciones muestra las 4 rutinas ARM (salidas sin capitán, TBC por expirar, emails 24 h, documentación) y sus últimos eventos ejecutados con destinatario y estado: es tu prueba de que los cron corren sin abrir la app.",
       "The Automations tab shows the 4 ARM routines (departures without captain, expiring TBC, 24h emails, documentation) and their latest executed events with recipient and status: proof the crons run without opening the app.",
+      '[data-tour-tab="admin-automatizaciones"]',
     ),
     paso(
       "auditoria-admin",
@@ -517,6 +537,7 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Audit viewer",
       "Auditoría filtra los registros por tabla, operación y usuario, y cada registro se expande con la comparativa campo a campo (antes/ahora) y el JSON completo. Úsalo para responder «¿quién cambió esto y cuándo?» sin SQL.",
       "Audit filters records by table, operation and user, and each record expands with the field-by-field diff (before/after) plus the full JSON. Use it to answer «who changed this and when?» without SQL.",
+      '[data-tour-tab="admin-auditoria"]',
     ),
   ],
 };

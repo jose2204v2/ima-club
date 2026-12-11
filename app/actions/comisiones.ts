@@ -6,6 +6,7 @@ import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { ERROR_PUESTO_SIN_PERMISO, contextoPuedeMutarFinanzas } from '@/utils/sesion';
 import type { ResultadoAccion } from '@/utils/operacion';
+import type { Database } from '@/utils/database.types';
 
 /**
  * Liquidación manual de comisiones en dos pasos (v3 §3.3 y §7):
@@ -243,7 +244,7 @@ export async function registrarAbonoComision(
     nuevoEstado = comision.estado === 'pagada_armador' ? 'pagada_armador' : 'parcial';
   }
 
-  const cambios: Record<string, unknown> = {
+  const cambios: Database['public']['Tables']['comisiones']['Update'] = {
     monto_pagado: nuevoPagado,
     estado: nuevoEstado,
     referencia: referencia?.trim() ? referencia.trim() : undefined,

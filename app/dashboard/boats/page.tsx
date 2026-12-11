@@ -10,6 +10,8 @@ import GestorMultimedia, { leerExperiencias } from "./GestorMultimedia";
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { useIdioma } from "../components/IdiomaProvider";
 
+type ModalidadTarifa = "todo_incluido" | "solo_barco" | "pendiente_confirmar";
+
 type Boat = {
   id: string;
   nombre: string;
@@ -20,6 +22,8 @@ type Boat = {
   imagenes: string[] | null;
   experiencias: unknown;
   ficha_pdf_url: string | null;
+  // La BD lo tipa como `string` (CHECK en BD); al abrir el modal se normaliza.
+  modalidad_tarifa: string;
 };
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA
@@ -46,6 +50,7 @@ export default function BoatsPage() {
   const [newCapacity, setNewCapacity] = useState("");
   const [newPrice, setNewPrice] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [newModalidad, setNewModalidad] = useState<ModalidadTarifa>("pendiente_confirmar");
   const [saving, setSaving] = useState(false);
   const [gestorBarco, setGestorBarco] = useState<Boat | null>(null);
 
@@ -73,7 +78,7 @@ export default function BoatsPage() {
 
   const openCreateModal = () => {
     setEditingId(null);
-    setNewName(""); setNewCapacity(""); setNewPrice(""); setIsActive(true);
+    setNewName(""); setNewCapacity(""); setNewPrice(""); setIsActive(true); setNewModalidad("pendiente_confirmar");
     setIsModalOpen(true);
   };
 
@@ -83,6 +88,11 @@ export default function BoatsPage() {
     setNewCapacity(boat.capacidad.toString());
     setNewPrice(boat.precio_base.toString());
     setIsActive(boat.activo ?? true);
+    setNewModalidad(
+      boat.modalidad_tarifa === "todo_incluido" || boat.modalidad_tarifa === "solo_barco"
+        ? boat.modalidad_tarifa
+        : "pendiente_confirmar"
+    );
     setIsModalOpen(true);
   };
 
@@ -100,6 +110,7 @@ export default function BoatsPage() {
             capacidad: Number(newCapacity),
             precio_base: Number(newPrice),
             activo: isActive,
+            modalidad_tarifa: newModalidad,
           })
           .eq("id", editingId);
 
@@ -115,6 +126,7 @@ export default function BoatsPage() {
           capacidad: Number(newCapacity),
           precioBase: Number(newPrice),
           activo: isActive,
+          modalidadTarifa: newModalidad,
         });
 
         if (!resultado.ok) {
@@ -279,6 +291,14 @@ export default function BoatsPage() {
                   <label className="block text-sm font-medium text-slate-300 mb-1">{t("comunes.precio")}</label>
                   <input type="number" required min="0" step="0.01" value={newPrice} onChange={(e) => setNewPrice(e.target.value)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
                 </div>
+              </div>
+              <div>
+                <label htmlFor="modalidadTarifa" className="block text-sm font-medium text-slate-300 mb-1">{t("flota.modalidad-tarifa")}</label>
+                <select id="modalidadTarifa" value={newModalidad} onChange={(e) => setNewModalidad(e.target.value as ModalidadTarifa)} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors [&>option]:text-slate-900">
+                  <option value="pendiente_confirmar">{t("flota.modalidad-pendiente")}</option>
+                  <option value="todo_incluido">{t("flota.modalidad-todo-incluido")}</option>
+                  <option value="solo_barco">{t("flota.modalidad-solo-barco")}</option>
+                </select>
               </div>
               <div className="flex items-center gap-2 mt-2">
                 <input type="checkbox" id="isActive" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="w-4 h-4 accent-blue-500 cursor-pointer" />

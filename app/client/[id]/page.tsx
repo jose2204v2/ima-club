@@ -78,7 +78,7 @@ export default async function ClientPortalPage({
   const { data: propuesta, error: propuestaError } = await admin
     .from('propuestas')
     .select(
-      'id, fecha, clave_franja, status, base_price, total_price, barco_id, agencia_id, clientes (nombre, apellidos), barcos (nombre, capacidad, imagenes, experiencias, ficha_pdf_url), empresas (nombre, whatsapp_comercial, cliente_contacto_telefono, brand_color, captacion_visual)'
+      'id, fecha, clave_franja, status, base_price, total_price, barco_id, agencia_id, clientes (nombre, apellidos), barcos (nombre, capacidad, imagenes, experiencias, ficha_pdf_url, modalidad_tarifa), empresas (nombre, whatsapp_comercial, cliente_contacto_telefono, brand_color, captacion_visual)'
     )
     .eq('id', propuestaId)
     .maybeSingle();
@@ -112,6 +112,7 @@ export default async function ClientPortalPage({
     imagenes?: string[] | null;
     experiencias?: unknown;
     ficha_pdf_url?: string | null;
+    modalidad_tarifa?: string | null;
   } | null;
   const agencia = propuesta.empresas as {
     nombre?: string;
@@ -214,6 +215,10 @@ export default async function ClientPortalPage({
     id: propuesta.id,
     barcoNombre: barco?.nombre ?? 'Embarcación',
     barcoCapacidad: barco?.capacidad ?? null,
+    modalidadTarifa:
+      barco?.modalidad_tarifa === 'todo_incluido' || barco?.modalidad_tarifa === 'solo_barco'
+        ? barco.modalidad_tarifa
+        : 'pendiente_confirmar',
     agenciaNombre: agencia?.nombre ?? 'Boating Ibiza',
     fecha: propuesta.fecha,
     claveFranja: propuesta.clave_franja,

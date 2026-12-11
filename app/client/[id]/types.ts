@@ -18,10 +18,15 @@ export type PortalMensaje = {
   creadoEl: string;
 };
 
+/** Modalidad de tarifa del barco (`barcos.modalidad_tarifa`, 0031). */
+export type PortalModalidadTarifa = 'todo_incluido' | 'solo_barco' | 'pendiente_confirmar';
+
 export type PortalPropuesta = {
   id: string;
   barcoNombre: string;
   barcoCapacidad: number | null;
+  /** Modalidad de tarifa: decide el aviso de incluido/aparte en el resumen. */
+  modalidadTarifa?: PortalModalidadTarifa;
   agenciaNombre: string;
   fecha: string;
   claveFranja: string;

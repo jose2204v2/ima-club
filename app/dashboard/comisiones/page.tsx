@@ -18,12 +18,16 @@ import {
   Percent,
   Receipt,
   Users,
+  X,
 } from "lucide-react";
 import {
+  confirmarAbonoComision,
   confirmarComisionesRecibidas,
   declararCobroArmadorAgencia,
   marcarComisionesPagadasArmador,
+  rechazarAbonoComision,
   registrarAbonoComision,
+  subirComprobanteComision,
 } from "@/app/actions/comisiones";
 import HistorialMovimientos from "../components/HistorialMovimientos";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
@@ -58,6 +62,19 @@ type MesBloque = {
   estado: EstadoMes;
   idsPendientes: string[];
   idsDeclaradas: string[];
+};
+
+/** Fila de `comision_abonos` tal y como la pinta el historial (con verificación 0031). */
+type AbonoFila = {
+  id: string;
+  monto: number;
+  rol_actor: string;
+  referencia: string | null;
+  created_at: string;
+  comprobante_url: string | null;
+  metodo_pago: string | null;
+  estado_verificacion: string;
+  motivo_rechazo: string | null;
 };
 
 type BloqueArmador = {
@@ -170,8 +187,12 @@ export default function ComisionesPage() {
   const [abonoPara, setAbonoPara] = useState<string | null>(null);
   const [importeAbono, setImporteAbono] = useState("");
   const [refAbono, setRefAbono] = useState("");
+  const [metodoAbono, setMetodoAbono] = useState("");
+  const [archivoAbono, setArchivoAbono] = useState<File | null>(null);
+  const [rechazandoId, setRechazandoId] = useState<string | null>(null);
+  const [motivoRechazo, setMotivoRechazo] = useState("");
   const [abonosPorComision, setAbonosPorComision] = useState<
-    Record<string, { id: string; monto: number; rol_actor: string; referencia: string | null; created_at: string }[]>
+    Record<string, AbonoFila[]>
   >({});
   const [historialAbierto, setHistorialAbierto] = useState<Record<string, boolean>>({});
 
@@ -183,17 +204,27 @@ export default function ComisionesPage() {
     const [contextoActual, ledger, abonosRes] = await Promise.all([
       obtenerContextoSesion(),
       supabase.rpc("comisiones_ledger"),
-      supabase.from("comision_abonos").select("id, comision_id, monto, rol_actor, referencia, created_at").order("created_at", { ascending: false }),
+      supabase.from("comision_abonos").select("id, comision_id, monto, rol_actor, referencia, created_at, comprobante_url, metodo_pago, estado_verificacion, motivo_rechazo").order("created_at", { ascending: false }),
     ]);
 
     setContexto(contextoActual);
 
     if (!abonosRes.error && abonosRes.data) {
-      const porComision: Record<string, { id: string; monto: number; rol_actor: string; referencia: string | null; created_at: string }[]> = {};
-      for (const abono of abonosRes.data as { id: string; comision_id: string | null; monto: number; rol_actor: string; referencia: string | null; created_at: string }[]) {
+      const porComision: Record<string, AbonoFila[]> = {};
+      for (const abono of abonosRes.data as { id: string; comision_id: string | null; monto: number; rol_actor: string; referencia: string | null; created_at: string; comprobante_url: string | null; metodo_pago: string | null; estado_verificacion: string | null; motivo_rechazo: string | null }[]) {
         if (!abono.comision_id) continue;
         const lista = porComision[abono.comision_id] ?? [];
-        lista.push({ id: abono.id, monto: Number(abono.monto), rol_actor: abono.rol_actor, referencia: abono.referencia, created_at: abono.created_at });
+        lista.push({
+          id: abono.id,
+          monto: Number(abono.monto),
+          rol_actor: abono.rol_actor,
+          referencia: abono.referencia,
+          created_at: abono.created_at,
+          comprobante_url: abono.comprobante_url,
+          metodo_pago: abono.metodo_pago,
+          estado_verificacion: abono.estado_verificacion ?? "pendiente_confirmacion",
+          motivo_rechazo: abono.motivo_rechazo,
+        });
         porComision[abono.comision_id] = lista;
       }
       setAbonosPorComision(porComision);
@@ -227,6 +258,10 @@ export default function ComisionesPage() {
     () => filas.some((fila) => fila.agency_id === empresaActivaId),
     [filas, empresaActivaId]
   );
+
+  // El toast del abono del armador va a «pendiente de verificación»: en su vista
+  // el abono declarado aún no suma a `monto_pagado` (0031).
+  const armadorVista = esArmador;
 
   // Solo las comisiones de la empresa activa: ninguna cuenta se mezcla.
   const visibles = useMemo(() => {
@@ -378,16 +413,63 @@ export default function ComisionesPage() {
       return;
     }
     setProcesando(comisionId);
+    // Comprobante opcional: se sube primero (Magic Bytes en servidor) y la URL
+    // viaja con el abono; el armador puede retirarla después si se la rechazan.
+    let comprobanteUrl: string | undefined;
+    if (archivoAbono) {
+      const formData = new FormData();
+      formData.set("comisionId", comisionId);
+      formData.set("archivo", archivoAbono);
+      const subida = await subirComprobanteComision(formData);
+      if (!subida.ok) {
+        setProcesando(null);
+        toast.error(subida.error);
+        return;
+      }
+      comprobanteUrl = subida.data.url;
+    }
     const resultado = await registrarAbonoComision({
       comisionId, monto,
       referencia: refAbono.trim() ? refAbono.trim() : undefined,
+      metodoPago: metodoAbono.trim() ? metodoAbono.trim() : undefined,
+      comprobanteUrl,
     });
     setProcesando(null);
     if (!resultado.ok) { toast.error(resultado.error); return; }
-    toast.success(
-      `${t("comisiones.toast-abono")} ${formatearEuros(resultado.data.montoPagado)} ${t("comisiones.pagado")} · ${formatearEuros(resultado.data.pendiente)} ${t("comisiones.pendiente")}.`
-    );
-    setAbonoPara(null); setImporteAbono(""); setRefAbono("");
+    if (armadorVista) {
+      toast.success(t("comisiones.toast-abono-pendiente"));
+    } else {
+      toast.success(
+        `${t("comisiones.toast-abono")} ${formatearEuros(resultado.data.montoPagado)} ${t("comisiones.pagado")} · ${formatearEuros(resultado.data.pendiente)} ${t("comisiones.pendiente")}.`
+      );
+    }
+    setAbonoPara(null); setImporteAbono(""); setRefAbono(""); setMetodoAbono(""); setArchivoAbono(null);
+    await cargar();
+  };
+
+  /** La agencia confirma un abono (también retracta un rechazo previo). */
+  const confirmarAbono = async (abonoId: string) => {
+    setProcesando(abonoId);
+    const resultado = await confirmarAbonoComision({ abonoId });
+    setProcesando(null);
+    if (!resultado.ok) { toast.error(resultado.error); return; }
+    toast.success(t("comisiones.toast-confirmado"));
+    await cargar();
+  };
+
+  /** La agencia rechaza un abono pendiente con motivo (avisa al armador). */
+  const rechazarAbono = async (abonoId: string) => {
+    const motivo = motivoRechazo.trim();
+    if (motivo.length < 3) {
+      toast.error(t("comisiones.motivo-rechazo-placeholder"));
+      return;
+    }
+    setProcesando(abonoId);
+    const resultado = await rechazarAbonoComision({ abonoId, motivo });
+    setProcesando(null);
+    if (!resultado.ok) { toast.error(resultado.error); return; }
+    toast.success(t("comisiones.toast-rechazado"));
+    setRechazandoId(null); setMotivoRechazo("");
     await cargar();
   };
 
@@ -749,6 +831,19 @@ export default function ComisionesPage() {
                                                 <input type="number" min="0" step="0.01" placeholder={t("comisiones.importe-parcial")} value={importeAbono} onChange={(e) => setImporteAbono(e.target.value)} className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea" />
                                                 <input type="text" placeholder={t("comisiones.referencia-corta")} value={refAbono} onChange={(e) => setRefAbono(e.target.value)} className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea" />
                                               </div>
+                                              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                                <input type="text" placeholder={t("comisiones.metodo-pago")} value={metodoAbono} onChange={(e) => setMetodoAbono(e.target.value)} className="min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea" />
+                                                <label className="flex min-h-10 cursor-pointer items-center rounded-lg border border-dashed border-slate-900/15 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:border-lux-sea/50 hover:text-lux-ink">
+                                                  <Receipt size={13} className="mr-1.5" />
+                                                  {archivoAbono ? archivoAbono.name : t("comisiones.comprobante")}
+                                                  <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => setArchivoAbono(e.target.files?.[0] ?? null)} />
+                                                </label>
+                                              </div>
+                                              {armadorActivo ? (
+                                                <p className="mt-2 flex items-start gap-1.5 text-[11px] text-slate-500">
+                                                  <Clock size={12} className="mt-0.5 shrink-0" /> {t("comisiones.pendiente-confirmacion-nota")}
+                                                </p>
+                                              ) : null}
                                               <button type="button" onClick={() => void guardarAbono(fila.comision_id, false, pendienteFila)} disabled={procesando === fila.comision_id} className="mt-2 inline-flex min-h-10 items-center rounded-lg bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
                                                 {procesando === fila.comision_id ? t("comisiones.guardando") : t("comisiones.registrar-abono")}
                                               </button>
@@ -768,10 +863,47 @@ export default function ComisionesPage() {
                                             {(abonosPorComision[fila.comision_id] ?? []).length === 0 ? (
                                               <p className="text-[11px] text-slate-500">{t("comisiones.sin-abonos")}</p>
                                             ) : (abonosPorComision[fila.comision_id] ?? []).map((abono) => (
-                                              <p key={abono.id} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                                                <span><strong className="text-lux-ink">{formatearEuros(abono.monto)}</strong>{" · "}{abono.rol_actor === "armador" ? t("comisiones.armador") : t("comisiones.agencia")}{abono.referencia ? ` · ${abono.referencia}` : ""}</span>
-                                                <span className="text-slate-400">{fechaHoraLegible(abono.created_at)}</span>
-                                              </p>
+                                              <div key={abono.id} className="space-y-1.5 rounded-lg border border-slate-900/8 bg-slate-50/70 p-2.5">
+                                                <p className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                                                  <span><strong className="text-lux-ink">{formatearEuros(abono.monto)}</strong>{" · "}{abono.rol_actor === "armador" ? t("comisiones.armador") : t("comisiones.agencia")}{abono.referencia ? ` · ${abono.referencia}` : ""}{abono.metodo_pago ? ` · ${abono.metodo_pago}` : ""}</span>
+                                                  <span className="text-slate-400">{fechaHoraLegible(abono.created_at)}</span>
+                                                </p>
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                  <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${abono.estado_verificacion === "confirmado" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700" : abono.estado_verificacion === "rechazado" ? "border-red-500/30 bg-red-500/10 text-red-600" : "border-amber-500/30 bg-amber-500/10 text-amber-700"}`}>
+                                                    {abono.estado_verificacion === "confirmado" ? t("comisiones.estado-confirmado") : abono.estado_verificacion === "rechazado" ? t("comisiones.estado-rechazado") : t("comisiones.estado-pendiente-verificacion")}
+                                                  </span>
+                                                  {abono.comprobante_url ? (
+                                                    <a href={abono.comprobante_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-md border border-slate-900/12 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600 transition-colors hover:border-lux-sea/40 hover:text-lux-ink">
+                                                      <Receipt size={11} /> {t("comisiones.ver-comprobante")}
+                                                    </a>
+                                                  ) : null}
+                                                  {!armadorActivo && abono.estado_verificacion !== "confirmado" ? (
+                                                    <>
+                                                      <button type="button" onClick={() => void confirmarAbono(abono.id)} disabled={procesando === abono.id} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[10px] font-semibold text-white disabled:opacity-50">
+                                                        {procesando === abono.id ? <LoaderCircle size={11} className="animate-spin" /> : <Check size={11} />}
+                                                        {t("comisiones.confirmar-abono")}
+                                                      </button>
+                                                      <button type="button" onClick={() => { setRechazandoId(abono.id); setMotivoRechazo(""); }} className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2 py-1 text-[10px] font-semibold text-red-600 transition-colors hover:bg-red-500/20">
+                                                        <X size={11} /> {t("comisiones.rechazar-abono")}
+                                                      </button>
+                                                    </>
+                                                  ) : null}
+                                                </div>
+                                                {abono.estado_verificacion === "rechazado" && abono.motivo_rechazo ? (
+                                                  <p className="text-[11px] text-red-600">{t("comisiones.rechazado-nota")} {abono.motivo_rechazo}</p>
+                                                ) : null}
+                                                {rechazandoId === abono.id ? (
+                                                  <div className="flex flex-wrap items-center gap-1.5">
+                                                    <input type="text" placeholder={t("comisiones.motivo-rechazo-placeholder")} value={motivoRechazo} onChange={(e) => setMotivoRechazo(e.target.value)} className="min-h-9 min-w-[220px] flex-1 rounded-lg border border-red-500/30 bg-white px-3 py-2 text-xs text-lux-ink outline-none focus:border-red-400" />
+                                                    <button type="button" onClick={() => void rechazarAbono(abono.id)} disabled={procesando === abono.id} className="inline-flex min-h-9 items-center rounded-lg bg-red-600 px-3 py-2 text-[11px] font-semibold text-white disabled:opacity-50">
+                                                      {t("comisiones.rechazar-abono")}
+                                                    </button>
+                                                    <button type="button" onClick={() => setRechazandoId(null)} className="min-h-9 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-[11px] font-semibold text-slate-600">
+                                                      {t("boton.cancelar")}
+                                                    </button>
+                                                  </div>
+                                                ) : null}
+                                              </div>
                                             ))}
                                           </div>
                                         ) : null}

@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
+  AlertTriangle,
   Anchor,
   Calendar,
   CheckCircle2,
@@ -337,6 +338,30 @@ export default function PortalCliente({
               <span>{formatearEuros(saldoBarco)}</span>
             </div>
           </div>
+
+          {propuesta.modalidadTarifa === 'todo_incluido' ? (
+            <div className="mb-6 flex items-start gap-2 rounded-xl border border-emerald-300/60 bg-emerald-50 p-4">
+              <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-600" />
+              <p className="text-sm font-medium text-emerald-900">
+                Tarifa todo incluido: barco, capitán, combustible e IVA incluidos (
+                <span className="font-semibold">All-inclusive: Boat, Captain, Fuel &amp; VAT included</span>
+                ).
+              </p>
+            </div>
+          ) : propuesta.modalidadTarifa === 'solo_barco' ? (
+            <div className="mb-6 flex items-start gap-2 rounded-xl border border-amber-300/60 bg-amber-50 p-4">
+              <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" />
+              <p className="text-sm font-medium text-amber-900">
+                Solo barco: el combustible (según consumo), el capitán (si aplica) y el 21 % de IVA se
+                pagan aparte en el embarque (
+                <span className="font-semibold">
+                  Boat only — Fuel (by consumption), Captain (if applicable) and 21% VAT are paid
+                  separately at embarkation
+                </span>
+                ).
+              </p>
+            </div>
+          ) : null}
 
           {fichaPdfUrl ? (
             <a

@@ -157,6 +157,21 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       aplicada con `useIdioma()` en shell/cabecera, tutorial, historial de
       movimientos y las páginas principales. El idioma se guarda por perfil
       y se aplica en todos los dispositivos y sesiones. Detalle en §6.2.
+- [x] **Fase 13 — Aviso de tarifa en propuesta y verificación real de
+      comisiones — completada** (2026-12-10): migración `0031`
+      (`barcos.modalidad_tarifa`, campos de verificación en
+      `comision_abonos` — comprobante, método, estado, motivo de rechazo y
+      fecha de verificación —, tipos permitidos ampliados en el bucket
+      `barcos-docs` y trigger `trg_abono_rechazado` que notifica al armador),
+      insignia verde «todo incluido» / ámbar «solo barco» en el resumen de
+      `/client/[id]` (sin aviso si queda `pendiente_confirmar`), selector de
+      modalidad en Flota, subida de comprobante con validación Magic Bytes
+      (≤10 MB, carpeta propia del usuario) y acciones
+      `subirComprobanteComision` / `confirmarAbonoComision` /
+      `rechazarAbonoComision`: el abono del armador nace
+      `pendiente_confirmacion` sin sumar a `monto_pagado`; solo la
+      confirmación de la agencia liquida (idempotente, con tope en el total)
+      y confirmar un abono rechazado lo retracta. Detalle en §6.2.
 - [x] **Mantenimiento — Limpieza ESLint/TypeScript en `app` y `utils`** —
       **completada** (2026-12-10): `npx tsc --noEmit` y `npx eslint app utils
       --format compact` sin errores ni avisos. Corregidos los 14
@@ -1762,6 +1777,72 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   `clients`, `reservations`, `operacion`, `capitan` y `comisiones`.
 - Verificación del cierre: `npx tsc --noEmit` y `npx eslint app utils`
   terminan sin errores (`OK` en `tsc.txt`, limpio antes del commit).
+
+**Fase 13 — Verificación real de comisiones y aviso de tarifa en la propuesta
+(`0031`)**
+
+- Migración `supabase/migrations/0031_verificacion_real_comisiones.sql` (aplicada
+  en BD vía MCP; snapshot y tipos regenerados con `npm run db:types`):
+  - `barcos.modalidad_tarifa text NOT NULL DEFAULT 'pendiente_confirmar'` con
+    `CHECK ('todo_incluido', 'solo_barco', 'pendiente_confirmar')`: modalidad de
+    tarifa **visible al cliente**. Los 8 barcos piloto quedan sin clasificar (sin
+    aviso) hasta que el armador la elija en Flota. Los campos `descripcion` de los
+    8 barcos están vacíos, así que había que hacerla explícita.
+  - `comision_abonos`: `comprobante_url`, `metodo_pago`, `estado_verificacion`
+    (`pendiente_confirmacion | confirmado | rechazado`, default
+    `pendiente_confirmacion`), `motivo_rechazo` y `verificado_el`. Backfill a
+    `confirmado` solo para abonos con más de 1 día (la tabla tenía 0 filas: no-op).
+  - RLS `UPDATE` (`comision_abonos_update`) para miembros de agencia/armador o
+    admin de plataforma + `GRANT UPDATE` a `authenticated` (el `INSERT` ya
+    existía desde `0029`).
+  - Bucket `barcos-docs` ampliado a PDF + imagen (`jpeg`/`png`/`webp`, 10 MB)
+    para los comprobantes.
+  - Trigger `trg_abono_rechazado` / `private.fn_abono_rechazado_aviso()`: al pasar
+    un abono a `rechazado` notifica al armador vía
+    `private.arm_notificar_empresa(..., 'comision_abono_rechazado', ...)` con el
+    importe y el motivo. `notificaciones` no tiene CHECK en `type`, sin cambios.
+- **Aviso de tarifa en `/client/[id]`** (antes que las comisiones, por orden de
+  entrega): `app/client/[id]/page.tsx` lee `barcos.modalidad_tarifa` (service
+  role, portal server-side) y `PortalCliente.tsx` pinta el aviso en el resumen,
+  con el texto EN entre paréntesis. `pendiente_confirmar` no muestra nada.
+  - Todo incluido (verde): **«All-inclusive: Boat, Captain, Fuel & VAT included»**.
+  - Solo barco (ámbar): **«Boat only — Fuel (by consumption), Captain (if
+    applicable) and 21% VAT are paid separately at embarkation»**.
+  - La modalidad se edita en Flota (`/dashboard/boats`): campo en
+    `crearBarco` (Zod, default `pendiente_confirmar`) y en la edición directa del
+    modal; claves i18n `flota.modalidad-*` en ES/EN.
+- **Comisiones con verificación real** (`app/actions/comisiones.ts`):
+  - El abono del **armador** nace `pendiente_confirmacion` y **no suma** a
+    `comisiones.monto_pagado` (solo pasa la comisión a `pagada_armador` si estaba
+    `pendiente` y sin nada confirmado). El de la **agencia** (receptora) se
+    confirma al instante, como antes.
+  - `subirComprobanteComision(FormData)`: Magic Bytes en servidor
+    (`validarArchivoSeguro`, PDF/JPEG/PNG/WebP ≤ 10 MB) y subida a `barcos-docs`
+    en la carpeta propia (`<auth.uid()>/comisiones/<comisión>/…`), la misma
+    partición de la RLS de Storage; devuelve la URL pública.
+  - `registrarAbonoComision` acepta `metodoPago` y `comprobanteUrl` (validados
+    con Zod; la URL debe vivir en la carpeta propia del bucket).
+  - `confirmarAbonoComision({ abonoId })`: solo la agencia que cobra; marca
+    `confirmado`, limpia `motivo_rechazo`, suma a `monto_pagado` y recalcula el
+    estado (`pagada` al completar, si no `pagada_armador`), con guarda contra
+    superar el total. Idempotente si ya estaba confirmado. **Es también la
+    retractación**: confirmar un abono rechazado lo rehabilita (y el historial
+    `movimientos_historial` sigue registrando entradas/salidas vía el trigger de
+    `0029`, sin necesidad de tocar tablas).
+  - `rechazarAbonoComision({ abonoId, motivo })`: solo la agencia; la confirmación
+    de un abono confirmado se bloquea; el trigger de `0031` avisa al armador.
+  - UI `/dashboard/comisiones`: el formulario del abono suma método de pago y
+    comprobante opcional (con aviso «pendiente de verificación» para el
+    armador); el historial pinta el estado (pendiente/confirmado/rechazado),
+    «Ver comprobante», confirmar (retracta) y rechazar con motivo, visible para
+    el armador. Claves `comisiones.*` nuevas en ES/EN (`utils/i18n.ts`).
+  - El flujo de 2 pasos por meses (`marcarComisionesPagadasArmador` /
+    `declararCobroArmadorAgencia` / `confirmarComisionesRecibidas`) no cambia: la
+    verificación real se aplica a los abonos parciales/totales de `0029`.
+- **Nota**: `private.arm_notificar_empresa` prefiere coordinacion/admin/armador y
+  si no existe ninguno notifica a todos los miembros activos (con `esArmador`
+  = `true` para el rechazo, así el importe llega a la contraparte). Verificado
+  contra el código real de la función en BD antes de escribir el trigger.
 
 ### 6.3 Módulos en progreso (WIP)
 

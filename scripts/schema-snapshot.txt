@@ -19,7 +19,7 @@ acuerdos_agencia|id:uuid:=,armador_id:uuid:!,agencia_id:uuid:!,barcos:arr:uuid:?
 asignaciones|id:uuid:=,reserva_id:uuid:!,usuario_id:uuid:!,puesto:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
 automatizaciones_log|id:uuid:=,tipo_evento:text:!,entidad_tipo:text:!,entidad_id:uuid:!,destinatario_email:text:?,estado:text:=,detalle:Json:=,ejecutado_el:timestamptz:=
 barco_media_agencia|id:uuid:=,agencia_id:uuid:!,barco_id:uuid:!,imagenes:arr:text:=,incluir_fotos_armador:bool:=,mostrar_ficha_pdf:bool:=,updated_at:timestamptz:=
-barcos|id:uuid:=,empresa_id:uuid:?,nombre:text:!,capacidad:int4:!,precio_base:numeric:!,descripcion:text:?,imagenes:arr:text:=,experiencias:Json:=,activo:bool:?,created_at:timestamptz:?,ficha_pdf_url:text:?
+barcos|id:uuid:=,empresa_id:uuid:?,nombre:text:!,capacidad:int4:!,precio_base:numeric:!,descripcion:text:?,imagenes:arr:text:=,experiencias:Json:=,activo:bool:?,created_at:timestamptz:?,ficha_pdf_url:text:?,modalidad_tarifa:text:=
 cambios_operativos|id:uuid:=,reserva_id:uuid:?,descripcion:text:!,solicitado_por:uuid:?,aprobado_por:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=
 clientes|id:uuid:=,nombre:text:!,apellidos:text:!,email:text:?,phone:text:?,nationality:text:?,documento:text:?,consentimiento_rgpd:bool:?,created_at:timestamptz:?,agencia_propietaria_id:uuid:?,proveniencia:text:?,proveniencia_detalle:text:?,referido_por:text:?
 comisiones|id:uuid:=,reserva_id:uuid:?,agency_id:uuid:?,owner_id:uuid:?,porcentaje:numeric:?,base_amount:numeric:?,commission_amount:numeric:?,created_at:timestamptz:?,estado:text:=,pagada_el:timestamptz:?,referencia:text:?,pagada_por:uuid:?,confirmada_el:timestamptz:?,declarada_por_agencia:bool:=,monto_pagado:numeric:=
@@ -53,7 +53,7 @@ registro_auditoria|id:int8:!,tabla_afectada:text:!,operacion:text:!,datos_anteri
 reservas|id:uuid:=,proposal_id:uuid:?,cliente_id:uuid:?,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,status:enum:reservation_status:?,total_price:numeric:!,assigned_captain_id:uuid:?,created_at:timestamptz:?,cancelada_el:timestamptz:?,cancelada_por:uuid:?,motivo_cancelacion:text:?,checkin_token:uuid:=,email_confirmacion_el:timestamptz:?
 tareas|id:uuid:=,reservation_id:uuid:?,usuario_id:uuid:?,description:text:?,due_date:timestamptz:?,status:enum:task_status:?,created_at:timestamptz:?
 tarifas|id:uuid:=,barco_id:uuid:?,temporada_id:uuid:?,duracion_horas:numeric:!,price:numeric:!,discount_pct:numeric:?,created_at:timestamptz:?,route:text:=
-comision_abonos|id:uuid:=,comision_id:uuid:?,empresa_emisora_id:uuid:?,rol_actor:text:!,monto:numeric:!,referencia:text:?,notas:text:?,created_at:timestamptz:=
+comision_abonos|id:uuid:=,comision_id:uuid:?,empresa_emisora_id:uuid:?,rol_actor:text:!,monto:numeric:!,referencia:text:?,notas:text:?,created_at:timestamptz:=,comprobante_url:text:?,metodo_pago:text:?,estado_verificacion:text:=,motivo_rechazo:text:?,verificado_el:timestamptz:?
 temporadas|id:uuid:=,name:text:!,start_date:date:?,end_date:date:?,created_at:timestamptz:?
 usuarios|id:uuid:=,auth_id:uuid:?,role:enum:user_role:!,first_name:text:?,last_name:text:?,phone:text:?,created_at:timestamptz:?,email:text:?,locale:text:=,updated_at:timestamptz:=,avatar_url:text:?,idioma:text:=
 

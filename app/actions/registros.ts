@@ -95,6 +95,11 @@ const barcoSchema = z.object({
   capacidad: z.number().int().min(1, 'La capacidad debe ser mayor que 0').max(500),
   precioBase: z.number().min(0, 'El precio no puede ser negativo').max(1_000_000),
   activo: z.boolean(),
+  // Modalidad de tarifa visible al cliente en la propuesta (0031): por defecto
+  // «pendiente de confirmar» (sin aviso) hasta que el armador la clasifique.
+  modalidadTarifa: z
+    .enum(['todo_incluido', 'solo_barco', 'pendiente_confirmar'])
+    .default('pendiente_confirmar'),
 });
 
 const clienteSchema = z.object({
@@ -181,6 +186,7 @@ export async function crearBarco(
       capacidad: parsed.data.capacidad,
       precio_base: parsed.data.precioBase,
       activo: parsed.data.activo,
+      modalidad_tarifa: parsed.data.modalidadTarifa,
     })
     .select('id')
     .single();

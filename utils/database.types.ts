@@ -204,6 +204,7 @@ export type Database = {
           activo: boolean | null
           created_at: string | null
           ficha_pdf_url: string | null
+          modalidad_tarifa: string
         }
         Insert: {
           id?: string
@@ -217,6 +218,7 @@ export type Database = {
           activo?: boolean | null
           created_at?: string | null
           ficha_pdf_url?: string | null
+          modalidad_tarifa?: string
         }
         Update: {
           id?: string
@@ -230,6 +232,7 @@ export type Database = {
           activo?: boolean | null
           created_at?: string | null
           ficha_pdf_url?: string | null
+          modalidad_tarifa?: string
         }
         Relationships: [
           {
@@ -1949,6 +1952,11 @@ export type Database = {
           referencia: string | null
           notas: string | null
           created_at: string
+          comprobante_url: string | null
+          metodo_pago: string | null
+          estado_verificacion: string
+          motivo_rechazo: string | null
+          verificado_el: string | null
         }
         Insert: {
           id?: string
@@ -1959,6 +1967,11 @@ export type Database = {
           referencia?: string | null
           notas?: string | null
           created_at?: string
+          comprobante_url?: string | null
+          metodo_pago?: string | null
+          estado_verificacion?: string
+          motivo_rechazo?: string | null
+          verificado_el?: string | null
         }
         Update: {
           id?: string
@@ -1969,6 +1982,11 @@ export type Database = {
           referencia?: string | null
           notas?: string | null
           created_at?: string
+          comprobante_url?: string | null
+          metodo_pago?: string | null
+          estado_verificacion?: string
+          motivo_rechazo?: string | null
+          verificado_el?: string | null
         }
         Relationships: [
           {

@@ -214,6 +214,20 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `filas` y `botonWhatsapp`, y `plantillaSeguimiento` (línea 960) queda
       a nivel raíz del módulo; `npx tsc --noEmit` y
       `npx eslint utils/emails.ts` pasan con `0 errors, 0 warnings`.
+       Nueva comprobación (2026-12-10): reaparecieron en el panel Problems
+       errores de cierre en `app/actions/registros.ts` (función desde la
+       línea 162), `app/dashboard/components/DashboardShell.tsx` (línea
+       254/552), `app/dashboard/rates/page.tsx` (línea 153/364) y
+       `app/dashboard/ResumenDashboard.tsx` (línea 175/344) al añadir
+       `data-seccion-tour` en `9e11fa1`. En disco los cuatro cierran
+       correctamente — el diff de `9e11fa1` abre y cierra a la vez
+       `<div data-seccion-tour>` en `rates` y `ResumenDashboard`, solo
+       añade el atributo en `DashboardShell` y ni toca `registros.ts`
+       (sin JSX) — y `npx tsc --noEmit` (vía `cmd /c "npx.cmd tsc --noEmit
+       > tsc.txt 2>&1"`) pasa con 0 errores en dos ejecuciones, sin
+       cambios en los cuatro archivos; eran de nuevo diagnósticos
+       transitorios del editor.
+
 
 ### 6.2 Módulos ya implementados
 

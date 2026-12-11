@@ -402,3 +402,64 @@ export async function actualizarConfigPlataforma(
 
   return { ok: true, data: { actualizado: true } };
 }
+
+const datosLegalesSchema = z.object({
+  razonSocial: z.string().trim().max(200).optional().default(''),
+  nifCif: z.string().trim().max(40).optional().default(''),
+  domicilioFiscal: z.string().trim().max(300).optional().default(''),
+  emailLegal: z
+    .string()
+    .trim()
+    .max(160)
+    .refine((valor) => valor === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor), 'El email legal no es válido')
+    .optional()
+    .default(''),
+  textoAvisoLegal: z.string().trim().max(20_000).optional().default(''),
+  textoPrivacidad: z.string().trim().max(20_000).optional().default(''),
+  textoCookies: z.string().trim().max(20_000).optional().default(''),
+  textoCondiciones: z.string().trim().max(20_000).optional().default(''),
+});
+
+export type DatosLegalesPlataformaInput = z.input<typeof datosLegalesSchema>;
+
+/**
+ * Identidad fiscal y textos legales de la plataforma (Fase 15, LSSI-CE art. 10
+ * y RGPD/LOPDGDD): se guardan en `config_plataforma` y los lee `/legal/[slug]`
+ * sin desplegar código. Un campo vacío se guarda como NULL (vuelve al texto
+ * por defecto de la página legal).
+ */
+export async function actualizarDatosLegalesPlataforma(
+  input: DatosLegalesPlataformaInput
+): Promise<ResultadoAccion<{ actualizado: true }>> {
+  const parsed = datosLegalesSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const guard = await exigirAdmin();
+  if (!guard.ok) return { ok: false, error: guard.error };
+
+  const admin = createAdminClient();
+  const { error } = await admin.from('config_plataforma').upsert(
+    {
+      id: 1,
+      razon_social: textoONull(parsed.data.razonSocial),
+      nif_cif: textoONull(parsed.data.nifCif),
+      domicilio_fiscal: textoONull(parsed.data.domicilioFiscal),
+      email_legal: textoONull(parsed.data.emailLegal),
+      texto_aviso_legal: textoONull(parsed.data.textoAvisoLegal),
+      texto_privacidad: textoONull(parsed.data.textoPrivacidad),
+      texto_cookies: textoONull(parsed.data.textoCookies),
+      texto_condiciones_plataforma: textoONull(parsed.data.textoCondiciones),
+    },
+    { onConflict: 'id' }
+  );
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/admin');
+  revalidatePath('/legal/aviso-legal');
+  revalidatePath('/legal/privacidad');
+  revalidatePath('/legal/cookies');
+  revalidatePath('/legal/condiciones');
+
+  return { ok: true, data: { actualizado: true } };
+}

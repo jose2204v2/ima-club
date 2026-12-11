@@ -498,6 +498,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "«Owner ↔ agency agreement» sets % and commissionable base (boat only or all-inclusive) and fleet access. In Global parameters you choose the fixed (€) or percentage (%) booking fee and who bears Stripe: it is read on every charge, never hard-coded.",
     ),
     paso(
+      "legal-admin",
+      "Identidad fiscal y textos legales",
+      "Tax identity & legal texts",
+      "En Parámetros y acuerdos, el bloque «Identidad fiscal y textos legales (LSSI / RGPD)» guarda razón social, NIF/CIF, domicilio, email legal y textos adicionales de Aviso legal, Privacidad, Cookies y Condiciones. Se publican en /legal/* sin desplegar código; lo que dejes vacío conserva el texto base.",
+      "In Parameters & agreements, the «Tax identity & legal texts (LSSI / GDPR)» block stores company name, tax ID, address, legal email and extra Legal notice, Privacy, Cookies and Terms texts. They are published at /legal/* with no deploy; empty fields keep the base text.",
+    ),
+    paso(
       "automatizaciones-admin",
       "Logs de automatizaciones ARM",
       "ARM automation logs",

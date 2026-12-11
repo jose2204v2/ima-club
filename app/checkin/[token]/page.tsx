@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { Anchor, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
+import FooterLegal from '@/app/components/FooterLegal';
 
 export const dynamic = 'force-dynamic';
 
@@ -216,6 +217,7 @@ function Contenedor({
         </div>
         <div className="p-5">{children}</div>
       </div>
+      <FooterLegal className="absolute inset-x-0 bottom-2" />
     </div>
   );
 }

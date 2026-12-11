@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Building2,
   CircleDollarSign,
+  Scale,
   Clock,
   Handshake,
   LoaderCircle,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   actualizarConfigPlataforma,
+  actualizarDatosLegalesPlataforma,
   crearAcuerdoGlobal,
   crearEmpresaPlataforma,
   crearUsuarioYMembresia,
@@ -76,6 +78,14 @@ export type ConfigAdmin = {
   /** `fijo` (importe en €) o `porcentaje` (sobre precio del barco + margen). */
   tipoTasaReserva: string;
   pctTasaReserva: number;
+  razonSocial?: string;
+  nifCif?: string;
+  domicilioFiscal?: string;
+  emailLegal?: string;
+  textoAvisoLegal?: string;
+  textoPrivacidad?: string;
+  textoCookies?: string;
+  textoCondiciones?: string;
 };
 
 /** Fila de `public.registro_auditoria` (datos anteriores vs nuevos). */
@@ -245,6 +255,16 @@ export default function PanelAdmin({
   const [pctTasa, setPctTasa] = useState(String(config.pctTasaReserva));
   const [pctExtras, setPctExtras] = useState(String(config.pctComisionExtras));
   const [quienAsume, setQuienAsume] = useState(config.quienAsumeStripe);
+  const [legal, setLegal] = useState({
+    razonSocial: config.razonSocial ?? '',
+    nifCif: config.nifCif ?? '',
+    domicilioFiscal: config.domicilioFiscal ?? '',
+    emailLegal: config.emailLegal ?? '',
+    textoAvisoLegal: config.textoAvisoLegal ?? '',
+    textoPrivacidad: config.textoPrivacidad ?? '',
+    textoCookies: config.textoCookies ?? '',
+    textoCondiciones: config.textoCondiciones ?? '',
+  });
 
   // Acuerdo armador ↔ agencia
   const [armadorId, setArmadorId] = useState('');
@@ -359,6 +379,21 @@ export default function PanelAdmin({
     }
 
     toast.success('Parámetros actualizados');
+    router.refresh();
+  };
+
+  const handleLegal = async (evento: React.FormEvent) => {
+    evento.preventDefault();
+    setGuardando(true);
+    const resultado = await actualizarDatosLegalesPlataforma(legal);
+    setGuardando(false);
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+    toast.success('Datos legales actualizados', {
+      description: 'Las páginas /legal/* ya muestran la nueva identidad y textos.',
+    });
     router.refresh();
   };
 
@@ -1128,6 +1163,37 @@ export default function PanelAdmin({
               </table>
             </div>
           </section>
+
+          <form
+            data-seccion-tour="legal-admin"
+            onSubmit={handleLegal}
+            className="card-luxury space-y-4 p-5 xl:col-span-2"
+          >
+            <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink">
+              <Scale size={18} className="text-lux-sea" /> Identidad fiscal y textos legales (LSSI / RGPD)
+            </h2>
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              Se publican en <code>/legal/aviso-legal</code>, <code>/legal/privacidad</code>,{' '}
+              <code>/legal/cookies</code> y <code>/legal/condiciones</code>. Lo que dejes vacío conserva el
+              texto base de la página.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div><label className={LABEL} htmlFor="legal-razon">Razón social</label><input id="legal-razon" value={legal.razonSocial} onChange={(e) => setLegal({ ...legal, razonSocial: e.target.value })} className={INPUT} placeholder="Boating Ibiza, S.L." /></div>
+              <div><label className={LABEL} htmlFor="legal-nif">NIF/CIF</label><input id="legal-nif" value={legal.nifCif} onChange={(e) => setLegal({ ...legal, nifCif: e.target.value })} className={INPUT} placeholder="B12345678" /></div>
+              <div><label className={LABEL} htmlFor="legal-domicilio">Domicilio fiscal</label><input id="legal-domicilio" value={legal.domicilioFiscal} onChange={(e) => setLegal({ ...legal, domicilioFiscal: e.target.value })} className={INPUT} /></div>
+              <div><label className={LABEL} htmlFor="legal-email">Email legal (privacidad/derechos)</label><input id="legal-email" type="email" value={legal.emailLegal} onChange={(e) => setLegal({ ...legal, emailLegal: e.target.value })} className={INPUT} placeholder="legal@boatingibiza.com" /></div>
+            </div>
+            <div className="grid gap-3 xl:grid-cols-2">
+              <div><label className={LABEL} htmlFor="legal-aviso">Texto adicional · Aviso legal</label><textarea id="legal-aviso" rows={4} value={legal.textoAvisoLegal} onChange={(e) => setLegal({ ...legal, textoAvisoLegal: e.target.value })} className={`${INPUT} resize-none`} placeholder="Párrafos extra al final del Aviso legal…" /></div>
+              <div><label className={LABEL} htmlFor="legal-privacidad">Texto adicional · Privacidad</label><textarea id="legal-privacidad" rows={4} value={legal.textoPrivacidad} onChange={(e) => setLegal({ ...legal, textoPrivacidad: e.target.value })} className={`${INPUT} resize-none`} placeholder="Párrafos extra al final de la Política de privacidad…" /></div>
+              <div><label className={LABEL} htmlFor="legal-cookies">Texto adicional · Cookies</label><textarea id="legal-cookies" rows={4} value={legal.textoCookies} onChange={(e) => setLegal({ ...legal, textoCookies: e.target.value })} className={`${INPUT} resize-none`} placeholder="Párrafos extra al final de la Política de cookies…" /></div>
+              <div><label className={LABEL} htmlFor="legal-condiciones">Texto adicional · Condiciones</label><textarea id="legal-condiciones" rows={4} value={legal.textoCondiciones} onChange={(e) => setLegal({ ...legal, textoCondiciones: e.target.value })} className={`${INPUT} resize-none`} placeholder="Párrafos extra al final de las Condiciones de contratación…" /></div>
+            </div>
+            <button type="submit" disabled={guardando} className={`${BOTON_PRIMARIO} w-full`}>
+              {guardando ? <LoaderCircle size={16} className="animate-spin" /> : <Scale size={16} />}
+              Guardar datos legales
+            </button>
+          </form>
         </div>
       )}
 

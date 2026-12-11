@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { Anchor, CheckCircle2, LoaderCircle, Send } from 'lucide-react';
 import { enviarSolicitudLead } from './actions';
 import { FRANJAS_PREFERIDAS } from '@/utils/leads';
@@ -96,6 +97,14 @@ export default function FormularioCaptacion({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+
+    // RGPD (Fase 15): sin la casilla no se envía nada (el servidor también
+    // lo exige con el literal `true`, ver actions.ts).
+    if (!consentimiento) {
+      setError('Debes aceptar la política de privacidad para enviar la solicitud');
+      return;
+    }
+
     setEnviando(true);
 
     const resultado = await enviarSolicitudLead({
@@ -110,6 +119,7 @@ export default function FormularioCaptacion({
       proveniencia: proveniencia as Proveniencia,
       provenienciaDetalle,
       referidoPor,
+      consentimientoRgpd: consentimiento,
       trampa,
     });
 
@@ -375,7 +385,9 @@ export default function FormularioCaptacion({
         />
         <span>
           Autorizo a {agenciaNombre} a contactarme sobre esta solicitud. Mis datos se usan solo
-          para preparar y enviarme la propuesta del charter.
+          para preparar y enviarme la propuesta del charter (RGPD/LOPDGDD). Consulta la{' '}
+          <Link href="/legal/privacidad" target="_blank" className="font-semibold text-lux-sea underline">política de privacidad</Link>{' '}
+          y el <Link href="/legal/aviso-legal" target="_blank" className="font-semibold text-lux-sea underline">aviso legal</Link>.
         </span>
       </label>
 

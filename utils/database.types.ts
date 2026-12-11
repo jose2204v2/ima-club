@@ -488,6 +488,14 @@ export type Database = {
           quien_asume_stripe: string | null
           tipo_tasa_reserva: string
           pct_tasa_reserva: number
+          razon_social: string | null
+          nif_cif: string | null
+          domicilio_fiscal: string | null
+          email_legal: string | null
+          texto_aviso_legal: string | null
+          texto_privacidad: string | null
+          texto_cookies: string | null
+          texto_condiciones_plataforma: string | null
           created_at: string
           updated_at: string
         }
@@ -498,6 +506,14 @@ export type Database = {
           quien_asume_stripe?: string | null
           tipo_tasa_reserva?: string
           pct_tasa_reserva?: number
+          razon_social?: string | null
+          nif_cif?: string | null
+          domicilio_fiscal?: string | null
+          email_legal?: string | null
+          texto_aviso_legal?: string | null
+          texto_privacidad?: string | null
+          texto_cookies?: string | null
+          texto_condiciones_plataforma?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -508,6 +524,14 @@ export type Database = {
           quien_asume_stripe?: string | null
           tipo_tasa_reserva?: string
           pct_tasa_reserva?: number
+          razon_social?: string | null
+          nif_cif?: string | null
+          domicilio_fiscal?: string | null
+          email_legal?: string | null
+          texto_aviso_legal?: string | null
+          texto_privacidad?: string | null
+          texto_cookies?: string | null
+          texto_condiciones_plataforma?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1008,6 +1032,8 @@ export type Database = {
           proveniencia: string | null
           proveniencia_detalle: string | null
           referido_por: string | null
+          consentimiento_rgpd: boolean
+          consentimiento_rgpd_at: string | null
         }
         Insert: {
           id?: string
@@ -1029,6 +1055,8 @@ export type Database = {
           proveniencia?: string | null
           proveniencia_detalle?: string | null
           referido_por?: string | null
+          consentimiento_rgpd?: boolean
+          consentimiento_rgpd_at?: string | null
         }
         Update: {
           id?: string
@@ -1050,6 +1078,8 @@ export type Database = {
           proveniencia?: string | null
           proveniencia_detalle?: string | null
           referido_por?: string | null
+          consentimiento_rgpd?: boolean
+          consentimiento_rgpd_at?: string | null
         }
         Relationships: [
           {
@@ -1578,6 +1608,8 @@ export type Database = {
           total_price: number
           status: Database["public"]["Enums"]["proposal_status"] | null
           created_at: string | null
+          terminos_aceptados_at: string | null
+          version_terminos: string | null
         }
         Insert: {
           id?: string
@@ -1592,6 +1624,8 @@ export type Database = {
           total_price: number
           status?: Database["public"]["Enums"]["proposal_status"] | null
           created_at?: string | null
+          terminos_aceptados_at?: string | null
+          version_terminos?: string | null
         }
         Update: {
           id?: string
@@ -1606,6 +1640,8 @@ export type Database = {
           total_price?: number
           status?: Database["public"]["Enums"]["proposal_status"] | null
           created_at?: string | null
+          terminos_aceptados_at?: string | null
+          version_terminos?: string | null
         }
         Relationships: [
           {

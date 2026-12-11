@@ -91,6 +91,8 @@ const solicitudSchema = z
       .max(120, 'El nombre de quien te refiere es demasiado largo')
       .optional()
       .default(''),
+    // RGPD/LOPDGDD (Fase 15): consentimiento obligatorio y auditable.
+    consentimientoRgpd: z.literal(true, 'Debes aceptar la política de privacidad para enviar la solicitud'),
     // Campo trampa: invisible para las personas, los bots lo rellenan.
     trampa: z.string().max(0).optional().default(''),
   })
@@ -240,6 +242,8 @@ export async function enviarSolicitudLead(
       proveniencia,
       proveniencia_detalle: detalleProveniencia === '' ? null : detalleProveniencia,
       referido_por: referido === '' ? null : referido,
+      consentimiento_rgpd: true,
+      consentimiento_rgpd_at: new Date().toISOString(),
     })
     .select('id')
     .single();

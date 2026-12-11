@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { loadStripe } from '@stripe/stripe-js';
 import type { Stripe } from '@stripe/stripe-js';
@@ -66,6 +67,7 @@ function FormularioPago({
   const [autenticando, setAutenticando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+  const [aceptaTerminos, setAceptaTerminos] = useState(false);
 
   // Cada cuenta conectada necesita su propia instancia de Stripe.js para
   // completar la autenticación del banco sobre su PaymentIntent. La caché vive
@@ -136,7 +138,7 @@ function FormularioPago({
         return;
       }
 
-      const cuerpoBase = { propuestaId, paymentMethodId, setupIntentId: setupIntent.id };
+      const cuerpoBase = { propuestaId, paymentMethodId, setupIntentId: setupIntent.id, aceptaTerminos: true };
       let data = await pedirCobro(cuerpoBase);
 
       if (!data) {
@@ -246,9 +248,18 @@ function FormularioPago({
         </p>
       ) : null}
 
+      <label className="flex items-start gap-3 rounded-xl border border-slate-900/8 bg-white px-3 py-2.5 text-xs leading-relaxed text-slate-600">
+        <input type="checkbox" checked={aceptaTerminos} onChange={(e) => setAceptaTerminos(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-lux-sea" />
+        <span>
+          Acepto las{' '}
+          <Link href="/legal/condiciones" target="_blank" className="font-semibold text-lux-sea underline">condiciones de contratación</Link>
+          , la política de cancelación mostrada y la excepción de desistimiento del art. 103.l) TRLGDCU para servicios de ocio con fecha determinada.
+        </span>
+      </label>
+
       <button
         type="submit"
-        disabled={!stripe || procesando}
+        disabled={!stripe || procesando || !aceptaTerminos}
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise py-4 text-lg font-bold text-white shadow-[var(--shadow-glow-sea)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-22px_rgba(2,132,199,0.85)] disabled:opacity-50"
       >
         <CreditCard size={22} />

@@ -27,6 +27,7 @@ import type {
   PortalTbc,
 } from './types';
 import { claseSuperficieTarjeta } from '@/utils/captacion-visual';
+import FooterLegal from '@/app/components/FooterLegal';
 
 /** Diseño de plataforma cuando la agencia no personaliza la propuesta. */
 const DISENO_PLATAFORMA: PortalDiseno = {
@@ -492,6 +493,8 @@ export default function PortalCliente({
           </section>
         ) : null}
       </div>
+
+      <FooterLegal className="mt-2" />
 
       {/* Botón flotante de WhatsApp */}
       {whatsappUrl ? (

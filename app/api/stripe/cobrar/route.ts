@@ -6,6 +6,7 @@ import { createAdminClient } from '@/utils/supabase-admin';
 import { getStripe } from '@/utils/stripe';
 import { finalizarReservaSiPagada } from '@/utils/stripe-pagos';
 import { limitar, obtenerIp } from '@/utils/rate-limit';
+import { versionTerminos } from '@/utils/terminos';
 
 /**
  * Cobro de la página de pago única (v3 §5.1–§5.2 y §6.1–§6.3).
@@ -43,6 +44,8 @@ const bodySchema = z.object({
   setupIntentId: z
     .string()
     .regex(/^seti_[A-Za-z0-9]+$/, 'SetupIntent inválido'),
+  // TRLGDCU (Fase 15): aceptación previa y auditable de condiciones.
+  aceptaTerminos: z.literal(true, 'Debes aceptar las condiciones de contratación para pagar'),
   /**
    * Segunda vuelta tras completar 3D Secure en el navegador: PaymentIntents ya
    * autenticados por el banco que solo hay que verificar y confirmar.
@@ -519,6 +522,26 @@ export async function POST(req: Request) {
     const totalCobrable = redondear(grupos.reduce((total, grupo) => total + grupo.importe, 0));
     if (Math.abs(totalCobrable + tasaTotal - totalLineas) > 0.01) {
       return errorJson('El desglose de la propuesta no cuadra; no se ha cobrado nada.', 422);
+    }
+
+    // ---- 3 bis. Auditoría legal previa al cargo (Fase 15) ------------------
+    // Se registra ANTES de cobrar (también en la vuelta 3DS, idempotente si ya
+    // existe). No toca 3DS: solo persiste fecha + versión de términos.
+    {
+      const { data: textosLegales } = await admin
+        .from('config_plataforma')
+        .select('texto_aviso_legal, texto_privacidad, texto_cookies, texto_condiciones_plataforma')
+        .eq('id', 1)
+        .maybeSingle();
+      const { error: errorTerminos } = await admin
+        .from('propuestas')
+        .update({
+          terminos_aceptados_at: new Date().toISOString(),
+          version_terminos: versionTerminos(textosLegales),
+        })
+        .eq('id', propuestaId)
+        .is('terminos_aceptados_at', null);
+      if (errorTerminos) console.error('Aceptación de términos:', errorTerminos.message);
     }
 
     // ---- 4. Direct charges en Stripe Connect -------------------------------

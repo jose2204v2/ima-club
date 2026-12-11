@@ -185,6 +185,19 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `data-seccion-tour` en los bloques principales. Regla permanente de
       sincronización en `.clinerules` n.º 6 y `CONTEXT.md` §7/§8. Sin SQL.
       Detalle en §6.2.
+- [x] **Fase 15 — Blindaje legal LSSI-CE, RGPD, condiciones TRLGDCU y
+      editor fiscal admin** — **completada** (2026-12-11): migración `0032`
+      aplicada en BD y tipos regenerados (`config_plataforma` identidad
+      fiscal + textos legales, `leads.consentimiento_rgpd_at`,
+      `propuestas.terminos_aceptados_at`/`version_terminos`); páginas
+      públicas `/legal/[slug]` (Aviso Legal, Privacidad, Cookies y
+      Condiciones con TRLGDCU art. 103.l y PSD2) y `FooterLegal` en login,
+      captación, portal del cliente y pase de embarque; casilla RGPD
+      obligatoria en `/inquire/[agenciaId]` y casilla de aceptación de
+      condiciones (art. 103.l) obligatoria antes de pagar en
+      `/client/[id]`, con auditoría previa al cargo en
+      `/api/stripe/cobrar`; editor fiscal/legal en `/dashboard/admin` y
+      paso de tutorial `legal-admin` (ES/EN). Detalle en §6.2.
 - [x] **Mantenimiento — Limpieza ESLint/TypeScript en `app` y `utils`** —
       **completada** (2026-12-10): `npx tsc --noEmit` y `npx eslint app utils
       --format compact` sin errores ni avisos. Corregidos los 14
@@ -1931,6 +1944,50 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - Verificación (regla Windows): `cmd /c "npx.cmd tsc --noEmit > tsc.txt 2>&1
   && npx.cmd eslint app utils >> tsc.txt 2>&1 && echo OK >> tsc.txt"` →
   `OK` sin errores; temporales eliminados antes del commit.
+
+**Fase 15 — Blindaje legal (migración `0032` + UI)**
+
+- `0032_fase15_blindaje_legal_lssi_rgpd.sql` **aplicada en BD** (verificada
+  por Supabase MCP: migración `20261211161410` y columnas presentes) y tipos
+  regenerados con el snapshot actualizado (`scripts/schema-snapshot.txt`):
+  `config_plataforma.razon_social/nif_cif/domicilio_fiscal/email_legal` y
+  `texto_aviso_legal/texto_privacidad/texto_cookies/texto_condiciones_plataforma`;
+  `leads.consentimiento_rgpd_at`; `propuestas.terminos_aceptados_at` y
+  `version_terminos`. La identidad fiscal real queda pendiente de editar en
+  el panel admin (la migración siembra marcadores «Pendiente…»).
+- Páginas públicas `app/legal/[slug]/page.tsx` (Server Component, service
+  role con fallback a los valores de `0032`): Aviso Legal (LSSI-CE art. 10),
+  Privacidad (RGPD/LOPDGDD: responsable, finalidades, bases, derechos y
+  conservación), Cookies (solo técnicas: sesión Supabase Auth y pago
+  Stripe/3DS; sin analítica) y Condiciones (información precontractual
+  TRLGDCU art. 97, PSD2/3DS, cancelación/reembolsos y excepción de
+  desistimiento del art. 103.l). `utils/terminos.ts` centraliza slugs,
+  versión base `2026-12-10-v1` y el hash corto de los textos configurables.
+- `app/components/FooterLegal.tsx` montado en `/login`,
+  `/inquire/[agenciaId]`, `/client/[id]` (portal) y `/checkin/[token]`
+  (pase de embarque), además de en las propias páginas `/legal/*`.
+- Editor en `/dashboard/admin`: formulario «Identidad fiscal y textos
+  legales (LSSI / RGPD)» (`data-seccion-tour="legal-admin"`, estado
+  inicializado desde `config.razonSocial…textoCondiciones` de la página
+  server) y Server Action `actualizarDatosLegalesPlataforma` en
+  `app/actions/admin.ts` (Zod, guard `exigirAdmin`, upsert de
+  `config_plataforma id=1` con vacío → NULL y `revalidatePath` de las
+  cuatro rutas `/legal/*`). Paso de tutorial `legal-admin` bilingüe
+  ES/EN en `utils/tutoriales-seccion.ts`.
+- Captación pública `/inquire/[agenciaId]`: casilla obligatoria de
+  autorización RGPD con enlaces a Privacidad/Aviso Legal
+  (`FormularioCaptacion`, estado `consentimiento`); en servidor
+  `consentimientoRgpd: z.literal(true)` y se persiste
+  `leads.consentimiento_rgpd=true` + `consentimiento_rgpd_at` (instante
+  UTC). La conversión a cliente hereda el consentimiento solo si el lead
+  procede del formulario web.
+- Pago `/client/[id]`: casilla obligatoria en `PagoUnico` («Acepto las
+  condiciones de contratación… excepción de desistimiento del art.
+  103.l) TRLGDCU», botón deshabilitado sin marcar) y exigencia en
+  servidor `aceptaTerminos: z.literal(true)` en `/api/stripe/cobrar`,
+  que persiste `propuestas.terminos_aceptados_at` + `version_terminos`
+  (calculada en servidor) **antes** de los cargos de Stripe, en la
+  vuelta 3DS también, de forma idempotente (solo si aún es NULL).
 
 ### 6.3 Módulos en progreso (WIP)
 

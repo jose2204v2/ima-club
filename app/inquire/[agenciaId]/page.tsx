@@ -4,6 +4,7 @@ import { createAdminClient } from '@/utils/supabase-admin';
 import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
 import { parsearCaptacionVisual, resolverHeroMediaTipo } from '@/utils/captacion-visual';
 import FormularioCaptacion from './FormularioCaptacion';
+import FooterLegal from '@/app/components/FooterLegal';
 
 export const dynamic = 'force-dynamic';
 
@@ -188,6 +189,7 @@ export default async function InquirePage({
           />
         </section>
       </div>
+      <FooterLegal className="mt-10" />
     </div>
   );
 }

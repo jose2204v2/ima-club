@@ -7,6 +7,7 @@ import Link from "next/link";
 import { toast, Toaster } from "sonner";
 import { motion } from "framer-motion";
 import { Mail, Lock, Anchor, ArrowRight, LoaderCircle, CheckCircle2, Ship, Compass } from "lucide-react";
+import FooterLegal from "@/app/components/FooterLegal";
 
 /**
  * Acceso a Boating Ibiza (v3 §0 y §1) con el sistema visual "Superyacht Charter":
@@ -229,6 +230,7 @@ export default function LoginPage() {
           </Link>
         </p>
           </motion.div>
+          <FooterLegal />
         </main>
       </div>
     </div>

@@ -333,6 +333,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Scan the pass QR or paste its link: the validator confirms boat, date and slot under your permissions and can start check-in. If the code is not yours, no reservation appears.",
     ),
     paso(
+      "tripulacion-multiple",
+      "Tripulación múltiple (THE TRIBE)",
+      "Multiple crew (THE TRIBE)",
+      "Además del capitán, puedes añadir tripulantes adicionales (marinero, azafata, otro) con el selector de «Tripulante adicional». Cada tripulante se guarda en la salida, aparece en «Equipo asignado» y puedes quitarlo con su pastilla de nombre.",
+      "In addition to the captain, you can add extra crew members (sailor, stewardess, other) with the «Extra crew» selector. Each member is saved to the departure, appears under «Assigned team» and can be removed with their name pill.",
+      '[data-seccion-tour="tripulacion-multiple"]',
+    ),
+    paso(
       "asignacion-trabajador",
       "Asignación sin solapes",
       "Assignment without overlaps",
@@ -514,6 +522,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "«Acuerdo armador ↔ agencia» fija % y base comisionable (solo barco o todo incluido) y acceso a la flota. En Parámetros globales eliges la tasa de reserva fija (€) o porcentual (%) y quién asume Stripe: se lee en cada cobro, nunca está fijo en el código.",
       "«Owner ↔ agency agreement» sets % and commissionable base (boat only or all-inclusive) and fleet access. In Global parameters you choose the fixed (€) or percentage (%) booking fee and who bears Stripe: it is read on every charge, never hard-coded.",
       '[data-tour-tab="admin-parametros"]',
+    ),
+    paso(
+      "nivel-agente-admin",
+      "Nivel de agente THE TRIBE (VIP / simple)",
+      "THE TRIBE agent level (VIP / simple)",
+      "En la lista de empresas, cada agencia muestra su nivel: VIP (Joel / IMA Club) tiene acceso completo a captación white-label, tema del panel y credenciales; simple es el agente externo que crea Marc y solo ve el menú esencial (Inicio, Leads, Propuestas, Clientes, Reservas, Configuración). El selector cambia el nivel al instante. Al dar de alta una empresa agencia también eliges su nivel inicial.",
+      "In the company list, each agency shows its level: VIP (Joel / IMA Club) has full access to white-label capture, panel theme and credentials; simple is the external agent created by Marc and only sees the essential menu (Home, Leads, Proposals, Clients, Reservations, Settings). The selector changes the level instantly. When creating an agency company you also pick its starting level.",
+      '[data-seccion-tour="nivel-agente-admin"]',
     ),
     paso(
       "legal-admin",

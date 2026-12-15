@@ -10,6 +10,7 @@ import {
   verificarStripe,
   type EstadoStripe,
 } from "@/app/actions/stripe-connect";
+import { obtenerContextoSesion } from "@/app/actions/sesion";
 import PoliticaCancelacion from "./PoliticaCancelacion";
 import FranjasHorarias from "./FranjasHorarias";
 import ContactoComercial from "./ContactoComercial";
@@ -30,6 +31,9 @@ export default function ConfigPage() {
   const [stripeCargando, setStripeCargando] = useState(false);
   const [stripeConectando, setStripeConectando] = useState(false);
   const [stripeError, setStripeError] = useState<string | null>(null);
+  // THE TRIBE: el agente simple no ve los bloques premium (diseño de
+  // captación white-label, tema del panel ni credenciales por empresa).
+  const [esAgenteSimple, setEsAgenteSimple] = useState(false);
 
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -39,6 +43,16 @@ export default function ConfigPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { router.push("/login"); return; }
       setUser(session.user);
+
+      try {
+        const contexto = await obtenerContextoSesion();
+        const activa = contexto?.empresaActiva ?? null;
+        setEsAgenteSimple(
+          Boolean(activa?.tipos.includes("agencia") && activa.nivelAgente === "simple")
+        );
+      } catch {
+        setEsAgenteSimple(false);
+      }
     };
     getUser();
   }, [router, supabase.auth]);
@@ -147,9 +161,9 @@ export default function ConfigPage() {
 
       <ContactoComercial />
 
-      <DisenoCaptacion />
+      {!esAgenteSimple && <DisenoCaptacion />}
 
-      <TemaDashboardConfig />
+      {!esAgenteSimple && <TemaDashboardConfig />}
 
       <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 gap-6">
         

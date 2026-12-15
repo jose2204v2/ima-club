@@ -11,6 +11,9 @@ export const COOKIE_EMPRESA_ACTIVA = 'empresa_activa_id';
 
 export type TipoEmpresa = 'armador' | 'agencia' | 'proveedor_servicios';
 
+/** Nivel de agente THE TRIBE (`empresas.nivel_agente`, migraciones 0033/0034). */
+export type NivelAgente = 'vip' | 'simple';
+
 export type MembresiaEmpresa = {
   membresiaId: string;
   empresaId: string;
@@ -19,6 +22,8 @@ export type MembresiaEmpresa = {
   puesto: string | null;
   permisos: Record<string, boolean>;
   activo: boolean;
+  /** Nivel de la empresa activa (`empresas.nivel_agente` vía RPC, 0034). */
+  nivelAgente: NivelAgente;
 };
 
 export type ContextoSesion = {
@@ -33,6 +38,12 @@ export type ContextoSesion = {
   membresias: MembresiaEmpresa[];
   empresaActivaId: string | null;
   empresaActiva: MembresiaEmpresa | null;
+  /**
+   * Nivel de agente de la empresa activa (THE TRIBE 0033/0034): `vip` = agencia
+   * completa de Joel (IMA Club); `simple` = agente externo creado por Marc,
+   * con menú esencial. Marc (armador mono) queda `simple` sin efecto práctico.
+   */
+  nivelAgente: NivelAgente;
 };
 
 /** Puesto de tripulación: solo ve su vista capitán (v3 §3.2 y §3.3). */
@@ -146,7 +157,22 @@ export const RUTAS_SOLO_AGENCIA = [
   '/dashboard/productos',
 ] as const;
 
-export type MotivoBloqueoRuta = 'tripulacion' | 'solo_agencia' | 'solo_armador';
+/**
+ * Rutas del menú esencial del agente externo THE TRIBE (`nivel_agente = 'simple'`):
+ * Inicio, Leads, Propuestas, Clientes, Reservas y Configuración. Se comparten
+ * entre `DashboardShell` (menú) y `resolverAccesoRuta` (guard por URL) para que
+ * ocultar el menú no deje la ruta abierta por acceso directo.
+ */
+export const RUTAS_AGENTE_SIMPLE = [
+  '/dashboard',
+  '/dashboard/leads',
+  '/dashboard/proposals',
+  '/dashboard/clients',
+  '/dashboard/reservations',
+  '/dashboard/config',
+] as const;
+
+export type MotivoBloqueoRuta = 'tripulacion' | 'solo_agencia' | 'solo_armador' | 'agente_simple';
 
 export type AccesoRuta =
   | { permitido: true }
@@ -186,6 +212,11 @@ export function esEmpresaDeUnSoloTipo(
 ): boolean {
   const tipos = tiposDe(membresia);
   return tipos.length === 1 && tipos[0] === tipo;
+}
+
+/** Agente externo THE TRIBE: empresa agencia con `nivel_agente = 'simple'`. */
+export function esAgenteSimple(membresia: MembresiaEmpresa | null): boolean {
+  return tieneTipo(membresia, 'agencia') && membresia?.nivelAgente === 'simple';
 }
 
 /**
@@ -232,6 +263,15 @@ export function resolverAccesoRuta(contexto: ContextoSesion, ruta: string): Acce
     RUTAS_SOLO_AGENCIA.some((protegida) => coincideRuta(path, protegida))
   ) {
     return { permitido: false, destino: '/dashboard', motivo: 'solo_armador' };
+  }
+
+  // THE TRIBE: el agente externo ('simple') solo ve el menú esencial;
+  // cualquier otra ruta del dashboard vuelve al inicio.
+  if (
+    esAgenteSimple(empresa) &&
+    !RUTAS_AGENTE_SIMPLE.some((permitida) => coincideRuta(path, permitida))
+  ) {
+    return { permitido: false, destino: '/dashboard', motivo: 'agente_simple' };
   }
 
   return { permitido: true };

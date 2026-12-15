@@ -120,9 +120,9 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  if (!esSlugLegal(slug)) return { title: 'Información legal · Boating Ibiza' };
+  if (!esSlugLegal(slug)) return { title: 'Información legal · THE TRIBE' };
   return {
-    title: `${TITULOS[slug]} · Boating Ibiza`,
+    title: `${TITULOS[slug]} · THE TRIBE`,
     description: TITULOS[slug],
   };
 }
@@ -144,7 +144,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-lux-navy to-lux-sea text-white shadow-[0_16px_32px_-18px_rgba(7,26,47,0.9)] ring-1 ring-white/40">
             <Anchor size={26} />
           </div>
-          <p className="lux-eyebrow">Boating Ibiza</p>
+          <p className="lux-eyebrow">THE TRIBE</p>
           <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-lux-ink">
             {TITULOS[slug]}
           </h1>

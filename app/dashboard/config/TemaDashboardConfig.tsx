@@ -183,7 +183,7 @@ export default function TemaDashboardConfig() {
                   <span className="flex h-6 w-6 items-center justify-center rounded-lg text-white" style={{ backgroundColor: colores.primario }}>
                     <Anchor size={13} />
                   </span>
-                  <p className="truncate font-display text-xs font-semibold">Boating Ibiza</p>
+                  <p className="truncate font-display text-xs font-semibold">THE TRIBE</p>
                 </div>
                 <div className="mt-1.5 h-[2px] w-8 rounded-full" style={{ backgroundColor: colores.acento }} />
                 <div className="mt-3 space-y-1.5 text-[10px] font-medium">

@@ -12,6 +12,8 @@ import { IdiomaProvider, useIdioma } from "./IdiomaProvider";
 import type { ClaveTraduccion } from "@/utils/i18n";
 import { cambiarEmpresaActiva } from "@/app/actions/sesion";
 import {
+  RUTAS_AGENTE_SIMPLE,
+  esAgenteSimple,
   esTripulacion,
   permisoActivo,
   tieneTipo,
@@ -74,6 +76,12 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
 
   // Capitán / tripulación: solo su vista (nada de precios, comisiones ni menú financiero).
   if (esTripulacion(activa.puesto)) return NAV.filter((item) => item.key === "capitan");
+
+  // THE TRIBE: agente externo ('simple') = menú esencial compartido con el
+  // guard de rutas (Inicio, Leads, Propuestas, Clientes, Reservas, Config).
+  if (esAgenteSimple(activa)) {
+    return NAV.filter((item) => RUTAS_AGENTE_SIMPLE.includes(item.path as (typeof RUTAS_AGENTE_SIMPLE)[number]));
+  }
 
   const claves = new Set<string>(["inicio"]);
 
@@ -284,7 +292,7 @@ function DashboardShellInterno({
             </div>
             <div className="min-w-0">
               <h1 className="truncate font-display text-lg font-semibold leading-tight tracking-tight text-white">
-                Boating Ibiza
+                THE TRIBE
               </h1>
               <div className="gold-line mt-1.5 w-16" />
               <p className="mt-1.5 truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-lux-champagne-soft">

@@ -638,7 +638,7 @@ export default function DisenoCaptacion() {
                   <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl text-white shadow ring-1 ring-white/40" style={{ background: `linear-gradient(135deg, ${disenoPropuestaPrevia.colorPrimario}, ${disenoPropuestaPrevia.colorAcento})` }}>
                     <Anchor size={20} />
                   </span>
-                  <p className="lux-eyebrow mt-2.5" style={{ color: disenoPropuestaPrevia.colorAcento }}>Boating Ibiza</p>
+                  <p className="lux-eyebrow mt-2.5" style={{ color: disenoPropuestaPrevia.colorAcento }}>THE TRIBE</p>
                   <p className="mt-1 font-display text-2xl font-semibold tracking-tight" style={{ color: disenoPropuestaPrevia.colorPrimario }}>
                     {nombre || "Tu agencia"}
                   </p>

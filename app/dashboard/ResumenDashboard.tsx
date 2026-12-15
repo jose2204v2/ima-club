@@ -187,7 +187,7 @@ export default function ResumenDashboard({
 
         <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="lux-eyebrow">Boating Ibiza</p>
+            <p className="lux-eyebrow">THE TRIBE</p>
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-lux-ink md:text-4xl">
               Hola, {primerNombre}
             </h1>

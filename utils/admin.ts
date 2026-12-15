@@ -13,6 +13,14 @@ export const ETIQUETA_TIPO_EMPRESA: Record<TipoEmpresaPlataforma, string> = {
   proveedor_servicios: 'Proveedor de servicios',
 };
 
+/** Nivel de agente THE TRIBE (`empresas.nivel_agente`, 0033/0034). */
+export const NIVELES_AGENTE = [
+  { valor: 'vip', etiqueta: 'Agente VIP — acceso completo (Joel / IMA Club)' },
+  { valor: 'simple', etiqueta: 'Agente simple — menú esencial (creado por Marc)' },
+] as const;
+export type NivelAgentePlataforma = (typeof NIVELES_AGENTE)[number]['valor'];
+export const NIVELES_AGENTE_VALORES = ['vip', 'simple'] as const;
+
 /** Puestos que se pueden asignar al dar de alta una membresía (v3 §3.2). */
 export const PUESTOS_EMPRESA = [
   'coordinador de oficina',

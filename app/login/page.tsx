@@ -85,10 +85,10 @@ export default function LoginPage() {
             </span>
             <div>
               <p className="font-display text-xl font-semibold tracking-tight text-white">
-                Boating Ibiza
+                THE TRIBE
               </p>
               <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-lux-champagne-soft">
-                Superyacht Charter Ibiza
+                THE TRIBE Superyacht Charter
               </p>
             </div>
           </div>
@@ -122,7 +122,7 @@ export default function LoginPage() {
           </div>
 
           <p className="relative z-10 text-[11px] tracking-wide text-sky-100/55">
-            © Boating Ibiza · Ibiza, Islas Baleares
+            © THE TRIBE · Ibiza, Islas Baleares
           </p>
         </aside>
 
@@ -146,10 +146,10 @@ export default function LoginPage() {
           </span>
           <div>
             <p className="font-display text-lg font-semibold tracking-tight text-lux-ink">
-              Boating Ibiza
+              THE TRIBE
             </p>
             <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-lux-champagne">
-              Superyacht Charter Ibiza
+              THE TRIBE Superyacht Charter
             </p>
           </div>
         </div>

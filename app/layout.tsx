@@ -6,12 +6,12 @@ const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
   title: {
-    default: "Boating Ibiza · Plataforma náutica",
-    template: "%s · Boating Ibiza",
+    default: "THE TRIBE",
+    template: "%s · THE TRIBE",
   },
   description:
     "Plataforma SaaS de reservas de charter en Ibiza: agencias, armadores, proveedores de servicios y tripulación.",
-  applicationName: "Boating Ibiza",
+  applicationName: "THE TRIBE",
   keywords: ["charter", "Ibiza", "barcos", "reservas", "náutica", "SaaS"],
 };
 

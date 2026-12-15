@@ -37,7 +37,7 @@ export default function FooterLegal({ className = '' }: { className?: string }) 
           Condiciones de contratación
         </Link>
       </nav>
-      <p className="mt-1 text-[10px] text-slate-400">© Boating Ibiza · Ibiza, Illes Balears</p>
+      <p className="mt-1 text-[10px] text-slate-400">© THE TRIBE · Ibiza, Illes Balears</p>
     </footer>
   );
 }

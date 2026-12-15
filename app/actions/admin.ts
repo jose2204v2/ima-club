@@ -18,6 +18,7 @@ import {
   TIPOS_EMPRESA,
   PUESTOS_EMPRESA,
   TIPOS_TASA_RESERVA_VALORES,
+  NIVELES_AGENTE_VALORES,
 } from '@/utils/admin';
 import type { ResultadoAccion } from '@/utils/operacion';
 
@@ -75,6 +76,9 @@ export type TipoEmpresaPlataforma = (typeof TIPOS_EMPRESA)[number];
 const empresaSchema = z.object({
   nombre: z.string().trim().min(2, 'El nombre de la empresa es obligatorio').max(120),
   tipos: z.array(z.enum(TIPOS_EMPRESA)).min(1, 'Elige al menos un tipo de empresa'),
+  // THE TRIBE (0033/0034): vip = agencia completa de Joel; simple = agente
+  // externo de Marc con menú esencial. Solo aplica a empresas agencia.
+  nivelAgente: z.enum(NIVELES_AGENTE_VALORES).optional().default('simple'),
   razonSocial: z.string().trim().max(160).optional().default(''),
   cif: z.string().trim().max(40).optional().default(''),
   direccionFiscal: z.string().trim().max(200).optional().default(''),
@@ -191,6 +195,7 @@ export async function crearEmpresaPlataforma(
     .insert({
       nombre: datos.nombre,
       tipos: datos.tipos,
+      nivel_agente: datos.tipos.includes('agencia') ? datos.nivelAgente : 'simple',
       razon_social: textoONull(datos.razonSocial),
       cif: textoONull(datos.cif),
       direccion_fiscal: textoONull(datos.direccionFiscal),
@@ -462,4 +467,50 @@ export async function actualizarDatosLegalesPlataforma(
   revalidatePath('/legal/condiciones');
 
   return { ok: true, data: { actualizado: true } };
+}
+
+const actualizarNivelAgenteSchema = z.object({
+  empresaId: uuidSchema,
+  nivelAgente: z.enum(NIVELES_AGENTE_VALORES),
+});
+
+export type ActualizarNivelAgenteInput = z.input<typeof actualizarNivelAgenteSchema>;
+
+/**
+ * Cambia el nivel de agente THE TRIBE de una empresa agencia (0033/0034):
+ * `vip` = agencia completa de Joel; `simple` = agente externo de Marc con
+ * menú esencial. Solo el admin de plataforma y solo empresas agencia.
+ */
+export async function actualizarNivelAgenteEmpresa(
+  input: ActualizarNivelAgenteInput
+): Promise<ResultadoAccion<{ actualizado: true; nivelAgente: 'vip' | 'simple' }>> {
+  const parsed = actualizarNivelAgenteSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const guard = await exigirAdmin();
+  if (!guard.ok) return { ok: false, error: guard.error };
+
+  const admin = createAdminClient();
+  const { data: empresa } = await admin
+    .from('empresas')
+    .select('id, tipos')
+    .eq('id', parsed.data.empresaId)
+    .maybeSingle();
+
+  if (!empresa) return { ok: false, error: 'La empresa seleccionada no existe.' };
+  if (!(empresa.tipos ?? []).includes('agencia')) {
+    return { ok: false, error: 'El nivel de agente solo aplica a empresas de tipo agencia.' };
+  }
+
+  const { error } = await admin
+    .from('empresas')
+    .update({ nivel_agente: parsed.data.nivelAgente })
+    .eq('id', empresa.id);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath('/dashboard/admin');
+  revalidatePath('/dashboard');
+
+  return { ok: true, data: { actualizado: true, nivelAgente: parsed.data.nivelAgente } };
 }

@@ -30,7 +30,7 @@ conversaciones|id:uuid:=,propuesta_id:uuid:?,client_id:uuid:?,channel:text:?,cre
 dias_libres|id:uuid:=,usuario_id:uuid:!,empresa_id:uuid:!,fecha_desde:date:!,fecha_hasta:date:!,created_at:timestamptz:=,updated_at:timestamptz:=
 disponibilidad|id:uuid:=,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,estado:enum:boat_status:?,expires_at:timestamptz:?,agencia_reservada_id:uuid:?,created_at:timestamptz:?,franja_id:uuid:?
 documentos_trabajador|id:uuid:=,membresia_id:uuid:?,usuario_id:uuid:?,tipo:text:!,archivo:text:?,caduca_el:date:?,created_at:timestamptz:=,updated_at:timestamptz:=
-empresas|id:uuid:=,nombre:text:!,stripe_account_id:text:?,created_at:timestamptz:?,tipos:arr:text:=,razon_social:text:?,cif:text:?,direccion_fiscal:text:?,brand_logo_url:text:?,brand_color:text:?,email_from:text:?,cliente_contacto_nombre:text:?,cliente_contacto_telefono:text:?,cliente_contacto_email:text:?,locale:text:=,updated_at:timestamptz:=,whatsapp_comercial:text:?,plantilla_bienvenida_lead:text:?,meta_phone_number_id:text:?,meta_whatsapp_token:text:?,meta_template_bienvenida:text:?,captacion_visual:Json:=,resend_api_key:text:?,resend_from_email:text:?
+empresas|id:uuid:=,nombre:text:!,stripe_account_id:text:?,created_at:timestamptz:?,tipos:arr:text:=,razon_social:text:?,cif:text:?,direccion_fiscal:text:?,brand_logo_url:text:?,brand_color:text:?,email_from:text:?,cliente_contacto_nombre:text:?,cliente_contacto_telefono:text:?,cliente_contacto_email:text:?,locale:text:=,updated_at:timestamptz:=,whatsapp_comercial:text:?,plantilla_bienvenida_lead:text:?,meta_phone_number_id:text:?,meta_whatsapp_token:text:?,meta_template_bienvenida:text:?,captacion_visual:Json:=,resend_api_key:text:?,resend_from_email:text:?,nivel_agente:text:=
 extras|id:uuid:=,name:text:!,description:text:?,price:numeric:=,is_active:bool:?,created_at:timestamptz:?,empresa_proveedora_id:uuid:?
 franjas_horarias|id:uuid:=,empresa_id:uuid:?,puerto:text:?,nombre:text:!,clave:text:!,hora_inicio:time:!,hora_fin:time:!,created_at:timestamptz:=,updated_at:timestamptz:=
 incidencias|id:uuid:=,reservation_id:uuid:?,usuario_id:uuid:?,description:text:?,media_urls:Json:?,status:enum:incident_status:?,resolved_by:uuid:?,created_at:timestamptz:?,tipo:text:=,es_fuerza_mayor:bool:=,updated_at:timestamptz:=,cliente_id:uuid:?,resolucion:text:=
@@ -51,6 +51,7 @@ publicaciones_marketing|id:uuid:=,title:text:!,platform:text:!,content:text:!,bo
 reembolsos|id:uuid:=,pago_id:uuid:?,importe:numeric:=,motivo:text:?,incluye_tasa:bool:=,created_at:timestamptz:=,updated_at:timestamptz:=,stripe_refund_id:text:?,stripe_account_id:text:?,cancelado_por:uuid:?,porcentaje:numeric:?
 registro_auditoria|id:int8:!,tabla_afectada:text:!,operacion:text:!,datos_anteriores:Json:?,datos_nuevos:Json:?,usuario_id:uuid:?,fecha:timestamptz:?
 reservas|id:uuid:=,proposal_id:uuid:?,cliente_id:uuid:?,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,status:enum:reservation_status:?,total_price:numeric:!,assigned_captain_id:uuid:?,created_at:timestamptz:?,cancelada_el:timestamptz:?,cancelada_por:uuid:?,motivo_cancelacion:text:?,checkin_token:uuid:=,email_confirmacion_el:timestamptz:?
+reserva_tripulacion|id:uuid:=,reserva_id:uuid:!,usuario_id:uuid:!,rol_en_salida:text:=,created_at:timestamptz:=
 tareas|id:uuid:=,reservation_id:uuid:?,usuario_id:uuid:?,description:text:?,due_date:timestamptz:?,status:enum:task_status:?,created_at:timestamptz:?
 tarifas|id:uuid:=,barco_id:uuid:?,temporada_id:uuid:?,duracion_horas:numeric:!,price:numeric:!,discount_pct:numeric:?,created_at:timestamptz:?,route:text:=
 comision_abonos|id:uuid:=,comision_id:uuid:?,empresa_emisora_id:uuid:?,rol_actor:text:!,monto:numeric:!,referencia:text:?,notas:text:?,created_at:timestamptz:=,comprobante_url:text:?,metodo_pago:text:?,estado_verificacion:text:=,motivo_rechazo:text:?,verificado_el:timestamptz:?
@@ -78,7 +79,7 @@ comisiones_ledger||row:comision_id:uuid,reserva_id:uuid?,estado:text,porcentaje:
 desglose_propuesta|p_propuesta_id:uuid|row:tipo:text,referencia_id:uuid?,empresa_cobradora_id:uuid?,empresa_nombre:text,concepto:text,importe:numeric,pct_deposito:numeric?
 liberar_tbc|p_barco_id:uuid,p_fecha:date,p_clave_franja:text|scalar:bool
 liberar_tbc_expirados||scalar:int4
-mi_contexto_empresas||row:usuario_id:uuid,membresia_id:uuid?,empresa_id:uuid?,empresa_nombre:text?,tipos:arr:text,permisos:jsonb,puesto:text?,activo:bool
+mi_contexto_empresas||row:usuario_id:uuid,membresia_id:uuid?,empresa_id:uuid?,empresa_nombre:text?,tipos:arr:text,permisos:jsonb,puesto:text?,activo:bool,nivel_agente:text
 operacion_salidas|p_fecha:date?,p_solo_asignadas:bool?|row:reserva_id:uuid,fecha:date,clave_franja:text,hora_inicio:time?,hora_fin:time?,barco_nombre:text?,barco_empresa:text?,titular:text?,pasajeros:int4,extras:text?,estado:text,capitan:text?,tripulacion:text?,pendiente_cobro:numeric
 registrar_cancelacion|p_reserva_id:uuid,p_motivo:text,p_detalle:text?|row:reserva_id:uuid,estado:text,comision_anulada:bool,franja_liberada:bool
 reservar_tbc|p_barco_id:uuid,p_fecha:date,p_clave_franja:text,p_agencia_id:uuid?|row:disponibilidad_id:uuid,expira_el:timestamptz,minutos_tbc:int4
@@ -151,6 +152,8 @@ reservas>assigned_captain_id>usuarios>reservations_assigned_captain_id_fkey
 reservas>barco_id>barcos>reservations_boat_id_fkey
 reservas>cliente_id>clientes>reservations_client_id_fkey
 reservas>proposal_id>propuestas>reservations_proposal_id_fkey
+reserva_tripulacion>reserva_id>reservas>reserva_tripulacion_reserva_id_fkey
+reserva_tripulacion>usuario_id>usuarios>reserva_tripulacion_usuario_id_fkey
 tareas>usuario_id>usuarios>tasks_assigned_to_fkey
 tareas>reservation_id>reservas>tasks_reservation_id_fkey
 tarifas>barco_id>barcos>rates_boat_id_fkey

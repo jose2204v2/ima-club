@@ -97,6 +97,115 @@ function revalidarOperacion() {
  * La RPC valida membresía activa, documentación caducada, días libres y los
  * solapes entre empresas (v3 §3.2), y notifica al trabajador asignado.
  */
+const tripulacionSchema = z.object({
+  reservaId: uuidSchema,
+  tripulacion: z
+    .array(
+      z.object({
+        usuarioId: uuidSchema,
+        rolEnSalida: z.enum(['capitan', 'marinero', 'azafata', 'otro']),
+      })
+    )
+    .min(1, 'Elige al menos un tripulante')
+    .max(20, 'Demasiados tripulantes para una sola salida'),
+});
+
+const quitarTripulacionSchema = z.object({
+  reservaId: uuidSchema,
+  usuarioId: uuidSchema,
+});
+
+/** Traduce un puesto en texto libre al rol de salida (`reserva_tripulacion.rol_en_salida`). */
+function rolDesdePuesto(puesto: string): 'capitan' | 'marinero' | 'azafata' | 'otro' {
+  const valor = puesto.toLowerCase();
+  if (valor.includes('capitán') || valor.includes('capitan')) return 'capitan';
+  if (valor.includes('marinero')) return 'marinero';
+  if (valor.includes('azafata')) return 'azafata';
+  return 'otro';
+}
+
+/**
+ * Asigna tripulación adicional a una salida (THE TRIBE, `0033`/`0035`).
+ * Upsert en `reserva_tripulacion` (UNIQUE reserva+usuario); si algún rol es
+ * capitán se sincroniza también `reservas.assigned_captain_id` para que la
+ * vista capitán y los triggers históricos sigan funcionando. La RLS (0035)
+ * exige reserva accesible + puesto directivo o admin de plataforma.
+ */
+export async function asignarTripulacionReserva(
+  reservaId: string,
+  tripulacion: Array<{ usuarioId: string; rolEnSalida: string }>
+): Promise<ActionResult<{ asignados: number }>> {
+  const parsed = tripulacionSchema.safeParse({ reservaId, tripulacion });
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const { supabase, user } = await clienteAutenticado();
+  if (!user) return { ok: false, error: 'Sesión no válida.' };
+
+  const { reservaId: idReserva, tripulacion: miembros } = parsed.data;
+
+  const { error } = await supabase
+    .from('reserva_tripulacion')
+    .upsert(
+      miembros.map((m) => ({
+        reserva_id: idReserva,
+        usuario_id: m.usuarioId,
+        rol_en_salida: m.rolEnSalida,
+      })),
+      { onConflict: 'reserva_id,usuario_id' }
+    );
+
+  if (error) return { ok: false, error: error.message };
+
+  // Si el capitán cambia por aquí, la columna histórica debe seguirle.
+  const capitanNuevo = miembros.find((m) => m.rolEnSalida === 'capitan');
+  if (capitanNuevo) {
+    const { error: errorCapitan } = await supabase
+      .from('reservas')
+      .update({ assigned_captain_id: capitanNuevo.usuarioId })
+      .eq('id', idReserva);
+    if (errorCapitan) return { ok: false, error: errorCapitan.message };
+  }
+
+  revalidarOperacion();
+  return { ok: true, data: { asignados: miembros.length } };
+}
+
+/**
+ * Quita un tripulante adicional de una salida (THE TRIBE). Solo borra la fila
+ * de `reserva_tripulacion`; si era el capitán asignado se limpia también
+ * `reservas.assigned_captain_id`.
+ */
+export async function quitarTripulacionReserva(
+  reservaId: string,
+  usuarioId: string
+): Promise<ActionResult<{ quitado: true }>> {
+  const parsed = quitarTripulacionSchema.safeParse({ reservaId, usuarioId });
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const { supabase, user } = await clienteAutenticado();
+  if (!user) return { ok: false, error: 'Sesión no válida.' };
+
+  const { reservaId: idReserva, usuarioId: idUsuario } = parsed.data;
+
+  const { error } = await supabase
+    .from('reserva_tripulacion')
+    .delete()
+    .eq('reserva_id', idReserva)
+    .eq('usuario_id', idUsuario);
+
+  if (error) return { ok: false, error: error.message };
+
+  const { error: errorCapitan } = await supabase
+    .from('reservas')
+    .update({ assigned_captain_id: null })
+    .eq('id', idReserva)
+    .eq('assigned_captain_id', idUsuario);
+  if (errorCapitan) return { ok: false, error: errorCapitan.message };
+
+  revalidarOperacion();
+  return { ok: true, data: { quitado: true } };
+}
+
 export async function asignarTrabajadorReserva(
   input: AsignarTrabajadorInput
 ): Promise<ActionResult<{ asignacionId: string; puesto: PuestoOperacion }>> {
@@ -116,6 +225,24 @@ export async function asignarTrabajadorReserva(
 
   if (error) return { ok: false, error: error.message };
   if (!data) return { ok: false, error: 'La base de datos no devolvió la asignación.' };
+
+  // THE TRIBE: la tripulación múltiple vive en reserva_tripulacion; si el
+  // puesto es capitán se sincroniza también assigned_captain_id (la RPC ya
+  // validó solapes/documentación/días libres antes de tocar nada).
+  const rolEnSalida = rolDesdePuesto(puesto);
+  const { error: errorTripulacion } = await supabase.from('reserva_tripulacion').upsert(
+    { reserva_id: reservaId, usuario_id: usuarioId, rol_en_salida: rolEnSalida },
+    { onConflict: 'reserva_id,usuario_id' }
+  );
+  if (errorTripulacion) return { ok: false, error: errorTripulacion.message };
+
+  if (rolEnSalida === 'capitan') {
+    const { error: updError } = await supabase
+      .from('reservas')
+      .update({ assigned_captain_id: usuarioId })
+      .eq('id', reservaId);
+    if (updError) return { ok: false, error: updError.message };
+  }
 
   revalidarOperacion();
 

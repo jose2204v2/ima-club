@@ -219,7 +219,7 @@ export default async function ClientPortalPage({
       barco?.modalidad_tarifa === 'todo_incluido' || barco?.modalidad_tarifa === 'solo_barco'
         ? barco.modalidad_tarifa
         : 'pendiente_confirmar',
-    agenciaNombre: agencia?.nombre ?? 'Boating Ibiza',
+    agenciaNombre: agencia?.nombre ?? 'THE TRIBE',
     fecha: propuesta.fecha,
     claveFranja: propuesta.clave_franja,
     estado: propuesta.status ?? 'borrador',

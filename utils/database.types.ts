@@ -797,6 +797,7 @@ export type Database = {
           captacion_visual: Json
           resend_api_key: string | null
           resend_from_email: string | null
+          nivel_agente: string
         }
         Insert: {
           id?: string
@@ -823,6 +824,7 @@ export type Database = {
           captacion_visual?: Json
           resend_api_key?: string | null
           resend_from_email?: string | null
+          nivel_agente?: string
         }
         Update: {
           id?: string
@@ -849,6 +851,7 @@ export type Database = {
           captacion_visual?: Json
           resend_api_key?: string | null
           resend_from_email?: string | null
+          nivel_agente?: string
         }
         Relationships: []
       }
@@ -1885,6 +1888,45 @@ export type Database = {
           },
         ]
       }
+      reserva_tripulacion: {
+        Row: {
+          id: string
+          reserva_id: string
+          usuario_id: string
+          rol_en_salida: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          reserva_id: string
+          usuario_id: string
+          rol_en_salida?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          reserva_id?: string
+          usuario_id?: string
+          rol_en_salida?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reserva_tripulacion_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reserva_tripulacion_usuario_id_fkey"
+            columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tareas: {
         Row: {
           id: string
@@ -2210,6 +2252,7 @@ export type Database = {
           permisos: Json
           puesto: string | null
           activo: boolean
+          nivel_agente: string
         }[]
       }
       operacion_salidas: {

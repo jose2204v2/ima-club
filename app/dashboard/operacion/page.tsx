@@ -19,8 +19,9 @@ import {
   LoaderCircle,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
-import { asignarTrabajadorReserva, cobrarSaldoManual } from "@/app/actions/operacion";
+import { asignarTrabajadorReserva, asignarTripulacionReserva, cobrarSaldoManual, quitarTripulacionReserva } from "@/app/actions/operacion";
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { useIdioma } from "../components/IdiomaProvider";
 import CheckInModal from "@/app/dashboard/components/CheckInModal";
@@ -34,12 +35,14 @@ import ItinerarioCalendar, {
 import {
   METODOS_COBRO_SALDO,
   PUESTOS_OPERACION,
+  ROLES_TRIPULACION_SALIDA,
   desplazarFechaISO,
   fechaHoyISO,
   formatearEuros,
   formatearFranja,
   type MetodoCobroSaldo,
   type PuestoOperacion,
+  type RolTripulacionSalida,
   type SalidaOperacion,
   type TrabajadorOperacion,
 } from "@/utils/operacion";
@@ -51,6 +54,8 @@ import {
  */
 
 type SeleccionAsignacion = { usuarioId: string; puesto: PuestoOperacion };
+
+type SeleccionTripulacion = { usuarioId: string; rol: RolTripulacionSalida };
 
 function colorEstado(estado: string): string {
   switch (estado) {
@@ -88,6 +93,9 @@ export default function OperacionPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [seleccion, setSeleccion] = useState<Record<string, SeleccionAsignacion>>({});
+  const [seleccionTripulacion, setSeleccionTripulacion] = useState<Record<string, SeleccionTripulacion>>({});
+  const [tripulacionAsignando, setTripulacionAsignando] = useState<string | null>(null);
+  const [tripulacionQuitando, setTripulacionQuitando] = useState<string | null>(null);
   const [asignando, setAsignando] = useState<string | null>(null);
   const [cobrando, setCobrando] = useState<string | null>(null);
   const [checkIn, setCheckIn] = useState<SalidaOperacion | null>(null);
@@ -257,6 +265,65 @@ export default function OperacionPage() {
     }
 
     toast.success(`Asignación guardada como ${puesto}. El trabajador recibe un aviso.`);
+    await cargarSalidas();
+  };
+
+  // THE TRIBE: tripulación adicional por salida (reserva_tripulacion, 0033/0035).
+  const actualizarSeleccionTripulacion = (reservaId: string, cambios: Partial<SeleccionTripulacion>) => {
+    setSeleccionTripulacion((prev) => ({
+      ...prev,
+      [reservaId]: {
+        usuarioId: prev[reservaId]?.usuarioId ?? '',
+        rol: prev[reservaId]?.rol ?? 'marinero',
+        ...cambios,
+      },
+    }));
+  };
+
+  const handleAsignarTripulacion = async (salida: SalidaOperacion) => {
+    const elegida = seleccionTripulacion[salida.reserva_id];
+    const usuarioId = elegida?.usuarioId ?? '';
+    const rol = elegida?.rol ?? 'marinero';
+
+    if (!usuarioId) {
+      toast.warning(t("operacion.elige-tripulante"));
+      return;
+    }
+
+    setTripulacionAsignando(salida.reserva_id);
+    const resultado = await asignarTripulacionReserva(salida.reserva_id, [
+      { usuarioId, rolEnSalida: rol },
+    ]);
+    setTripulacionAsignando(null);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success(t("operacion.tripulante-asignado"));
+    setSeleccionTripulacion((prev) => ({
+      ...prev,
+      [salida.reserva_id]: { usuarioId: '', rol: 'marinero' },
+    }));
+    await cargarSalidas();
+  };
+
+  /**
+   * Quita un tripulante adicional ya guardado en `reserva_tripulacion`.
+   * `salida.tripulacion` llega como "Nombre (rol), …" desde operacion_salidas();
+   * el borrado real va por id de trabajador ya resuelto en la lista.
+   */
+  const handleQuitarTripulacion = async (reservaId: string, usuarioId: string) => {
+    setTripulacionQuitando(`${reservaId}:${usuarioId}`);
+    const resultado = await quitarTripulacionReserva(reservaId, usuarioId);
+    setTripulacionQuitando(null);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
     await cargarSalidas();
   };
 
@@ -512,6 +579,7 @@ export default function OperacionPage() {
                   <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold flex items-center gap-1">
                     <UserPlus size={12} /> {t("operacion.asignar-trabajador")}
                   </p>
+
                   <div className="flex flex-col sm:flex-row gap-2">
                     <select
                       value={usuarioSeleccionado}
@@ -556,6 +624,87 @@ export default function OperacionPage() {
                       )}
                       {t("operacion.asignar")}
                     </button>
+                  </div>
+
+                  {/* Tripulación múltiple THE TRIBE (0033/0035): estado React, sin DOM. */}
+                  <div className="mt-3 space-y-2" data-seccion-tour="tripulacion-multiple">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">{t("operacion.tripulacion")}</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+                      <select
+                        aria-label={t("operacion.tripulacion-adicional")}
+                        value={seleccionTripulacion[salida.reserva_id]?.usuarioId ?? ''}
+                        onChange={(e) =>
+                          actualizarSeleccionTripulacion(salida.reserva_id, { usuarioId: e.target.value })
+                        }
+                        className="flex-1 bg-[#0b1120] text-white px-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500"
+                      >
+                        <option value="">{t("operacion.tripulacion-adicional")}</option>
+                        {trabajadores.map((tr) => (
+                          <option key={tr.id} value={tr.id}>{tr.nombre}</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label={t("operacion.tripulacion")}
+                        value={seleccionTripulacion[salida.reserva_id]?.rol ?? 'marinero'}
+                        onChange={(e) =>
+                          actualizarSeleccionTripulacion(salida.reserva_id, {
+                            rol: e.target.value as RolTripulacionSalida,
+                          })
+                        }
+                        className="bg-[#0b1120] text-white px-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500"
+                      >
+                        {ROLES_TRIPULACION_SALIDA.map((rol) => (
+                          <option key={rol} value={rol}>
+                            {t(
+                              rol === 'marinero'
+                                ? "operacion.rol-marinero"
+                                : rol === 'azafata'
+                                  ? "operacion.rol-azafata"
+                                  : "operacion.rol-otro"
+                            )}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleAsignarTripulacion(salida)}
+                      disabled={tripulacionAsignando === salida.reserva_id}
+                      className="text-xs font-semibold px-3 py-2 rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-600 hover:text-white transition-colors disabled:opacity-50 flex items-center gap-1"
+                    >
+                      {tripulacionAsignando === salida.reserva_id ? (
+                        <LoaderCircle size={14} className="animate-spin" />
+                      ) : (
+                        <UserPlus size={14} />
+                      )}
+                      {t("operacion.anadir-tripulante")}
+                    </button>
+                    {/*
+                      Tripulantes ya guardados: operacion_salidas() devuelve el texto
+                      "Nombre (rol)"; aquí se ofrecen accesos de quitar por trabajador
+                      cuando está en la lista cargada (evita parsear nombres).
+                    */}
+                    {salida.tripulacion && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {trabajadores
+                          .filter((tr) => salida.tripulacion?.includes(tr.nombre))
+                          .map((tr) => (
+                            <button
+                              key={tr.id}
+                              type="button"
+                              disabled={tripulacionQuitando === `${salida.reserva_id}:${tr.id}`}
+                              onClick={() => void handleQuitarTripulacion(salida.reserva_id, tr.id)}
+                              className="inline-flex items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-200 hover:bg-cyan-600 hover:text-white transition-colors disabled:opacity-50"
+                              aria-label={`${t("operacion.quitar-tripulante")} ${tr.nombre}`}
+                            >
+                              {tr.nombre}
+                              <X size={12} />
+                            </button>
+                          ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </motion.article>

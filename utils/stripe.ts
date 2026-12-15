@@ -25,7 +25,7 @@ export function getStripe(): Stripe {
   if (!stripeClient) {
     stripeClient = new Stripe(secretKey, {
       maxNetworkRetries: 2,
-      appInfo: { name: 'Boating Ibiza', version: '0.1.0' },
+      appInfo: { name: 'THE TRIBE', version: '0.1.0' },
     });
   }
 

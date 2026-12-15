@@ -38,6 +38,10 @@ export type TrabajadorOperacion = {
   email: string | null;
 };
 
+/** Roles de salida THE TRIBE (`reserva_tripulacion.rol_en_salida`, 0033). */
+export const ROLES_TRIPULACION_SALIDA = ['marinero', 'azafata', 'otro'] as const;
+export type RolTripulacionSalida = (typeof ROLES_TRIPULACION_SALIDA)[number];
+
 export type ResultadoAccion<T> = { ok: true; data: T } | { ok: false; error: string };
 
 /** Fecha de hoy en formato `YYYY-MM-DD` (hora local del navegador). */

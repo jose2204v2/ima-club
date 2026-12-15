@@ -30,7 +30,7 @@ export default async function AdminPage() {
       admin
         .from('empresas')
         .select(
-          'id, nombre, tipos, stripe_account_id, razon_social, cif, email_from, cliente_contacto_email, cliente_contacto_telefono, brand_color'
+          'id, nombre, tipos, nivel_agente, stripe_account_id, razon_social, cif, email_from, cliente_contacto_email, cliente_contacto_telefono, brand_color'
         )
         .order('nombre', { ascending: true }),
       admin.from('membresias').select('id, usuario_id, empresa_id, puesto, activo'),
@@ -81,6 +81,7 @@ export default async function AdminPage() {
     id: empresa.id,
     nombre: empresa.nombre,
     tipos: empresa.tipos ?? [],
+    nivelAgente: empresa.nivel_agente === 'vip' ? 'vip' : 'simple',
     stripeConectado: Boolean(empresa.stripe_account_id),
     razonSocial: empresa.razon_social,
     cif: empresa.cif,

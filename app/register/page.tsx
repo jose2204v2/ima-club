@@ -82,7 +82,7 @@ export default function RegisterPage() {
           <h2 className="text-2xl font-bold text-white mb-3 tracking-tight">Revisa tu correo</h2>
           <p className="text-slate-300 mb-6 text-sm">
             Hemos enviado un enlace de verificación a <span className="font-bold text-ibiza-aqua">{email}</span>.
-            Por favor, haz clic en el enlace para activar tu cuenta en Boating Ibiza.
+            Por favor, haz clic en el enlace para activar tu cuenta en THE TRIBE.
           </p>
 
           <div className="bg-ibiza-ink/70 p-4 rounded-xl mb-6 text-sm text-slate-400 border border-white/5">
@@ -117,7 +117,7 @@ export default function RegisterPage() {
           <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-ibiza-aqua bg-ibiza-turquoise/15 border border-ibiza-turquoise/30 shadow-[0_0_28px_rgba(14,165,233,0.35)] mb-4">
             <Anchor size={28} />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Boating Ibiza</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-white">THE TRIBE</h1>
           <div className="gold-line w-24 my-3" />
           <p className="text-[11px] uppercase tracking-[0.22em] font-semibold text-ibiza-gold/80">
             Crear cuenta

@@ -198,6 +198,43 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `/client/[id]`, con auditoría previa al cargo en
       `/api/stripe/cobrar`; editor fiscal/legal en `/dashboard/admin` y
       paso de tutorial `legal-admin` (ES/EN). Detalle en §6.2.
+- [x] **THE TRIBE — Cerebro mono-armador de Marc, nivel de agente VIP/simple
+      y tripulación múltiple por salida** — **completada** (2026-12-15):
+      `0033` añade `empresas.nivel_agente` (`'vip'|'simple'`, default
+      `'simple'`; IMA Club = `'vip'`, Marc como armador mono queda
+      `'simple'` sin efecto) y `public.reserva_tripulacion`
+      (`reserva_id`, `usuario_id`, `rol_en_salida` capitan/marinero/
+      azafata/otro, `UNIQUE(reserva_id,usuario_id)`, RLS, backfill desde
+      `reservas.assigned_captain_id` — la columna es `assigned_captain_id`,
+      **no** `capitan_id`). `0034` recrea
+      `public.mi_contexto_empresas()` devolviendo también `nivel_agente`
+      (exigió `DROP FUNCTION` previo, error `42P13`), marca IMA Club como
+      `'vip'`, gobierna `reserva_tripulacion` solo con
+      `private.reserva_accesible` y redefine `operacion_salidas()` para
+      unir `asignaciones` + `reserva_tripulacion`. `0035` corrige la
+      autorización por puesto (`LIKE '%coordinador%'` en vez de igualdad
+      exacta) y amplía `private.reserva_asignada()` con
+      `reserva_tripulacion` para borrar las dos políticas SELECT
+      históricas. Código: `nivelAgente: 'vip'|'simple'` en
+      `utils/sesion.ts` (tipo `NivelAgente`, `esAgenteSimple`,
+      `RUTAS_AGENTE_SIMPLE`, motivo `agente_simple` en
+      `resolverAccesoRuta`) leído de la RPC en `app/actions/sesion.ts`;
+      `DashboardShell` muestra el menú esencial al agente simple y
+      `config/page.tsx` oculta Diseño de Captación y Tema para él;
+      `PanelAdmin` permite crear agencias con nivel inicial y cambiarlo
+      después (`actualizarNivelAgenteEmpresa`, solo admin y solo agencia);
+      Operación asigna/quita tripulantes con estado React
+      (`asignarTripulacionReserva`/`quitarTripulacionReserva` con Zod,
+      sincronizando `assigned_captain_id` cuando hay capitán) con claves
+      i18n ES/EN nuevas. Rebranding visible a **THE TRIBE** (layout,
+      login, register, shell, resumen, portal de cliente, footer legal,
+      `/legal/*`, emails, Stripe `appInfo`, textos de bienvenida de
+      leads) sin tocar textos legales configurables ni migraciones
+      históricas. Tipos regenerados (`42 tablas, 9 enums, 71
+      relaciones`): `reserva_tripulacion`, `empresas.nivel_agente` y
+      `mi_contexto_empresas.nivel_agente` ya tipados. Tutoriales ES/EN:
+      paso `tripulacion-multiple` en Operación y `nivel-agente-admin` en
+      Admin, anclas `data-seccion-tour` presentes. Detalle en §6.2.
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
       detallados por sección** — **completada** (2026-12-11):
       `prepararSelector` en `utils/tutoriales-seccion.ts` y auto-clic +
@@ -253,10 +290,11 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
 
-- **41 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+- **42 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
   `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing`,
-  `automatizaciones_log`, `barco_media_agencia`, `comision_abonos` y
-  `movimientos_historial`, conservadas/añadidas a propósito (ver §6.2 y §6.6).
+  `automatizaciones_log`, `barco_media_agencia`, `comision_abonos`,
+  `movimientos_historial` y `reserva_tripulacion` (THE TRIBE `0033`),
+  conservadas/añadidas a propósito (ver §6.2 y §6.6).
 - `membresias` (N:M usuario–empresa, v3 §4 #3) poblada: los 3 usuarios semilla
   están vinculados a **IMA Club** con `puesto` heredado de `usuarios.role` y
   `activo = true`. `empresas` tiene **IMA Club** (agencia) y **Marc** (armador).
@@ -278,8 +316,8 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   + ruta Ibiza city→Formentera).
 - Auditoría: `registro_auditoria` + `fn_registrar_auditoria` + triggers en
   tablas sensibles.
-- Tipos TypeScript en `utils/database.types.ts` (41 tablas, 9 enums,
-  69 relaciones) regenerables con `npm run db:types`.
+- Tipos TypeScript en `utils/database.types.ts` (42 tablas, 9 enums,
+  71 relaciones) regenerables con `npm run db:types`.
 - Limpieza legada: `propinas_cerradas`, `extras_servicios`, `reservas_extras` y
   `acceso_barcos` eliminadas (vacías y sin equivalente en v3 §4).
 

@@ -263,7 +263,7 @@ export async function sugerirPropuestaParaLead(
     : elegido.precioBase;
 
   const franja = formatearClaveFranja(franjaElegida);
-  const agenciaNombre = empresa?.empresaNombre ?? 'Boating Ibiza';
+  const agenciaNombre = empresa?.empresaNombre ?? 'THE TRIBE';
   const nombreCliente = [lead.first_name, lead.last_name].filter(Boolean).join(' ') || 'cliente';
 
   const plantilla = [

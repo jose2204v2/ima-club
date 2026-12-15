@@ -139,7 +139,7 @@ export function renderizarPlantillaBienvenida(
   const nombre = (datos.nombre ?? '').trim() || 'viajero/a';
   const barco = (datos.barco ?? '').trim() || 'nuestros barcos';
   const fecha = (datos.fecha ?? '').trim() || 'tu próxima escapada';
-  const agencia = (datos.agencia ?? '').trim() || 'Boating Ibiza';
+  const agencia = (datos.agencia ?? '').trim() || 'THE TRIBE';
 
   return base
     .replace(/\{nombre\}/g, nombre)

@@ -179,7 +179,7 @@ export default function PortalCliente({
             <Anchor size={26} />
           </div>
           <p className="lux-eyebrow" style={{ color: aplicarDiseno ? colorAcento : undefined }}>
-            Boating Ibiza
+            THE TRIBE
           </p>
           <h1
             className="mt-2 font-display text-4xl font-semibold tracking-tight text-lux-ink md:text-5xl"

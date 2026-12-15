@@ -12,6 +12,7 @@ import {
   resolverAccesoRuta,
   type ContextoSesion,
   type MembresiaEmpresa,
+  type NivelAgente,
   type TipoEmpresa,
 } from '@/utils/sesion';
 
@@ -83,6 +84,7 @@ export async function obtenerContextoSesion(): Promise<ContextoSesion | null> {
         puesto: fila.puesto,
         permisos,
         activo: fila.activo ?? true,
+        nivelAgente: (fila.nivel_agente === 'vip' ? 'vip' : 'simple') as NivelAgente,
       },
     ];
   });
@@ -107,6 +109,7 @@ export async function obtenerContextoSesion(): Promise<ContextoSesion | null> {
     membresias: ordenadas,
     empresaActivaId: empresaActiva?.empresaId ?? null,
     empresaActiva,
+    nivelAgente: empresaActiva?.nivelAgente ?? 'simple',
   };
 }
 

@@ -146,7 +146,7 @@ type Branding = {
 };
 
 const BRANDING_POR_DEFECTO: Branding = {
-  nombre: 'Boating Ibiza',
+  nombre: 'THE TRIBE',
   logo: null,
   color: '#2563eb',
   emailFrom: null,

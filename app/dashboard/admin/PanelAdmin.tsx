@@ -21,6 +21,7 @@ import {
 import {
   actualizarConfigPlataforma,
   actualizarDatosLegalesPlataforma,
+  actualizarNivelAgenteEmpresa,
   crearAcuerdoGlobal,
   crearEmpresaPlataforma,
   crearUsuarioYMembresia,
@@ -28,11 +29,13 @@ import {
 import {
   BASES_COMISIONABLES,
   ETIQUETA_TIPO_EMPRESA,
+  NIVELES_AGENTE,
   PERMISOS_EMPRESA,
   PUESTOS_EMPRESA,
   QUIEN_ASUME_STRIPE,
   TIPOS_EMPRESA,
   TIPOS_TASA_RESERVA,
+  type NivelAgentePlataforma,
   type TipoEmpresaPlataforma,
 } from '@/utils/admin';
 import PageHeaderNautico from '../components/PageHeaderNautico';
@@ -51,6 +54,8 @@ export type EmpresaAdmin = {
   id: string;
   nombre: string;
   tipos: string[];
+  /** THE TRIBE (0033/0034): `vip` = Joel/IMA Club; `simple` = agente de Marc. */
+  nivelAgente: NivelAgentePlataforma;
   stripeConectado: boolean;
   razonSocial: string | null;
   cif: string | null;
@@ -223,10 +228,12 @@ export default function PanelAdmin({
   const [filtroUsuario, setFiltroUsuario] = useState('');
   const [registroExpandido, setRegistroExpandido] = useState<number | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [guardandoNivel, setGuardandoNivel] = useState<string | null>(null);
 
   // Formulario de empresa
   const [nombre, setNombre] = useState('');
   const [tipos, setTipos] = useState<TipoEmpresaPlataforma[]>(['agencia']);
+  const [nivelAgente, setNivelAgente] = useState<NivelAgentePlataforma>('simple');
   const [razonSocial, setRazonSocial] = useState('');
   const [cif, setCif] = useState('');
   const [emailContacto, setEmailContacto] = useState('');
@@ -299,6 +306,7 @@ export default function PanelAdmin({
     const resultado = await crearEmpresaPlataforma({
       nombre,
       tipos,
+      nivelAgente,
       razonSocial,
       cif,
       emailContacto,
@@ -324,6 +332,27 @@ export default function PanelAdmin({
     setEmailContacto('');
     setTelefonoContacto('');
     setTipos(['agencia']);
+    setNivelAgente('simple');
+    router.refresh();
+  };
+
+  /** THE TRIBE: promueve/degrada una agencia entre VIP y simple sin SQL. */
+  const handleNivelAgente = async (empresa: EmpresaAdmin, nivel: NivelAgentePlataforma) => {
+    if (empresa.nivelAgente === nivel) return;
+    setGuardandoNivel(empresa.id);
+    const resultado = await actualizarNivelAgenteEmpresa({ empresaId: empresa.id, nivelAgente: nivel });
+    setGuardandoNivel(null);
+
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+
+    toast.success(
+      nivel === 'vip'
+        ? `${empresa.nombre} ahora es agente VIP (acceso completo).`
+        : `${empresa.nombre} ahora es agente simple (menú esencial).`
+    );
     router.refresh();
   };
 
@@ -537,6 +566,32 @@ export default function PanelAdmin({
                               ))
                             )}
                           </div>
+                          {empresa.tipos.includes('agencia') && (
+                            <div className="mt-1.5" data-seccion-tour="nivel-agente-admin">
+                              <span
+                                className={`lux-pill ${
+                                  empresa.nivelAgente === 'vip'
+                                    ? 'border-lux-champagne/40 bg-lux-champagne/10 text-lux-champagne'
+                                    : 'border-slate-900/10 bg-slate-50 text-slate-600'
+                                }`}
+                              >
+                                {empresa.nivelAgente === 'vip' ? 'Agente VIP' : 'Agente simple'}
+                              </span>
+                              <select
+                                value={empresa.nivelAgente}
+                                disabled={guardandoNivel === empresa.id}
+                                onChange={(e) => void handleNivelAgente(empresa, e.target.value as NivelAgentePlataforma)}
+                                aria-label={`Nivel de agente de ${empresa.nombre}`}
+                                className="mt-1 block w-full rounded-lg border border-slate-900/10 bg-white px-2 py-1 text-[11px] text-lux-ink outline-none focus:border-lux-sea disabled:opacity-50"
+                              >
+                                {NIVELES_AGENTE.map((nivel) => (
+                                  <option key={nivel.valor} value={nivel.valor}>
+                                    {nivel.etiqueta}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-2.5">
                           <span
@@ -665,6 +720,27 @@ export default function PanelAdmin({
                 />
               </div>
             </div>
+
+            {tipos.includes('agencia') && (
+              <div>
+                <label className={LABEL} htmlFor="empresa-nivel-agente">Nivel de agente (THE TRIBE)</label>
+                <select
+                  id="empresa-nivel-agente"
+                  value={nivelAgente}
+                  onChange={(e) => setNivelAgente(e.target.value as NivelAgentePlataforma)}
+                  className={INPUT}
+                >
+                  {NIVELES_AGENTE.map((nivel) => (
+                    <option key={nivel.valor} value={nivel.valor}>
+                      {nivel.etiqueta}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  VIP = acceso completo (Joel / IMA Club). Simple = menú esencial para agentes externos creados por Marc.
+                </p>
+              </div>
+            )}
 
             {tipos.includes('armador') && (
               <div className="grid gap-3 sm:grid-cols-2">

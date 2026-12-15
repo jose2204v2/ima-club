@@ -235,6 +235,35 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `mi_contexto_empresas.nivel_agente` ya tipados. Tutoriales ES/EN:
       paso `tripulacion-multiple` en Operación y `nivel-agente-admin` en
       Admin, anclas `data-seccion-tour` presentes. Detalle en §6.2.
+- [x] **THE TRIBE — Bloque B: cobro 100% a Marc sin Stripe de agente, extras
+      gratuitos incluidos por barco y checklist de preparación** —
+      **completada** (2026-12-15): migración `0036` aplicada en BD con
+      `config_plataforma.exigir_stripe_agencia=false` (el onboarding Stripe se
+      oculta solo a la agencia pura; el armador lo ve siempre),
+      `tasa_reserva=0` y `pct_comision_extras=0`. `private.lineas_propuesta`
+      recreada con `search_path=''` y referencias calificadas `public.*`:
+      con el interruptor apagado, la `tarifa_agencia` y los extras prepago van
+      100% al armador y la tasa cero no genera línea, así que
+      `/api/stripe/cobrar` crea un único grupo de cargo en la cuenta de Marc.
+      Extras gratuitos en tres capas (BD: `extras.es_gratuito` con CHECK de
+      precio 0; Zod/acción: `gratuito` fuerza `price=0`; UI: precio
+      deshabilitado con badge «Incluido · 0 €»), tabla `barco_incluidos` con
+      selector en Flota y badges «Incluido de serie en tu barco · sin coste»
+      en el portal del cliente sin exigir Stripe de agencia. Checklist de
+      preparación por reserva (`reserva_checklist_items`, origen
+      `incluido_barco|extra_reserva`): la función
+      `private.sincronizar_checklist_reserva` + triggers en `lineas_reserva`,
+      `barco_incluidos` y `reservas` la mantienen sincronizada (backfill
+      aplicado; conteos vivos al verificar: gratuitos 0, incluidos 0,
+      ítems 0), con RLS vía `private.reserva_accesible` y acciones
+      `guardarIncluidosBarco`/`marcarChecklist` en `app/actions/checklist.ts`.
+      UI: `ChecklistReserva` en la pestaña «Preparación» del detalle de
+      Reservas, en la Vista Capitán y con columna «Preparación» en Inicio.
+      Tipos regenerados (44 tablas, 9 enums, 76 relaciones). Tutoriales
+      ES/EN: pasos `checklist-inicio`, `incluidos-barco`, `checklist-reserva`,
+      `checklist-capitan`, `exigir-stripe-agencia` y guía nueva de Extras
+      (`cabecera-seccion`, `mis-extras`, `extra-gratuito`), con el texto de
+      `stripe-config` actualizado a 0036. Detalle en §6.2.
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
       detallados por sección** — **completada** (2026-12-11):
       `prepararSelector` en `utils/tutoriales-seccion.ts` y auto-clic +
@@ -290,10 +319,11 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
 
-- **42 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+- **44 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
   `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing`,
   `automatizaciones_log`, `barco_media_agencia`, `comision_abonos`,
-  `movimientos_historial` y `reserva_tripulacion` (THE TRIBE `0033`),
+  `movimientos_historial`, `reserva_tripulacion` (THE TRIBE `0033`),
+  `barco_incluidos` y `reserva_checklist_items` (THE TRIBE Bloque B `0036`),
   conservadas/añadidas a propósito (ver §6.2 y §6.6).
 - `membresias` (N:M usuario–empresa, v3 §4 #3) poblada: los 3 usuarios semilla
   están vinculados a **IMA Club** con `puesto` heredado de `usuarios.role` y
@@ -311,13 +341,15 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 - `handle_new_user()` corregido (insertaba en `public.users`, tabla ya
   renombrada) y cerrado a `anon`/`authenticated`, igual que `rls_auto_enable()`
   y `fn_registrar_auditoria()`.
-- `config_plataforma`: `tasa_reserva = 20.00`, `pct_comision_extras = 10.00`,
+- `config_plataforma`: `tasa_reserva = 0.00`, `pct_tasa_reserva = 0.00`,
+  `pct_comision_extras = 0.00` y `exigir_stripe_agencia = false` (THE TRIBE
+  `0036`; antes tasa fija 20 € y comisión de extras 10 %, editarlos en Admin),
   `quien_asume_stripe = 'empresa'`. 6 `franjas_horarias` iniciales (San Antonio
   + ruta Ibiza city→Formentera).
 - Auditoría: `registro_auditoria` + `fn_registrar_auditoria` + triggers en
   tablas sensibles.
-- Tipos TypeScript en `utils/database.types.ts` (42 tablas, 9 enums,
-  71 relaciones) regenerables con `npm run db:types`.
+- Tipos TypeScript en `utils/database.types.ts` (44 tablas, 9 enums,
+  76 relaciones) regenerables con `npm run db:types`.
 - Limpieza legada: `propinas_cerradas`, `extras_servicios`, `reservas_extras` y
   `acceso_barcos` eliminadas (vacías y sin equivalente en v3 §4).
 
@@ -2066,6 +2098,82 @@ detallados por sección (2026-12-11)**
   Reservas `pase-qr`), el comprobante dentro del formulario de abono, la
   confirmación de abono sin abonos previos y toda Configuración (pila
   vertical sin pestañas ni acordeones; la resuelve la re-medición).
+
+**THE TRIBE — Bloque B: cobro 100% a Marc sin Stripe de agente, extras
+gratuitos incluidos y checklist de preparación (migración `0036`)**
+
+- **`0036_the_tribe_cobro_marc_incluidos_y_checklist.sql`** aplicada en BD
+  (replay-safe: `DROP FUNCTION IF EXISTS` + `CREATE FUNCTION` en
+  `private.lineas_propuesta`). Añade
+  `config_plataforma.exigir_stripe_agencia boolean NOT NULL DEFAULT false`,
+  pone la tasa de plataforma a 0 (`tasa_reserva`, `pct_tasa_reserva` y
+  `pct_comision_extras`) y crea `extras.es_gratuito` con CHECK de precio 0,
+  `barco_incluidos` y `reserva_checklist_items`.
+- **`private.lineas_propuesta(uuid)`** con `search_path = ''` y todas las
+  referencias calificadas `public.*` (corrige el `42P01` vivo con
+  `search_path=''`). Con `exigir_stripe_agencia=false`: la `tarifa_agencia` y
+  los extras prepago se cobran en la cuenta del armador y la línea
+  `tasa_plataforma` se omite si el importe es 0. Verificado por SQL en
+  transacción con rollback: propuesta fresca → solo línea `barco` 420 €
+  (30 %) con cobrador Marc (`e24a8766-6758-4f12-89ef-647c95e5e151`) y sin
+  tasa; con margen simulado de 200 €, la `tarifa_agencia` va también 100 %
+  a Marc. `desglose_propuesta` hereda el ajuste y `/api/stripe/cobrar`
+  agrupa por `empresa_cobradora_id`, así que solo se crea el grupo de Marc.
+- **Interruptor en Admin**: `exigirStripeAgencia` conectado en schema Zod,
+  upsert de `actualizarConfigPlataforma` (`app/actions/admin.ts`) y UI de
+  `PanelAdmin` con ancla `exigir-stripe-agencia`. En `/dashboard/config`
+  el bloque Stripe solo se oculta a la agencia pura con el interruptor
+  apagado (el armador lo ve siempre) y `ContactoComercial` oculta
+  Meta/Resend para `nivelAgente==='simple'`.
+- **Extras gratuitos en tres capas**: BD (`extras.es_gratuito` +
+  CHECK precio 0), acción/Zod en `app/actions/extras.ts` (`gratuito`
+  fuerza `price=0`) y UI en `/dashboard/extras` (badge «Incluido · 0 €»,
+  precio deshabilitado, ancla `extra-gratuito`).
+- **`barco_incluidos`** (barco + extra gratuito, UNIQUE por pareja):
+  selector múltiple en Flota (`app/dashboard/boats/page.tsx`, ancla
+  `incluidos-barco`); los extras activos gratuitos se cargan con el barco
+  y se guardan al crear/editar vía `guardarIncluidosBarco`.
+- **`reserva_checklist_items`** (reserva, origen
+  `incluido_barco|extra_reserva`, snapshot del nombre del extra, único por
+  `(reserva_id, origen, extra_id)`, `completado_por`/`completado_el`): la
+  función `private.sincronizar_checklist_reserva` + triggers en
+  `lineas_reserva`, `barco_incluidos` y `reservas` la mantienen al día con
+  backfill aplicado. RLS vía `private.reserva_accesible` más membresía de
+  barco/plataforma/agencia. Conteos vivos al verificar: extras gratuitos
+  0, incluidos 0, ítems de checklist 0; las reservas prepago sin detalle
+  por extra quedan cubiertos por los incluidos de barco y por los extras
+  añadidos después a `lineas_reserva`.
+- **Acciones** `app/actions/checklist.ts` (Zod + membresía):
+  `guardarIncluidosBarco({ barcoId, extraIds })` y
+  `marcarChecklist({ itemId, completado })` (pone/limpia completer y hora).
+- **UI**: `ChecklistReserva`
+  (`app/dashboard/components/ChecklistReserva.tsx`) montado en la Vista
+  Capitán, en la nueva pestaña «Preparación» del detalle de Reservas y con
+  columna «Preparación» en `ResumenDashboard`. Portal del cliente: tipo
+  `PortalIncluido={nombre}`, carga server en `app/client/[id]/page.tsx` y
+  badges «Incluido de serie en tu barco · sin coste» en `PortalCliente.tsx`
+  sin exigir Stripe de agencia.
+- **Tutoriales** (`utils/tutoriales-seccion.ts`, ES/EN): pasos
+  `checklist-inicio`, `incluidos-barco`, `checklist-reserva`,
+  `checklist-capitan`, `exigir-stripe-agencia`, guía nueva de
+  `/dashboard/extras` (`cabecera-seccion`, `mis-extras`, `extra-gratuito`)
+  y texto de `stripe-config` actualizado a 0036; anclas en
+  `/dashboard/extras` (`nuevo-extra`, `mis-extras`).
+- **Tipos** regenerados a mano en `utils/database.types.ts` (44 tablas,
+  9 enums, 76 relaciones) incluyendo `extras.es_gratuito`,
+  `config_plataforma.exigir_stripe_agencia`, `barco_incluidos` y
+  `reserva_checklist_items` con sus relaciones. Acuerdo único Marc → IMA
+  Club confirmado vivo: `pct_comision=20.00`,
+  `base_comisionable=barco_capitan_combustible_iva`,
+  `flota_completa=true` y los 8 barcos de Marc.
+- **Verificación de cierre**: puerta completa verde `TSC_EXIT=0 /
+  ESLINT_EXIT=0 / BUILD_EXIT=0` (2026-12-15, 18:53–18:54). Corregidos los
+  2 avisos ESLint del bloque: `react-hooks/set-state-in-effect` en
+  `app/dashboard/boats/page.tsx` (carga de incluidos envuelta en función
+  `async` dentro del efecto, mismo patrón que `fetchBoats`) y
+  `react-hooks/exhaustive-deps` en `app/dashboard/config/page.tsx`
+  (`[router, supabase.auth]` → `[router, supabase]`, cliente memoizado
+  estable).
 
 ### 6.3 Módulos en progreso (WIP)
 

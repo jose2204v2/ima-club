@@ -757,6 +757,8 @@ export type ContactoAgenciaActual = {
   metaPhoneNumberId: string | null;
   metaTemplateBienvenida: string | null;
   /** ¿Hay token guardado? El secreto nunca viaja al navegador. */
+  /** THE TRIBE 0036: `simple` oculta Meta/Resend en Configuración. */
+  nivelAgente: 'vip' | 'simple';
   tieneMetaToken: boolean;
   /** El token guardado no se pudo descifrar (clave de cifrado rotada). */
   tokenIlegibleMeta: boolean;
@@ -823,6 +825,7 @@ export async function obtenerContactoAgencia(): Promise<ResultadoAccion<Contacto
     data: {
       empresaId: empresa.empresaId,
       empresaNombre: data?.nombre ?? empresa.empresaNombre,
+      nivelAgente: empresa.nivelAgente === 'vip' ? 'vip' : 'simple',
       whatsappComercial: data?.whatsapp_comercial ?? null,
       plantillaBienvenida: data?.plantilla_bienvenida_lead ?? null,
       metaPhoneNumberId: data?.meta_phone_number_id ?? null,

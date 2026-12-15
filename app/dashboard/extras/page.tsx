@@ -25,9 +25,19 @@ type Formulario = {
   descripcion: string;
   precio: string;
   activo: boolean;
+  // THE TRIBE 0036: extra gratuito («incluido»): precio forzado a 0 €.
+  gratuito: boolean;
 };
 
-const FORM_VACIO: Formulario = { nombre: "", descripcion: "", precio: "", activo: true };
+const variables_extra_default = {
+  nombre: "",
+  descripcion: "",
+  precio: "",
+  activo: true,
+  gratuito: false,
+};
+
+const FORM_VACIO: Formulario = variables_extra_default;
 
 export default function ExtrasPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -106,6 +116,7 @@ export default function ExtrasPage() {
       descripcion: extra.description ?? "",
       precio: String(extra.price ?? ""),
       activo: extra.is_active !== false,
+      gratuito: extra.es_gratuito === true,
     });
     setModalAbierto(true);
   };
@@ -117,8 +128,9 @@ export default function ExtrasPage() {
     const datos = {
       nombre: form.nombre,
       descripcion: form.descripcion,
-      precio: Number(form.precio.replace(",", ".")),
+      precio: form.gratuito ? 0 : Number(form.precio.replace(",", ".")),
       activo: form.activo,
+      gratuito: form.gratuito,
     };
 
     const resultado = editando
@@ -145,6 +157,7 @@ export default function ExtrasPage() {
       descripcion: extra.description ?? "",
       precio: Number(extra.price),
       activo: extra.is_active === false,
+      gratuito: extra.es_gratuito === true,
     });
     setProcesando(null);
 
@@ -181,7 +194,7 @@ export default function ExtrasPage() {
         icono={Gift}
         acciones={
           puedePublicar ? (
-            <button type="button" onClick={abrirCrear} className="btn-lux">
+            <button type="button" data-seccion-tour="nuevo-extra" onClick={abrirCrear} className="btn-lux">
               <Plus size={18} /> Publicar extra
             </button>
           ) : undefined
@@ -209,7 +222,7 @@ export default function ExtrasPage() {
         </div>
       )}
 
-      <section className="space-y-3">
+      <section data-seccion-tour="mis-extras" className="space-y-3">
         <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider">
           Mis extras ({propios.length})
         </h2>
@@ -248,6 +261,11 @@ export default function ExtrasPage() {
                 </p>
                 <p className="text-emerald-400 font-bold flex items-center gap-1">
                   <Tag size={14} /> {formatearEuros(extra.price)}
+                  {extra.es_gratuito ? (
+                    <span className="ml-2 rounded-full border border-lux-champagne/40 bg-lux-champagne/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-lux-champagne">
+                      Incluido · 0 €
+                    </span>
+                  ) : null}
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <button
@@ -340,14 +358,38 @@ export default function ExtrasPage() {
             />
             <input
               type="number"
-              required
+              required={!form.gratuito}
+              disabled={form.gratuito}
               min="0"
               step="0.01"
               placeholder="Precio (€)"
-              value={form.precio}
+              value={form.gratuito ? "0" : form.precio}
               onChange={(e) => setForm((prev) => ({ ...prev, precio: e.target.value }))}
-              className="w-full bg-[#0b1120] text-white px-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500"
+              className="w-full bg-[#0b1120] text-white px-3 py-2 rounded-lg text-sm border border-white/10 outline-none focus:border-blue-500 disabled:opacity-50"
             />
+            {/* THE TRIBE 0036: selector gratuito («incluido») */}
+            <div data-seccion-tour="extra-gratuito" className="rounded-xl border border-lux-champagne/30 bg-lux-champagne/5 p-3">
+              <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-lux-champagne">
+                <input
+                  type="checkbox"
+                  checked={form.gratuito}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      gratuito: e.target.checked,
+                      precio: e.target.checked ? "0" : "",
+                    }))
+                  }
+                  className="h-4 w-4 accent-amber-500"
+                />
+                Extra gratuito · incluido de serie (0 €)
+              </label>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+                No se cobra al cliente. Marca por barco qué gratuitos van incluidos de serie
+                en <strong>Barcos → Inclusiones del barco</strong>; la tripulación los verifica
+                en la checklist del día anterior.
+              </p>
+            </div>
             <label className="flex items-center gap-2 text-sm text-slate-300">
               <input
                 type="checkbox"

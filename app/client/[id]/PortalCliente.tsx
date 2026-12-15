@@ -21,6 +21,7 @@ import type {
   PortalDiseno,
   PortalExperiencia,
   PortalGaleria,
+  PortalIncluido,
   PortalLinea,
   PortalPropuesta,
   PortalReserva,
@@ -60,6 +61,7 @@ export default function PortalCliente({
   asesor = null,
   fichaPdfUrl = null,
   whatsappUrl = null,
+  incluidos = [],
   diseno,
 }: {
   propuesta: PortalPropuesta;
@@ -75,6 +77,8 @@ export default function PortalCliente({
   asesor?: PortalAsesor;
   fichaPdfUrl?: string | null;
   whatsappUrl?: string | null;
+  /** Incluidos de serie del barco (0036): gratuitos, siempre a bordo. */
+  incluidos?: PortalIncluido[];
   diseno?: PortalDiseno;
 }) {
   const router = useRouter();
@@ -328,6 +332,26 @@ export default function PortalCliente({
               </div>
             ))}
           </div>
+
+          {/* THE TRIBE 0036: incluidos de serie del barco (0 €, sin cargo) */}
+          {incluidos.length > 0 ? (
+            <div className="mb-6 rounded-xl border border-emerald-300/60 bg-emerald-50 p-4">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-900">
+                <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
+                Incluido de serie en tu barco · sin coste (Included on board · 0 €)
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {incluidos.map((incluido) => (
+                  <li
+                    key={incluido.nombre}
+                    className="rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium text-emerald-900"
+                  >
+                    {incluido.nombre} · 0 €
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           <div className="mb-6 space-y-1 rounded-xl border border-slate-900/8 bg-lux-ivory p-4">
             <div className="flex justify-between text-sm text-slate-600">

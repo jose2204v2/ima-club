@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
 import { crearBarco } from "@/app/actions/registros";
+import { guardarIncluidosBarco } from "@/app/actions/checklist";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Pencil, Trash2, Ship, X, ImagePlus, Images } from "lucide-react";
@@ -11,6 +12,9 @@ import PageHeaderNautico from "../components/PageHeaderNautico";
 import { useIdioma } from "../components/IdiomaProvider";
 
 type ModalidadTarifa = "todo_incluido" | "solo_barco" | "pendiente_confirmar";
+
+// Extra gratuito del catálogo (THE TRIBE 0036): solo estos pueden ir incluidos de serie.
+type ExtraGratuito = { id: string; name: string };
 
 type Boat = {
   id: string;
@@ -54,6 +58,11 @@ export default function BoatsPage() {
   const [saving, setSaving] = useState(false);
   const [gestorBarco, setGestorBarco] = useState<Boat | null>(null);
 
+  // THE TRIBE 0036: catálogo de gratuitos + incluidos por barco.
+  const [extrasGratuitos, setExtrasGratuitos] = useState<ExtraGratuito[]>([]);
+  const [incluidosPorBarco, setIncluidosPorBarco] = useState<Record<string, string[]>>({});
+  const [incluidosSel, setIncluidosSel] = useState<string[]>([]);
+
   const supabase = useMemo(() => createClient(), []);
 
   const fetchBoats = useCallback(async () => {
@@ -67,6 +76,36 @@ export default function BoatsPage() {
     setLoading(false);
   }, [supabase]);
 
+  // THE TRIBE 0036: gratuitos activos + incluidos ya definidos por barco.
+  const fetchIncluidos = useCallback(async () => {
+    const [{ data: gratuitos }, { data: incluidos }] = await Promise.all([
+      supabase
+        .from("extras")
+        .select("id, name")
+        .eq("es_gratuito", true)
+        .eq("is_active", true)
+        .order("name", { ascending: true }),
+      supabase.from("barco_incluidos").select("barco_id, extra_id"),
+    ]);
+
+    setExtrasGratuitos((gratuitos ?? []) as ExtraGratuito[]);
+
+    const mapa: Record<string, string[]> = {};
+    for (const fila of incluidos ?? []) {
+      (mapa[fila.barco_id] ??= []).push(fila.extra_id);
+    }
+    setIncluidosPorBarco(mapa);
+  }, [supabase]);
+
+  useEffect(() => {
+    let active = true;
+    const loadIncluidos = async () => {
+      if (active) await fetchIncluidos();
+    };
+    const timer = setTimeout(loadIncluidos, 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [fetchIncluidos]);
+
   useEffect(() => {
     let active = true;
     const loadInitialData = async () => {
@@ -79,6 +118,7 @@ export default function BoatsPage() {
   const openCreateModal = () => {
     setEditingId(null);
     setNewName(""); setNewCapacity(""); setNewPrice(""); setIsActive(true); setNewModalidad("pendiente_confirmar");
+    setIncluidosSel([]);
     setIsModalOpen(true);
   };
 
@@ -93,8 +133,14 @@ export default function BoatsPage() {
         ? boat.modalidad_tarifa
         : "pendiente_confirmar"
     );
+    setIncluidosSel(incluidosPorBarco[boat.id] ?? []);
     setIsModalOpen(true);
   };
+
+  const alternarIncluido = (extraId: string) =>
+    setIncluidosSel((prev) =>
+      prev.includes(extraId) ? prev.filter((id) => id !== extraId) : [...prev, extraId]
+    );
 
   const handleSaveBoat = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,6 +164,14 @@ export default function BoatsPage() {
           toast.error("Error: " + updateError.message);
           return;
         }
+
+        // THE TRIBE 0036: guardar incluidos de serie del barco.
+        const guardado = await guardarIncluidosBarco({ barcoId: editingId, extraIds: incluidosSel });
+        if (!guardado.ok) {
+          toast.error("Barco actualizado, pero los incluidos no se guardaron: " + guardado.error);
+          return;
+        }
+
         toast.success("Barco actualizado");
       } else {
         // Alta con la empresa activa explícita (§6.4 #13): manda el selector.
@@ -133,11 +187,25 @@ export default function BoatsPage() {
           toast.error(resultado.error);
           return;
         }
+
+        // THE TRIBE 0036: incluidos elegidos en el alta (si hay alguno).
+        if (incluidosSel.length > 0) {
+          const guardado = await guardarIncluidosBarco({
+            barcoId: resultado.data.barcoId,
+            extraIds: incluidosSel,
+          });
+          if (!guardado.ok) {
+            toast.error("Barco creado, pero los incluidos no se guardaron: " + guardado.error);
+            return;
+          }
+        }
+
         toast.success("Barco creado con éxito");
       }
 
       setIsModalOpen(false);
       await fetchBoats();
+      await fetchIncluidos();
     } finally {
       setSaving(false);
     }
@@ -303,6 +371,41 @@ export default function BoatsPage() {
               <div className="flex items-center gap-2 mt-2">
                 <input type="checkbox" id="isActive" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="w-4 h-4 accent-blue-500 cursor-pointer" />
                 <label htmlFor="isActive" className="text-sm font-medium text-slate-300 cursor-pointer">{t("flota.barco-activo")}</label>
+              </div>
+
+              {/* THE TRIBE 0036: incluidos de serie de este barco (solo gratuitos) */}
+              <div data-seccion-tour="incluidos-barco" className="rounded-xl border border-lux-champagne/25 bg-lux-champagne/5 p-3">
+                <p className="text-sm font-medium text-slate-200">Incluidos de serie en este barco</p>
+                <p className="mt-1 text-xs leading-snug text-slate-400">
+                  Marca qué extras gratuitos van siempre a bordo (0 €). Saldrán en la propuesta del
+                  cliente y en la checklist de preparación del día anterior.
+                </p>
+                {extrasGratuitos.length === 0 ? (
+                  <p className="mt-2 text-xs italic text-slate-500">
+                    Aún no hay extras gratuitos en el catálogo. Créalos en «Mis extras» marcando
+                    «Es gratuito (included)».
+                  </p>
+                ) : (
+                  <div className="mt-2 space-y-1.5">
+                    {extrasGratuitos.map((extra) => (
+                      <label
+                        key={extra.id}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-sm text-slate-200"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={incluidosSel.includes(extra.id)}
+                          onChange={() => alternarIncluido(extra.id)}
+                          className="h-4 w-4 shrink-0 cursor-pointer accent-emerald-500"
+                        />
+                        <span className="min-w-0 flex-1 truncate">{extra.name}</span>
+                        <span className="rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+                          Incluido · 0 €
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="btn-lux-ghost order-2 flex-1 sm:order-1">{t("boton.cancelar")}</button>

@@ -86,6 +86,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "The table lists the next departures visible to your company (date, time slot, boat, holder if your role may see it, and status). «View all» opens Reservations.",
     ),
     paso(
+      "checklist-inicio",
+      "Preparación · día anterior (0036)",
+      "Preparation · day-before checklist (0036)",
+      "La columna «Preparación» de cada próxima salida muestra la checklist del día anterior: los extras gratuitos incluidos de serie en el barco y los extras de la reserva. La tripulación asignada marca cada ítem con su nombre y la hora; si no hay nada que preparar, la columna queda vacía.",
+      "The «Preparation» column on each upcoming departure shows the day-before checklist: the free extras included as standard on the boat plus the booking's extras. Assigned crew tick each item with their name and time; when there is nothing to prepare, the column stays empty.",
+    ),
+    paso(
       "notificaciones",
       "Avisos en tiempo real",
       "Real-time alerts",
@@ -114,6 +121,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Rate plan: all-inclusive vs boat only",
       "La modalidad se muestra al cliente en su propuesta: verde «todo incluido» (barco, capitán, combustible e IVA) o ámbar «solo barco» (combustible, capitán si aplica e IVA al 21 % aparte). «Pendiente de confirmar» no muestra aviso.",
       "The rate plan is shown to the client on their proposal: green «all-inclusive» (boat, captain, fuel & VAT) or amber «boat only» (fuel, captain if applicable & 21% VAT paid separately). «To be confirmed» shows no notice.",
+    ),
+    paso(
+      "incluidos-barco",
+      "Incluidos de serie por barco (0036)",
+      "Standard inclusions per boat (0036)",
+      "En el modal de alta/edición marcas qué extras gratuitos van siempre a bordo (0 €, «Incluido · 0 €»): salen en la propuesta del cliente y en la checklist de preparación del día anterior. Solo aparecen los extras gratuitos y activos de tu catálogo; créalos antes en «Mis extras» marcando «Es gratuito».",
+      "In the add/edit modal you tick which free extras are always on board (0 €, «Included · 0 €»): they appear on the client proposal and on the day-before preparation checklist. Only free, active catalogue extras show up; create them first in «My extras» flagged as free.",
+      '[data-seccion-tour="nuevo-barco"]',
     ),
     paso(
       "tabla-flota",
@@ -295,6 +310,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "In the detail, the QR encodes the client's public pass: the captain validates it in Operation or Captain View (scanner or pasted link) and starts check-in. Do not share the link outside the departure.",
     ),
     paso(
+      "checklist-reserva",
+      "Pestaña Preparación: checklist del día anterior (0036)",
+      "Preparation tab: day-before checklist (0036)",
+      "El detalle tiene pestaña «Preparación» con la checklist del día anterior: incluidos de serie del barco y extras añadidos en la pestaña Extras. La tripulación asignada marca cada ítem con su nombre y la hora; el registro queda aunque se cancele. Si no aparece nada, define los incluidos en Flota → Editar barco.",
+      "The detail has a «Preparation» tab with the day-before checklist: the boat's standard inclusions plus extras added in the Extras tab. Assigned crew tick each item with their name and time; the record stays even if cancelled. If nothing shows, define inclusions in Fleet → Edit boat.",
+      ['[data-tour-tab="detalle-reserva"]', '[data-tour-tab="reserva-checklist"]'],
+    ),
+    paso(
       "cancelacion-reserva",
       "Cancelaciones y reembolsos",
       "Cancellations & refunds",
@@ -395,6 +418,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "The pending balance is the only amount you see. Collect it by cash or card terminal from your card: once recorded, the reservation is marked completed and the amount leaves your pending list.",
     ),
     paso(
+      "checklist-capitan",
+      "Checklist del día anterior (0036)",
+      "Day-before checklist (0036)",
+      "En cada salida asignada ves la checklist de preparación: incluidos de serie del barco y extras de la reserva. Marca cada ítem la víspera; queda registrado con tu nombre y la hora. Solo ves las salidas donde estás asignado como tripulación.",
+      "On each assigned departure you see the preparation checklist: the boat's standard inclusions and the booking extras. Tick each item the day before; it is recorded with your name and the time. You only see departures where you are assigned crew.",
+      '[data-tour-tab="vista-lista"]',
+    ),
+    paso(
       "propinas-capitan",
       "Propinas privadas",
       "Private tips",
@@ -474,8 +505,8 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "stripe-config",
       "Cobros: Stripe, WhatsApp/Meta y Resend",
       "Collections: Stripe, WhatsApp/Meta & Resend",
-      "Conecta Stripe Express para cobrar reservas (los cargos caen directos en cada cuenta Connect). El contacto comercial guarda tu WhatsApp Directo y la API Meta WhatsApp Cloud; los emails salen por Resend con tu branding si está configurado.",
-      "Connect Stripe Express to collect reservations (charges land directly on each Connect account). Business contact stores your WhatsApp Direct and the Meta WhatsApp Cloud API; emails go out via Resend with your branding when configured.",
+      "Conecta Stripe Express para cobrar reservas (los cargos caen directos en cada cuenta Connect). THE TRIBE 0036: el armador siempre ve este bloque; la agencia pura solo lo ve si el admin exige su Stripe —si no, el onboarding se oculta y el cobro va 100% al armador—. El contacto comercial guarda tu WhatsApp Directo y la API Meta WhatsApp Cloud; los emails salen por Resend con tu branding si está configurado.",
+      "Connect Stripe Express to collect reservations (charges land directly on each Connect account). THE TRIBE 0036: owners always see this block; a pure agency only sees it when the admin requires its Stripe —otherwise onboarding is hidden and the charge goes 100% to the owner—. Business contact stores your WhatsApp Direct and the Meta WhatsApp Cloud API; emails go out via Resend with your branding when configured.",
     ),
     paso(
       "diseno-captacion",
@@ -490,6 +521,30 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Deposit percentage & policies",
       "Como armador defines el % de depósito (enganche) y los minutos de TBC en «Condiciones de Reserva y Enganche»; la política de cancelación (tramos días→%) y las franjas por puerto se editan en sus bloques. Nada de importes fijos en código.",
       "As an owner you set the deposit % (down payment) and TBC minutes in «Booking Conditions & Deposit»; the cancellation policy (day ranges→%) and per-port time slots are edited in their blocks. No hard-coded amounts anywhere.",
+    ),
+  ],
+  "/dashboard/extras": [
+    paso(
+      "cabecera-seccion",
+      "Catálogo de extras",
+      "Extras catalogue",
+      "Aquí publicas y gestionas los servicios extra de tu empresa: se suman a la reserva del cliente. El botón «Tutorial de esta sección» de la cabecera reabre esta guía cuando la necesites.",
+      "Here you publish and manage your company's extra services: they are added to the client's booking. The «Section guide» button in the header reopens this guide whenever you need it.",
+    ),
+    paso(
+      "mis-extras",
+      "Mis extras y catálogo global",
+      "My extras & global catalogue",
+      "Tus extras aparecen con estado activo/inactivo y precio; el catálogo global de la plataforma es de solo lectura. La comisión de plataforma por extra se lee de los Parámetros globales del admin, nunca está fija en el código.",
+      "Your extras appear with active/inactive status and price; the platform's global catalogue is read-only. The platform extra commission is read from the admin's Global parameters, never hard-coded.",
+    ),
+    paso(
+      "extra-gratuito",
+      "Extra gratuito · incluido (0036)",
+      "Free extra · included (0036)",
+      "Al crear o editar un extra, marca «Extra gratuito · incluido de serie (0 €)»: el precio queda en 0 € y la tarjeta muestra «Incluido · 0 €». Después, en Flota → Editar barco, elige por barco qué gratuitos van incluidos de serie; salen sin coste en la propuesta del cliente y la tripulación asignada los verifica en la checklist del día anterior.",
+      "When creating or editing an extra, tick «Free extra · included as standard (0 €)»: the price becomes 0 € and the card shows «Included · 0 €». Then, in Fleet → Edit boat, choose per boat which free extras are included as standard; they appear at no cost on the client proposal and assigned crew verify them on the day-before checklist.",
+      '[data-seccion-tour="nuevo-extra"]',
     ),
   ],
   "/dashboard/admin": [
@@ -521,6 +576,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Agreements & fixed/percentage fee",
       "«Acuerdo armador ↔ agencia» fija % y base comisionable (solo barco o todo incluido) y acceso a la flota. En Parámetros globales eliges la tasa de reserva fija (€) o porcentual (%) y quién asume Stripe: se lee en cada cobro, nunca está fijo en el código.",
       "«Owner ↔ agency agreement» sets % and commissionable base (boat only or all-inclusive) and fleet access. In Global parameters you choose the fixed (€) or percentage (%) booking fee and who bears Stripe: it is read on every charge, never hard-coded.",
+      '[data-tour-tab="admin-parametros"]',
+    ),
+    paso(
+      "exigir-stripe-agencia",
+      "Cobro 100% al armador (0036)",
+      "100% charge to the owner (0036)",
+      "En Parámetros globales, «Exigir Stripe de agencia» decide si la agencia cobra su parte en su propia cuenta Connect. Desactivado (actual): el 100% del cobro —barco, tarifa de agencia y extras— va al armador, y el onboarding Stripe de la agencia pura se oculta en Configuración; con las tasas a 0 € no hay comisión de plataforma.",
+      "In Global parameters, «Require agency Stripe» decides whether the agency collects its share into its own Connect account. Off (current): 100% of the charge —boat, agency fee and extras— goes to the owner, and pure-agency Stripe onboarding is hidden in Settings; with fees at 0 € there is no platform commission.",
       '[data-tour-tab="admin-parametros"]',
     ),
     paso(

@@ -127,6 +127,8 @@ const configPlataformaSchema = z.object({
     .min(0, 'El porcentaje de la tasa no puede ser negativo')
     .max(100, 'El porcentaje de la tasa no puede superar el 100 %')
     .default(0),
+  // THE TRIBE 0036: si es false, la tarifa/extras van 100% al armador (Marc).
+  exigirStripeAgencia: z.boolean().default(false),
 });
 
 export type NuevaEmpresaInput = z.input<typeof empresaSchema>;
@@ -396,6 +398,7 @@ export async function actualizarConfigPlataforma(
       quien_asume_stripe: parsed.data.quienAsumeStripe,
       tipo_tasa_reserva: parsed.data.tipoTasaReserva,
       pct_tasa_reserva: parsed.data.pctTasaReserva,
+      exigir_stripe_agencia: parsed.data.exigirStripeAgencia,
     },
     { onConflict: 'id' }
   );

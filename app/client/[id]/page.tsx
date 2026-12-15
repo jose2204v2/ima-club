@@ -11,6 +11,7 @@ import type {
   PortalExperiencia,
   PortalDiseno,
   PortalGaleria,
+  PortalIncluido,
   PortalLinea,
   PortalPropuesta,
   PortalReserva,
@@ -172,6 +173,10 @@ export default async function ClientPortalPage({
     p_propuesta_id: propuestaId,
   });
 
+  // THE TRIBE 0036: incluidos de serie del barco (gratuitos, 0 €). Son datos
+  // públicos del charter: se listan siempre, haya o no Stripe de agencia.
+  const incluidos: PortalIncluido[] = await cargarIncluidosBarco(admin, propuesta.barco_id);
+
   const lineas: PortalLinea[] = (desglose ?? []).map((linea) => ({
     tipo: linea.tipo,
     concepto: linea.concepto,
@@ -258,6 +263,7 @@ export default async function ClientPortalPage({
       asesor={asesor}
       fichaPdfUrl={fichaPdfUrl}
       whatsappUrl={whatsappUrl}
+      incluidos={incluidos}
       diseno={diseno}
     />
   );
@@ -313,6 +319,31 @@ async function cargarAsesorPropuesta(
     nombre: nombre || perfil?.email || 'tu asesor',
     avatarUrl: perfil?.avatar_url ?? null,
   };
+}
+
+/**
+ * Incluidos de serie del barco (`barco_incluidos` → `extras` gratuitos).
+ * Solo nombre: nunca importe ni proveedor (datos públicos del charter).
+ */
+async function cargarIncluidosBarco(
+  admin: ReturnType<typeof createAdminClient>,
+  barcoId: string | null
+): Promise<PortalIncluido[]> {
+  if (!barcoId) return [];
+
+  const { data } = await admin
+    .from('barco_incluidos')
+    .select('extras (name)')
+    .eq('barco_id', barcoId)
+    .order('created_at', { ascending: true });
+
+  if (!data) return [];
+
+  return data.flatMap((fila) => {
+    const extra = fila.extras as { name?: string } | null;
+    const nombre = extra?.name?.trim();
+    return nombre ? [{ nombre }] : [];
+  });
 }
 
 /** Normaliza el jsonb `barcos.experiencias` a las tarjetas del portal. */

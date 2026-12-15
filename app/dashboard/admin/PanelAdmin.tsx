@@ -83,6 +83,8 @@ export type ConfigAdmin = {
   /** `fijo` (importe en €) o `porcentaje` (sobre precio del barco + margen). */
   tipoTasaReserva: string;
   pctTasaReserva: number;
+  /** THE TRIBE 0036: false = cobro 100% al armador (Marc); true = exigir Stripe de agencia. */
+  exigirStripeAgencia?: boolean;
   razonSocial?: string;
   nifCif?: string;
   domicilioFiscal?: string;
@@ -262,6 +264,9 @@ export default function PanelAdmin({
   const [pctTasa, setPctTasa] = useState(String(config.pctTasaReserva));
   const [pctExtras, setPctExtras] = useState(String(config.pctComisionExtras));
   const [quienAsume, setQuienAsume] = useState(config.quienAsumeStripe);
+  const [exigirStripeAgencia, setExigirStripeAgencia] = useState(
+    config.exigirStripeAgencia ?? false
+  );
   const [legal, setLegal] = useState({
     razonSocial: config.razonSocial ?? '',
     nifCif: config.nifCif ?? '',
@@ -398,6 +403,7 @@ export default function PanelAdmin({
       quienAsumeStripe: quienAsume as (typeof QUIEN_ASUME_STRIPE)[number]['valor'],
       tipoTasaReserva: tipoTasa as (typeof TIPOS_TASA_RESERVA)[number]['valor'],
       pctTasaReserva: Number(pctTasa),
+      exigirStripeAgencia,
     });
 
     setGuardando(false);
@@ -1076,6 +1082,24 @@ export default function PanelAdmin({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div data-seccion-tour="exigir-stripe-agencia">
+              <span className={LABEL}>Cobro THE TRIBE (0036)</span>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-900/10 bg-white px-3 py-2.5 text-xs font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={exigirStripeAgencia}
+                  onChange={(e) => setExigirStripeAgencia(e.target.checked)}
+                  className="h-4 w-4 accent-sky-600"
+                />
+                Exigir Stripe de agencia
+              </label>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                Desactivado (actual): el 100% del cobro va al armador (Marc), impuestos incluidos, y
+                el onboarding Stripe de la agencia es opcional. Con las tasas a 0 € no hay comisión de
+                plataforma.
+              </p>
             </div>
 
             <button type="submit" disabled={guardando} className={`${BOTON_PRIMARIO} w-full`}>

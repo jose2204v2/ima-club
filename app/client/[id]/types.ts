@@ -38,6 +38,11 @@ export type PortalTbc = {
   expiraEl: string | null;
 } | null;
 
+/** Extra gratuito incluido de serie en el barco (`barco_incluidos`, 0036). */
+export type PortalIncluido = {
+  nombre: string;
+};
+
 export type PortalReserva = {
   id: string;
   estado: string;

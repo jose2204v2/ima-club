@@ -34,6 +34,11 @@ export default function ConfigPage() {
   // THE TRIBE: el agente simple no ve los bloques premium (diseño de
   // captación white-label, tema del panel ni credenciales por empresa).
   const [esAgenteSimple, setEsAgenteSimple] = useState(false);
+  // THE TRIBE 0036: false = Stripe de agencia opcional (cobro 100% a Marc).
+  const [exigirStripeAgencia, setExigirStripeAgencia] = useState<boolean | null>(null);
+  // THE TRIBE 0036: el armador cobra su Stripe siempre; solo se oculta el
+  // onboarding a la agencia pura cuando exigir_stripe_agencia = false.
+  const [esAgenciaPura, setEsAgenciaPura] = useState(false);
 
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -50,12 +55,25 @@ export default function ConfigPage() {
         setEsAgenteSimple(
           Boolean(activa?.tipos.includes("agencia") && activa.nivelAgente === "simple")
         );
+        setEsAgenciaPura(
+          Boolean(
+            activa?.tipos.includes("agencia") && !activa.tipos.includes("armador")
+          )
+        );
+        const { data: cfg } = await supabase
+          .from("config_plataforma")
+          .select("exigir_stripe_agencia")
+          .eq("id", 1)
+          .maybeSingle();
+        setExigirStripeAgencia(Boolean(cfg?.exigir_stripe_agencia ?? false));
       } catch {
         setEsAgenteSimple(false);
+        setEsAgenciaPura(false);
+        setExigirStripeAgencia(false);
       }
     };
     getUser();
-  }, [router, supabase.auth]);
+  }, [router, supabase]);
 
   useEffect(() => {
     if (!user) return;
@@ -242,7 +260,9 @@ export default function ConfigPage() {
 
       <ConfigArmador />
 
-      {/* Stripe Connect */}
+      {/* Stripe Connect: THE TRIBE 0036 — si no se exige el Stripe de la
+          agencia, su cobro va 100% al armador y se oculta el onboarding. */}
+      {exigirStripeAgencia !== false || !esAgenciaPura ? (
       <div data-seccion-tour="stripe-config" className="surface lux-elevated rounded-2xl overflow-hidden">
         <div className="p-5 md:p-6 border-b border-slate-900/8 flex items-start justify-between gap-4">
           <div>
@@ -336,6 +356,7 @@ export default function ConfigPage() {
           )}
         </div>
       </div>
+      ) : null}
 
       <PoliticaCancelacion />
 

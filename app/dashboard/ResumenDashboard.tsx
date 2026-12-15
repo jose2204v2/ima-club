@@ -23,6 +23,7 @@ import {
   StaggerItem,
   type FormatoNumero,
 } from "./components/MotionPrimitives";
+import ChecklistReserva from "./components/ChecklistReserva";
 
 /**
  * Resumen del dashboard adaptado a la empresa activa y al puesto (v3 §3.2–§3.3).
@@ -301,13 +302,14 @@ export default function ResumenDashboard({
                 <th className="px-3 py-2.5 font-semibold">Barco</th>
                 <th className="px-3 py-2.5 font-semibold">Franja</th>
                 <th className="px-3 py-2.5 text-right font-semibold">Estado</th>
+                <th className="px-3 py-2.5 font-semibold">Preparación</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-900/6">
               {salidas.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={mostrarTitular ? 5 : 4}
+                    colSpan={mostrarTitular ? 6 : 5}
                     className="px-6 py-10 text-center text-sm text-slate-500"
                   >
                     No hay salidas próximas.
@@ -333,6 +335,10 @@ export default function ResumenDashboard({
                       <span className={`lux-pill ${colorEstado(salida.estado)}`}>
                         {salida.estado.replace("_", " ")}
                       </span>
+                    </td>
+                    {/* THE TRIBE 0036: checklist del día anterior (se oculta si no hay ítems) */}
+                    <td className="px-3 py-3 align-top whitespace-nowrap">
+                      <ChecklistReserva reservaId={salida.id} tourId="checklist-inicio" />
                     </td>
                   </tr>
                 ))

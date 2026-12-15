@@ -42,6 +42,8 @@ const CAMPO =
   "min-h-11 w-full rounded-xl border border-slate-900/12 bg-white px-3 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20";
 
 export default function ContactoComercial() {
+  // THE TRIBE 0036: el agente simple no ve Meta/Resend (solo WhatsApp + plantilla).
+  const [esAgenteSimple, setEsAgenteSimple] = useState(false);
   const [puedeGestionar, setPuedeGestionar] = useState(false);
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [empresaNombre, setEmpresaNombre] = useState("");
@@ -84,6 +86,7 @@ export default function ContactoComercial() {
     }
 
     const datos = resultado.data;
+    setEsAgenteSimple(Boolean(datos.nivelAgente === "simple"));
     setPuedeGestionar(true);
     setEmpresaId(datos.empresaId);
     setEmpresaNombre(datos.empresaNombre);
@@ -246,7 +249,8 @@ export default function ContactoComercial() {
           </p>
         </div>
 
-        {/* META WHATSAPP CLOUD API (Bloque 3) */}
+        {/* META WHATSAPP CLOUD API (Bloque 3) — oculto a agentes simples */}
+        {!esAgenteSimple && (
         <div className="rounded-xl border border-slate-900/10 bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
@@ -356,7 +360,9 @@ export default function ContactoComercial() {
           </div>
         </div>
 
-        {/* CORREO TRANSACCIONAL (RESEND) — Fase 10 */}
+        )}
+        {/* CORREO TRANSACCIONAL (RESEND) — Fase 10 — oculto a agentes simples */}
+        {!esAgenteSimple && (
         <div className="rounded-xl border border-slate-900/10 bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
@@ -459,6 +465,7 @@ export default function ContactoComercial() {
           </div>
         </div>
 
+        )}
         {error ? (
           <p
             role="alert"

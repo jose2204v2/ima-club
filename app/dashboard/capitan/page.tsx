@@ -31,6 +31,7 @@ import CheckInModal from "@/app/dashboard/components/CheckInModal";
 import ReportarIncidenciaModal from "@/app/dashboard/components/ReportarIncidenciaModal";
 import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
 import PageHeaderNautico from "@/app/dashboard/components/PageHeaderNautico";
+import ChecklistReserva from "@/app/dashboard/components/ChecklistReserva";
 import { useIdioma } from "@/app/dashboard/components/IdiomaProvider";
 import ItinerarioCalendar, {
   ToggleVistaItinerario,
@@ -450,6 +451,9 @@ export default function CapitanPage() {
                   <p className="text-white mt-0.5">{salida.extras ?? t("operacion.sin-extras")}</p>
                 </div>
               </div>
+
+              {/* THE TRIBE 0036: preparación del día anterior (solo tripulación asignada) */}
+              <ChecklistReserva reservaId={salida.reserva_id} oscura tourId="checklist-capitan" />
 
               <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-lg p-3 flex items-center justify-between">
                 <span className="text-xs text-slate-300">{t("comando.pendiente-cobro")}</span>

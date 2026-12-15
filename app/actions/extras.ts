@@ -21,15 +21,22 @@ const uuidSchema = z
     'Identificador de extra inválido'
   );
 
-const extraSchema = z.object({
-  nombre: z.string().trim().min(2, 'El nombre del extra es obligatorio').max(80),
-  descripcion: z.string().trim().max(300).optional(),
-  precio: z
-    .number()
-    .min(0, 'El precio no puede ser negativo')
-    .max(100_000, 'Precio fuera de rango'),
-  activo: z.boolean(),
-});
+const extraSchema = z
+  .object({
+    nombre: z.string().trim().min(2, 'El nombre del extra es obligatorio').max(80),
+    descripcion: z.string().trim().max(300).optional(),
+    precio: z
+      .number()
+      .min(0, 'El precio no puede ser negativo')
+      .max(100_000, 'Precio fuera de rango'),
+    activo: z.boolean(),
+    // THE TRIBE 0036: extra gratuito («incluido»): precio forzado a 0.
+    gratuito: z.boolean().optional().default(false),
+  })
+  .refine((datos) => !datos.gratuito || datos.precio === 0, {
+    message: 'Un extra gratuito («incluido») debe tener precio 0 €.',
+    path: ['precio'],
+  });
 
 const crearSchema = extraSchema;
 const actualizarSchema = extraSchema.extend({ extraId: uuidSchema });
@@ -71,14 +78,15 @@ export async function crearExtra(
   }
 
   const supabase = await createClient();
-  const { nombre, descripcion, precio, activo } = parsed.data;
+  const { nombre, descripcion, precio, activo, gratuito } = parsed.data;
 
   const { data, error } = await supabase
     .from('extras')
     .insert({
       name: nombre,
       description: descripcion && descripcion !== '' ? descripcion : null,
-      price: precio,
+      price: gratuito ? 0 : precio,
+      es_gratuito: gratuito,
       is_active: activo,
       empresa_proveedora_id: empresa.empresaId,
     })
@@ -131,7 +139,7 @@ export async function actualizarExtra(
   const parsed = actualizarSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
 
-  const { extraId, nombre, descripcion, precio, activo } = parsed.data;
+  const { extraId, nombre, descripcion, precio, activo, gratuito } = parsed.data;
   const { error, supabase } = await extraPropio(extraId);
   if (error || !supabase) return { ok: false, error: error ?? 'Error inesperado.' };
 
@@ -140,7 +148,8 @@ export async function actualizarExtra(
     .update({
       name: nombre,
       description: descripcion && descripcion !== '' ? descripcion : null,
-      price: precio,
+      price: gratuito ? 0 : precio,
+      es_gratuito: gratuito,
       is_active: activo,
     })
     .eq('id', extraId);

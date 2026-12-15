@@ -71,6 +71,106 @@ export type Database = {
           },
         ]
       }
+      barco_incluidos: {
+        Row: {
+          id: string
+          barco_id: string
+          extra_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          barco_id: string
+          extra_id: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          barco_id?: string
+          extra_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "barco_incluidos_barco_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barco_incluidos_extra_id_fkey"
+            columns: ["extra_id"]
+            isOneToOne: false
+            referencedRelation: "extras"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reserva_checklist_items: {
+        Row: {
+          id: string
+          reserva_id: string
+          origen: string
+          extra_id: string | null
+          nombre_snapshot: string
+          completado: boolean
+          completado_por: string | null
+          completado_el: string | null
+          orden: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          reserva_id: string
+          origen: string
+          extra_id?: string | null
+          nombre_snapshot: string
+          completado?: boolean
+          completado_por?: string | null
+          completado_el?: string | null
+          orden?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          reserva_id?: string
+          origen?: string
+          extra_id?: string | null
+          nombre_snapshot?: string
+          completado?: boolean
+          completado_por?: string | null
+          completado_el?: string | null
+          orden?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+        {
+          foreignKeyName: "reserva_checklist_items_completado_por_fkey"
+          columns: ["completado_por"]
+          isOneToOne: false
+          referencedRelation: "usuarios"
+          referencedColumns: ["id"]
+        },
+        {
+          foreignKeyName: "reserva_checklist_items_extra_id_fkey"
+          columns: ["extra_id"]
+          isOneToOne: false
+          referencedRelation: "extras"
+          referencedColumns: ["id"]
+        },
+        {
+          foreignKeyName: "reserva_checklist_items_reserva_id_fkey"
+          columns: ["reserva_id"]
+          isOneToOne: false
+          referencedRelation: "reservas"
+          referencedColumns: ["id"]
+        },
+      ]
+      }
       asignaciones: {
         Row: {
           id: string
@@ -488,6 +588,7 @@ export type Database = {
           quien_asume_stripe: string | null
           tipo_tasa_reserva: string
           pct_tasa_reserva: number
+          exigir_stripe_agencia: boolean
           razon_social: string | null
           nif_cif: string | null
           domicilio_fiscal: string | null
@@ -506,6 +607,7 @@ export type Database = {
           quien_asume_stripe?: string | null
           tipo_tasa_reserva?: string
           pct_tasa_reserva?: number
+          exigir_stripe_agencia?: boolean
           razon_social?: string | null
           nif_cif?: string | null
           domicilio_fiscal?: string | null
@@ -524,6 +626,7 @@ export type Database = {
           quien_asume_stripe?: string | null
           tipo_tasa_reserva?: string
           pct_tasa_reserva?: number
+          exigir_stripe_agencia?: boolean
           razon_social?: string | null
           nif_cif?: string | null
           domicilio_fiscal?: string | null
@@ -862,6 +965,7 @@ export type Database = {
           description: string | null
           price: number
           is_active: boolean | null
+          es_gratuito: boolean
           created_at: string | null
           empresa_proveedora_id: string | null
         }
@@ -871,6 +975,7 @@ export type Database = {
           description?: string | null
           price?: number
           is_active?: boolean | null
+          es_gratuito?: boolean
           created_at?: string | null
           empresa_proveedora_id?: string | null
         }
@@ -880,6 +985,7 @@ export type Database = {
           description?: string | null
           price?: number
           is_active?: boolean | null
+          es_gratuito?: boolean
           created_at?: string | null
           empresa_proveedora_id?: string | null
         }

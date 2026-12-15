@@ -7,7 +7,7 @@ import Image from "next/image";
 import { toast } from "sonner"; 
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  Eye, CreditCard, Banknote, Users, ClipboardList, Gift, 
+  Eye, CreditCard, Banknote, Users, ClipboardList, ClipboardCheck, Gift, 
   FileText, AlertTriangle, Coins, Plus, Check, Trash2, 
   X, QrCode, Printer, PenTool, CheckCircle2, Anchor,
   CalendarCheck,
@@ -27,6 +27,7 @@ import ItinerarioCalendar, {
 } from "../components/ItinerarioCalendar";
 import { horasDeClaveFranja } from "@/utils/operacion";
 import HistorialMovimientos from "../components/HistorialMovimientos";
+import ChecklistReserva from "../components/ChecklistReserva";
 import { useIdioma } from "../components/IdiomaProvider";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -44,7 +45,7 @@ type Contract = Row<"contratos">;
 type Incident = Row<"incidencias">;
 type Tip = Row<"propinas">;
 
-type TabId = "pasajeros" | "tareas" | "extras" | "contrato" | "incidencias" | "propinas" | "cancelacion";
+type TabId = "pasajeros" | "tareas" | "extras" | "checklist" | "contrato" | "incidencias" | "propinas" | "cancelacion";
 
 const container = {
   hidden: { opacity: 0 },
@@ -389,6 +390,7 @@ export default function ReservationsPage() {
     { id: "pasajeros", label: "Pasajeros", icon: Users },
     { id: "tareas", label: "Tareas", icon: ClipboardList },
     { id: "extras", label: "Extras", icon: Gift },
+    { id: "checklist", label: "Preparación", icon: ClipboardCheck },
     { id: "contrato", label: "Contrato", icon: FileText },
     { id: "incidencias", label: "Incidencias", icon: AlertTriangle },
     { id: "propinas", label: "Propinas", icon: Coins },
@@ -620,6 +622,21 @@ export default function ReservationsPage() {
                           ))}
                         </div>
                       </div>
+                    </div>
+                  )}
+
+                  {activeTab === "checklist" && (
+                    <div className="space-y-3">
+                      <p className="text-xs text-slate-400 leading-snug">
+                        Checklist del día anterior: incluidos de serie del barco y extras de la reserva
+                        (añádelos en la pestaña Extras). La tripulación asignada marca cada ítem con su
+                        nombre y la hora; queda registrado aunque la reserva se cancele.
+                      </p>
+                      <ChecklistReserva reservaId={selectedRes.id} oscura tourId="checklist-reserva" />
+                      <p className="text-xs text-slate-500 italic">
+                        Si no aparece nada: el barco aún no tiene incluidos definidos o la reserva no
+                        tiene extras. Define los incluidos en Flota → Editar barco.
+                      </p>
                     </div>
                   )}
 

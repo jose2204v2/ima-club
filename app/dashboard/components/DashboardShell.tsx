@@ -421,9 +421,9 @@ function DashboardShellInterno({
       </aside>
 
       {/* CONTENIDO PRINCIPAL */}
-      <main className="relative flex w-full flex-1 flex-col overflow-hidden">
-        <header className="glass-lux relative z-40 flex h-16 shrink-0 items-center justify-between border-b border-slate-900/8 px-4 md:px-8">
-          <div className="flex min-w-0 items-center gap-3">
+      <main className="relative flex w-full min-w-0 flex-1 flex-col overflow-x-clip overflow-y-visible">
+        <header className="glass-lux relative z-40 flex h-16 shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-slate-900/8 px-4 md:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(true)}
               data-tour="menu-movil"
@@ -465,7 +465,7 @@ function DashboardShellInterno({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 md:gap-3">
             {/* Guía interactiva: acceso directo permanente (Fase 5 fix) */}
             <button
               type="button"
@@ -566,7 +566,7 @@ function DashboardShellInterno({
             (`PageTransition`), así que aquí no se duplica la animación. */}
         <div
           data-tour="contenido"
-          className="lux-legacy custom-scrollbar relative flex-1 overflow-y-auto p-4 md:p-8"
+          className="lux-legacy custom-scrollbar relative min-w-0 flex-1 overflow-x-clip overflow-y-auto p-4 md:p-8"
         >
           {children}
         </div>

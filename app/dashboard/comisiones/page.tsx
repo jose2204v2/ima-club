@@ -535,7 +535,7 @@ export default function ComisionesPage() {
             const armadorActivo = bloque.ownerId === empresaActivaId;
 
             return (
-              <section key={bloque.ownerId} data-seccion-tour="cuentas-comisiones" className="card-luxury overflow-hidden rounded-2xl">
+              <section key={bloque.ownerId} data-seccion-tour="cuentas-comisiones" className="card-luxury min-w-0 overflow-x-clip rounded-2xl">
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/8 bg-lux-ivory/70 px-4 py-4 md:px-5">
                   <div className="flex items-center gap-3">
                     <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-lux-navy to-lux-sea font-display text-lg font-semibold text-white">

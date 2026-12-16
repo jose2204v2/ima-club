@@ -10,6 +10,7 @@ import {
   pasosDeSeccion,
   rutaTutorialDe,
 } from "@/utils/tutoriales-seccion";
+import { desplazarVerticalSuave } from "@/utils/scroll-seguro";
 
 /**
  * Tutorial detallado por sección (Fase 14): replica la mecánica estricta de
@@ -169,7 +170,10 @@ export default function TutorialSeccionModal() {
     // Si el paso abre otra vista, se pulsa ahora; el objetivo se re-mide a
     // los 250 ms (y en reintentos suaves) una vez renderizada la sub-sección.
     prepararObjetivo();
-    buscarObjetivo(actual.objetivo)?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+    // Solo scroll vertical (contenedor de contenido o window): jamás el
+    // scroll nativo con alineación inline, que desplazaría ancestros `overflow-x-auto`.
+    const objetivo = buscarObjetivo(actual.objetivo);
+    if (objetivo) desplazarVerticalSuave(objetivo);
     const retrasos = [0, 250, 450, 900, 1500];
     const temporizadores = retrasos.map((retraso, indice) =>
       window.setTimeout(() => intentarMedir(indice === retrasos.length - 1), retraso),
@@ -287,9 +291,9 @@ export default function TutorialSeccionModal() {
         aria-live="polite"
         aria-label={etiquetaSeccion}
         style={posicion.estilo}
-        className={`pointer-events-auto fixed animate-scale-in overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-[0_34px_70px_-30px_rgba(7,26,47,0.65)] ${
+        className={`pointer-events-auto fixed animate-scale-in overflow-x-clip rounded-2xl border border-slate-900/10 bg-white shadow-[0_34px_70px_-30px_rgba(7,26,47,0.65)] ${
           posicion.centrada
-            ? "left-1/2 top-1/2 max-h-[calc(100vh-2rem)] w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto custom-scrollbar"
+            ? "left-1/2 top-1/2 max-h-[calc(100vh-2rem)] w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-visible overflow-y-auto custom-scrollbar"
             : ""
         }`}
       >

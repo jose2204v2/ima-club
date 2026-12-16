@@ -188,7 +188,7 @@ export function ToggleVistaItinerario({
       aria-label="Vista del itinerario"
       data-tour={tourId}
       data-seccion-tour="toggle-vista"
-      className="inline-flex items-center gap-1 rounded-full border border-slate-900/10 bg-white p-1 shadow-[var(--shadow-card)]"
+      className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-full border border-slate-900/10 bg-white p-1 shadow-[var(--shadow-card)]"
     >
       {opciones.map((opcion) => {
         const Icono = opcion.icono;
@@ -203,7 +203,7 @@ export function ToggleVistaItinerario({
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold tracking-wide transition-all duration-200 ${
               activa
                 ? "bg-gradient-to-r from-lux-sea to-lux-turquoise text-white shadow-[var(--shadow-glow-sea)]"
-                : "text-slate-500 hover:text-lux-ink"
+                : "border border-slate-300/80 bg-slate-50 text-slate-900 shadow-sm hover:border-lux-sea/50 hover:bg-white hover:text-lux-navy"
             }`}
           >
             <Icono size={14} />
@@ -374,7 +374,7 @@ export default function ItinerarioCalendar({
   const baseAncla = diaLocal(ancla ?? hoy);
 
   return (
-    <section data-tour={tourId} className="surface overflow-hidden">
+    <section data-tour={tourId} className="surface min-w-0 overflow-x-clip">
       {/* Cabecera: título, navegación y alcance Mes / Semana */}
       <header className="flex flex-col gap-3 border-b border-slate-900/8 bg-white/80 p-4 sm:flex-row sm:items-center sm:justify-between md:p-5">
         <div className="min-w-0">
@@ -384,8 +384,8 @@ export default function ItinerarioCalendar({
           </h2>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 rounded-xl border border-slate-900/10 bg-white">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-slate-900/10 bg-white">
             <button
               type="button"
               onClick={() => mover(-1)}
@@ -414,7 +414,7 @@ export default function ItinerarioCalendar({
           <div
             role="group"
             aria-label="Alcance del calendario"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-900/10 bg-white p-1"
+            className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-slate-900/10 bg-white p-1"
           >
             {(
               [
@@ -447,7 +447,7 @@ export default function ItinerarioCalendar({
           <div
             role="group"
             aria-label="Filtro por estado"
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-900/10 bg-white p-1"
+            className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-slate-900/10 bg-white p-1"
           >
             {(
               [
@@ -519,7 +519,7 @@ export default function ItinerarioCalendar({
         </div>
       ) : alcance === "mes" ? (
         <div className="overflow-x-auto">
-          <div className="min-w-[640px]">
+          <div className="min-w-[640px] max-w-full">
             <div className="grid grid-cols-7 border-b border-slate-900/8 bg-slate-50/80">
               {DIAS_CORTOS.map((dia) => (
                 <div
@@ -710,7 +710,7 @@ export default function ItinerarioCalendar({
               exit={{ opacity: 0, y: 16, scale: 0.98 }}
               transition={{ duration: 0.2 }}
               onClick={(evento) => evento.stopPropagation()}
-              className="w-full max-w-md overflow-hidden rounded-t-2xl border border-slate-900/10 bg-white shadow-2xl sm:rounded-2xl"
+              className="w-full max-w-md overflow-x-clip rounded-t-2xl border border-slate-900/10 bg-white shadow-2xl sm:rounded-2xl"
             >
               <div className="flex items-start justify-between gap-3 border-b border-slate-900/8 bg-slate-50/70 p-4">
                 <div className="min-w-0">

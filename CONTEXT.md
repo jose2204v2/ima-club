@@ -2395,6 +2395,30 @@ por trabajador (migración `0037`)**
   con anclas `data-seccion-tour` en ambas pantallas. Con esto THE TRIBE
   (Bloques A–E) queda completado.
 
+**Mantenimiento — Scroll seguro global en tutoriales (sin desplazamiento horizontal)** —
+**completada** (2026-12-15): nuevo helper `utils/scroll-seguro.ts`
+(`desplazarVerticalSuave` centra **solo en vertical** el ancestro scrolleable
+más cercano —en el dashboard el contenedor `[data-tour="contenido"]` de
+`DashboardShell`, porque la raíz es `h-screen`, no `window`— o `window` si no
+hay ancestro, y `desplazarAlFinalVertical` para chats), sin tocar jamás
+`scrollLeft` ni estilos/clases del elemento enfocado. Eliminado todo el scroll
+nativo con alineación inline en `app/`:
+`TutorialSeccionModal.tsx`, `TutorialModal.tsx` (spotlight y tarjeta se
+renderizan solo en su propia capa `fixed z-[9999]` desde
+`getBoundingClientRect()`, sin mutar el objetivo) y `ChatModal.tsx` (fondo del
+contenedor de mensajes). Cabeceras y tarjetas blindadas en
+`app/dashboard/**`: `PageHeaderNautico`, `HeroNautico`, cabecera de
+`DashboardShell` (`main`, `header`, columna y contenedor de contenido con
+`min-w-0`, `flex-wrap` y `overflow-x-clip`), cabecera y tarjeta de
+`ResumenDashboard`, sección y grupos de `ItinerarioCalendar`, tarjetas de tabla
+con ancla de tour (Flota, Clientes, Leads, Propuestas, Reservas, Tarifas,
+Pagos, Comisiones, Configuración ×6 y `PanelAdmin`), cambiando
+`overflow-hidden` → `overflow-x-clip` donde solo recorta esquinas. Botón
+inactivo «Calendario» de `ToggleVistaItinerario` con contraste legible
+(`slate-900` sobre `slate-50` con borde). Sin SQL ni cambios de lógica de
+negocio ni de pasos de tutorial. Verificación: `tsc --noEmit` + `eslint app
+utils` con `OK` (0 errores, 0 avisos) y `npm run build` limpio.
+
 ### 6.3 Módulos en progreso (WIP)
 
 - Portal público del cliente (`/client/[id]`): ✅ server-side con service role

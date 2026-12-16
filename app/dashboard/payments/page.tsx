@@ -106,7 +106,7 @@ export default function PaymentsPage() {
       </div>
 
       {/* TABLA DE PAGOS */}
-      <div className="surface lux-elevated rounded-2xl overflow-hidden shadow-2xl">
+      <div className="surface lux-elevated min-w-0 overflow-x-clip rounded-2xl shadow-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse align-middle">
             <thead>

@@ -66,7 +66,7 @@ export default function PageHeaderNautico({
       initial={reducido ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reducido ? 0 : 0.45, ease: EASE_ENTRADA }}
-      className={`hero-nautico relative isolate overflow-hidden rounded-3xl bg-lux-navy text-white shadow-[0_34px_70px_-40px_rgba(7,26,47,0.9)] ${
+      className={`hero-nautico relative isolate overflow-x-clip overflow-y-visible rounded-3xl bg-lux-navy text-white shadow-[0_34px_70px_-40px_rgba(7,26,47,0.9)] ${
         compacto ? "p-5 md:p-6" : "p-5 md:p-8"
       }`}
     >
@@ -93,17 +93,17 @@ export default function PageHeaderNautico({
       {/* Filete de oro champán */}
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-lux-champagne to-transparent" />
 
-      <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0">
+      <div className="relative z-10 flex flex-wrap items-start gap-x-5 gap-y-5 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0 flex-1 basis-64">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hero-eyebrow inline-flex items-center gap-1.5 rounded-full border border-lux-champagne/50 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-champagne-soft backdrop-blur-sm">
+            <span className="hero-eyebrow inline-flex max-w-full items-center gap-1.5 rounded-full border border-lux-champagne/50 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-champagne-soft backdrop-blur-sm">
               {Icono ? <Icono size={12} /> : null}
               {tTexto(eyebrow)}
             </span>
             {pills.map((pill) => (
               <span
                 key={pill.texto}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] backdrop-blur-sm ${
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] backdrop-blur-sm ${
                   CLASES_PILL[pill.tono ?? "cristal"]
                 }`}
               >
@@ -121,7 +121,7 @@ export default function PageHeaderNautico({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2 md:justify-end">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
           {tieneGuiaSeccion ? (
             <button
               type="button"

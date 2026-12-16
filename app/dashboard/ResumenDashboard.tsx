@@ -180,14 +180,14 @@ export default function ResumenDashboard({
         initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
-        className="card-luxury relative overflow-hidden p-6 md:p-8"
+        className="card-luxury relative overflow-x-clip overflow-y-visible p-6 md:p-8"
       >
         <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-lux-turquoise/12 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-lux-champagne/15 blur-3xl" />
         <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-turquoise via-lux-champagne to-transparent" />
 
-        <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div>
+        <div className="relative z-10 flex flex-wrap items-start gap-x-5 gap-y-5 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0 flex-1 basis-64">
             <p className="lux-eyebrow">THE TRIBE</p>
             <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-lux-ink md:text-4xl">
               Hola, {primerNombre}
@@ -272,10 +272,10 @@ export default function ResumenDashboard({
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.15, duration: 0.35 }}
-        className="card-luxury overflow-hidden"
+        className="card-luxury min-w-0 overflow-x-clip"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-900/8 p-5">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/8 p-5">
+          <div className="min-w-0">
             <h2 className="font-display text-xl font-semibold tracking-tight text-lux-ink">
               Próximas salidas
             </h2>

@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import { createClient } from "@/utils/client";
 import type { Database } from "@/utils/database.types";
+import { desplazarAlFinalVertical } from "@/utils/scroll-seguro";
 
 type Message = Database["public"]["Tables"]["mensajes"]["Row"];
 
@@ -22,6 +23,7 @@ export default function ChatModal({
   const [sending, setSending] = useState(false);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const contenedorMensajesRef = useRef<HTMLDivElement>(null);
   const supabase = useMemo(() => createClient(), []);
 
   // 1. Cargar o crear la conversación
@@ -91,7 +93,9 @@ export default function ChatModal({
   }, [conversationId, supabase]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Solo vertical sobre el contenedor de mensajes: sin scroll nativo
+    // (que también desplazaría ancestros horizontales) ni sobre `window`.
+    desplazarAlFinalVertical(contenedorMensajesRef.current);
   }, [messages]);
 
   const handleSend = async (e: React.FormEvent) => {
@@ -133,7 +137,7 @@ export default function ChatModal({
           <button onClick={onClose} className="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-800">
+        <div ref={contenedorMensajesRef} className="flex-1 overflow-y-auto overflow-x-clip p-4 space-y-4 bg-slate-800">
           {loading ? (
             <p className="text-center text-slate-500 mt-10">Cargando chat...</p>
           ) : messages.length === 0 ? (

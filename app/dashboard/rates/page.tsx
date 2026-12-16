@@ -209,7 +209,7 @@ export default function RatesPage() {
           </button>
         </div>
 
-        <div data-seccion-tour="tarifas-barco" className="surface lux-elevated overflow-hidden rounded-2xl">
+        <div data-seccion-tour="tarifas-barco" className="surface lux-elevated min-w-0 overflow-x-clip rounded-2xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse align-middle">
               <thead>

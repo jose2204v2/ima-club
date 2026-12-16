@@ -92,7 +92,7 @@ export default function HeroNautico({
       initial={reducido ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reducido ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className="hero-nautico relative isolate overflow-hidden rounded-3xl bg-lux-navy p-6 text-white shadow-[0_40px_80px_-40px_rgba(7,26,47,0.9)] md:p-10"
+      className="hero-nautico relative isolate overflow-x-clip overflow-y-visible rounded-3xl bg-lux-navy p-6 text-white shadow-[0_40px_80px_-40px_rgba(7,26,47,0.9)] md:p-10"
     >
       {/* Malla luminosa turquesa (decorativa) */}
       <div
@@ -117,16 +117,16 @@ export default function HeroNautico({
       {/* Filete de oro champán */}
       <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-lux-champagne to-transparent" />
 
-      <div className="relative z-10">
+      <div className="relative z-10 min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="hero-eyebrow inline-flex items-center gap-1.5 rounded-full border border-lux-champagne/50 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-champagne-soft backdrop-blur-sm">
-            <Anchor size={12} /> {tipoEtiqueta}
+          <span className="hero-eyebrow inline-flex max-w-full items-center gap-1.5 rounded-full border border-lux-champagne/50 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-champagne-soft backdrop-blur-sm">
+            <Anchor size={12} className="shrink-0" /> {tipoEtiqueta}
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/90 backdrop-blur-sm">
+          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/90 backdrop-blur-sm">
             {empresaNombre}
           </span>
           {puesto ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-lux-turquoise/40 bg-lux-turquoise/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-aqua backdrop-blur-sm">
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-lux-turquoise/40 bg-lux-turquoise/15 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-lux-aqua backdrop-blur-sm">
               {puesto}
             </span>
           ) : null}
@@ -140,7 +140,7 @@ export default function HeroNautico({
           Tu flota, tus salidas y tus ingresos en una sola vista. El pulso del charter, hoy.
         </p>
 
-        <div data-seccion-tour="accesos-inicio" className="mt-7 flex flex-wrap items-center gap-2.5">
+        <div data-seccion-tour="accesos-inicio" className="mt-7 flex min-w-0 flex-wrap items-center gap-2.5">
           {accesos.map(({ href, label, clave }) => {
             const Icono = ICONOS_ACCESO[clave] ?? CalendarCheck;
             return (

@@ -517,9 +517,9 @@ export default function PanelAdmin({
 
       {pestana === 'empresas' && (
         <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
-          <section className="card-luxury overflow-hidden">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-900/8 p-5">
-              <div>
+          <section className="card-luxury min-w-0 overflow-x-clip">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/8 p-5">
+              <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold text-lux-ink">Empresas</h2>
                 <p className="mt-1 text-xs text-slate-500">
                   {empresas.length} empresa(s) · agencias, armadores y proveedores.
@@ -930,7 +930,7 @@ export default function PanelAdmin({
             </button>
           </form>
 
-          <section className="card-luxury overflow-hidden">
+          <section className="card-luxury min-w-0 overflow-x-clip">
             <div className="border-b border-slate-900/8 p-5">
               <h2 className="font-display text-xl font-semibold text-lux-ink">Accesos por empresa</h2>
               <p className="mt-1 text-xs text-slate-500">
@@ -1208,7 +1208,7 @@ export default function PanelAdmin({
             </button>
           </form>
 
-          <section className="card-luxury overflow-hidden xl:col-span-2">
+          <section className="card-luxury min-w-0 overflow-x-clip xl:col-span-2">
             <div className="border-b border-slate-900/8 p-5">
               <h2 className="font-display text-xl font-semibold text-lux-ink">Acuerdos activos</h2>
               <p className="mt-1 text-xs text-slate-500">
@@ -1347,9 +1347,9 @@ export default function PanelAdmin({
             })}
           </div>
 
-          <section data-seccion-tour="automatizaciones-admin" className="card-luxury overflow-hidden">
+          <section data-seccion-tour="automatizaciones-admin" className="card-luxury min-w-0 overflow-x-clip">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-900/8 p-5">
-              <div>
+              <div className="min-w-0">
                 <h2 className="font-display text-xl font-semibold text-lux-ink">
                   Automatizaciones ARM activas
                 </h2>
@@ -1425,7 +1425,7 @@ export default function PanelAdmin({
       )}
 
       {pestana === 'auditoria' && (
-        <section data-seccion-tour="auditoria-admin" className="card-luxury overflow-hidden">
+        <section data-seccion-tour="auditoria-admin" className="card-luxury min-w-0 overflow-x-clip">
           <div className="border-b border-slate-900/8 p-5">
             <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-lux-ink"><ScrollText size={18} className="text-lux-sea" /> Auditoría</h2>
             <p className="mt-1 text-xs text-slate-500">Últimos {auditoria.length} registro(s) de <code>public.registro_auditoria</code>. Pulsa un registro para ver la comparativa campo a campo.</p>

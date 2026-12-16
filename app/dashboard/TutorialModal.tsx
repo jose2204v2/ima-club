@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { esTripulacion, type ContextoSesion } from "@/utils/sesion";
+import { desplazarVerticalSuave } from "@/utils/scroll-seguro";
 import { useIdioma } from "./components/IdiomaProvider";
 
 /**
@@ -431,7 +432,9 @@ export default function TutorialModal({
     if (!abierto) return;
 
     const elemento = document.querySelector<HTMLElement>(`[data-tour="${actual.objetivo}"]`);
-    elemento?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+    // Solo scroll vertical (contenedor de contenido o window): jamás el
+    // scroll nativo con alineación inline, que desplazaría ancestros `overflow-x-auto`.
+    if (elemento) desplazarVerticalSuave(elemento);
 
     // La primera medición va en un temporizador (callback): nunca como
     // setState síncrono dentro del cuerpo del efecto.
@@ -606,9 +609,9 @@ export default function TutorialModal({
             aria-live="polite"
             aria-label={`${t("tutorial.guia")} ${ETIQUETA_ROL[rol]}`}
             style={posicion.estilo}
-            className={`pointer-events-auto fixed animate-scale-in overflow-hidden rounded-2xl border border-slate-900/10 bg-white shadow-[0_34px_70px_-30px_rgba(7,26,47,0.65)] ${
+            className={`pointer-events-auto fixed animate-scale-in overflow-x-clip rounded-2xl border border-slate-900/10 bg-white shadow-[0_34px_70px_-30px_rgba(7,26,47,0.65)] ${
               posicion.centrada
-                ? "left-1/2 top-1/2 max-h-[calc(100vh-2rem)] w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto custom-scrollbar"
+                ? "left-1/2 top-1/2 max-h-[calc(100vh-2rem)] w-[min(22rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-visible overflow-y-auto custom-scrollbar"
                 : ""
             }`}
           >

@@ -306,7 +306,7 @@ export default function LeadsPage() {
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div data-seccion-tour="tabla-leads" className="surface lux-elevated overflow-hidden rounded-2xl">
+      <div data-seccion-tour="tabla-leads" className="surface lux-elevated min-w-0 overflow-x-clip rounded-2xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse align-middle">
             <thead>

@@ -60,6 +60,15 @@ export const ES_VIDEO: Record<TipoArchivoSeguro, boolean> = {
   webm: true,
 };
 
+/**
+ * Límites de media en alta resolución (THE TRIBE Bloque D, migración 0038):
+ * imágenes hasta 25 MB y vídeos MP4/WebM hasta 50 MB en el bucket
+ * `barcos-media` (límite de bucket: 50 MiB). La foto de perfil (`avatares`,
+ * 5 MiB) mantiene su propio límite en su componente.
+ */
+export const TAMANO_MAXIMO_IMAGEN_BYTES = 25 * 1024 * 1024;
+export const TAMANO_MAXIMO_VIDEO_BYTES = 50 * 1024 * 1024;
+
 /** Etiqueta legible para los mensajes de error. */
 export const ETIQUETA_TIPO: Record<TipoArchivoSeguro, string> = {
   jpeg: 'JPG',
@@ -107,8 +116,9 @@ const MARCAS_MP4 = new Set([
  * Devuelve `null` cuando no es ninguno de los formatos admitidos.
  */
 export async function detectarTipoPorContenido(archivo: Blob): Promise<TipoArchivoSeguro | null> {
-  // 32 bytes bastan para JPEG, PNG, WEBP, AVIF, PDF, MP4 y WEBM.
-  const cabecera = new Uint8Array(await archivo.slice(0, 32).arrayBuffer());
+  // 64 bytes bastan para JPEG, PNG, WEBP, AVIF, PDF, MP4 y WEBM. Solo se lee la
+  // cabecera (sin cargar el archivo entero): un vídeo de 50 MB no se vuelca en memoria.
+  const cabecera = new Uint8Array(await archivo.slice(0, 64).arrayBuffer());
   if (cabecera.length < 4) return null;
 
   if (empiezaPor(cabecera, FIRMA_PNG)) return 'png';

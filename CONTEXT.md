@@ -289,6 +289,30 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       (46 tablas). Tutoriales ES/EN: guía nueva de Finanzas (9 pasos) y guía
       de Trabajadores con `historial-trabajador`, con anclas
       `data-seccion-tour` en ambas pantallas. Detalle en §6.2.
+- [x] **THE TRIBE — Bloque D: contrato electrónico a nombre del capitán antes
+      del QR y media en alta resolución** — **completada** (2026-12-15):
+      migración `0038_the_tribe_contrato_capitan_y_alta_resolucion.sql` aplicada
+      en BD (47 tablas públicas) con `reserva_contratos` (RLS vía
+      `private.reserva_accesible`), `config_armador.plantilla_contrato` sembrada
+      y el bucket `barcos-media` a 50 MiB con MIME de imagen/vídeo; tipos
+      regenerados (`plantilla_contrato` y `reserva_contratos` tipados). El
+      cliente firma **en el portal** el contrato a nombre del capitán
+      (titular, documento, acompañantes y firma en canvas PNG ≤300000):
+      `POST /api/contratos/firmar` resuelve capitán y plantilla **en servidor**
+      (`utils/contrato-capitan.ts`), exige reserva pagada
+      (`confirmada|en_curso|completada|pagada`), aplica rate limits por IP y
+      propuesta, es idempotente y deja movimiento en `movimientos_historial`
+      con `categoria='reserva'`. **Gate del QR en servidor**: sin firma el
+      portal (`app/client/[id]/page.tsx`) nunca construye `checkinUrl`, los
+      emails de confirmación y recordatorio 24 h enlazan al portal para firmar
+      sin filtrar el token, y el detalle de Reservas muestra «Pendiente de
+      firma» en lugar del QR ficticio anterior (con firma: QR real con
+      titular, capitán y acompañantes). Plantilla editable en Configuración
+      (`guardarConfigArmador` + `ConfigArmador.tsx`, ancla `config-armador`).
+      Media alta resolución: `utils/archivos-seguros.ts` exporta 25 MB imagen /
+      50 MB vídeo y lo aplican `GestorMultimedia`, `PresentacionFlota` y
+      `DisenoCaptacion`. Tutoriales ES/EN actualizados (`pase-qr`,
+      `config-armador`). Detalle en §6.2.
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
       detallados por sección** — **completada** (2026-12-11):
       `prepararSelector` en `utils/tutoriales-seccion.ts` y auto-clic +
@@ -344,12 +368,13 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
 
-- **46 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+- **47 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
   `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing`,
   `automatizaciones_log`, `barco_media_agencia`, `comision_abonos`,
   `movimientos_historial`, `reserva_tripulacion` (THE TRIBE `0033`),
-  `barco_incluidos` y `reserva_checklist_items` (THE TRIBE Bloque B `0036`) y
-  `gastos_empresa` y `pagos_empleados` (THE TRIBE Bloque C `0037`),
+  `barco_incluidos` y `reserva_checklist_items` (THE TRIBE Bloque B `0036`),
+  `gastos_empresa` y `pagos_empleados` (THE TRIBE Bloque C `0037`) y
+  `reserva_contratos` (THE TRIBE Bloque D `0038`),
   conservadas/añadidas a propósito (ver §6.2 y §6.6).
 - `membresias` (N:M usuario–empresa, v3 §4 #3) poblada: los 3 usuarios semilla
   están vinculados a **IMA Club** con `puesto` heredado de `usuarios.role` y
@@ -374,7 +399,7 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   + ruta Ibiza city→Formentera).
 - Auditoría: `registro_auditoria` + `fn_registrar_auditoria` + triggers en
   tablas sensibles.
-- Tipos TypeScript en `utils/database.types.ts` (46 tablas; regenerables con
+- Tipos TypeScript en `utils/database.types.ts` (47 tablas; regenerables con
   `npm run db:types`).
 - Limpieza legada: `propinas_cerradas`, `extras_servicios`, `reservas_extras` y
   `acceso_barcos` eliminadas (vacías y sin equivalente en v3 §4).
@@ -2262,6 +2287,52 @@ por trabajador (migración `0037`)**
   bloque (`tsc` + `eslint` + `build`).
 
 
+**THE TRIBE — Bloque D: contrato del capitán y media alta resolución (`0038`)**
+
+- **BD** (`0038_the_tribe_contrato_capitan_y_alta_resolucion.sql`, aplicada en
+  BD): tabla `reserva_contratos` con `reserva_id` UNIQUE FK CASCADE,
+  `capitan_id` nullable FK SET NULL, `capitan_nombre` requerido,
+  `titular_nombre`/`titular_documento` requeridos, `texto_contrato`,
+  `firma_datos` PNG (data URL ≤300000), `acompanantes` jsonb ≤30 y RLS vía
+  `private.reserva_accesible(reserva_id)`; `config_armador.plantilla_contrato`
+  sembrada con texto provisional editable; bucket `barcos-media` a 50 MiB con
+  MIME de imagen/vídeo (`avatares` 5 MiB y `barcos-docs` 10 MiB intactos).
+  Tipos regenerados: `plantilla_contrato` y `reserva_contratos` tipados.
+- **Resolución en servidor** (`utils/contrato-capitan.ts`): capitán desde
+  `reservas.assigned_captain_id` → tripulación `rol_en_salida='capitan'` →
+  «Capitán asignado por THE TRIBE»; armador desde `barcos.empresa_id` y
+  plantilla desde `config_armador.plantilla_contrato` (≥20 caracteres). El
+  navegador **nunca** elige capitán ni texto.
+- **Firma** (`POST /api/contratos/firmar`, `runtime='nodejs'`): Zod
+  (titular ≥2, documento ≥3, acompañantes completos ≤30, firma PNG data URL
+  ≤300000), rate limits por IP y por propuesta, service role, exige reserva
+  pagada (`confirmada|en_curso|completada|pagada`), idempotente si ya está
+  firmada, guarda snapshot y registra `movimientos_historial` con
+  `categoria='reserva'` (las únicas categorías válidas son
+  `reserva|pago|comision|cancelacion|incidencia`). Errores genéricos sin
+  filtrar errores crudos de Postgres.
+- **Gate del QR en servidor**: si no hay firma, el portal
+  (`app/client/[id]/page.tsx` + `PortalCliente.tsx` + `FirmaContrato.tsx` con
+  canvas táctil) **nunca** construye `checkinUrl` ni envía el `checkin_token`
+  al navegador; los emails de confirmación y de recordatorio 24 h
+  (`utils/emails.ts`) omiten el QR y enlazan al portal para firmar, y el
+  detalle de Reservas (`data-seccion-tour="pase-qr"`) muestra «Pendiente de
+  firma». Con firma, portal/emails/Reservas enseñan el QR real con titular,
+  capitán y acompañantes. La pestaña legacy `contratos` de Reservas coexiste
+  sin cambios.
+- **Plantilla editable**: `guardarConfigArmador` (`app/actions/empresa.ts`,
+  Zod + permiso de finanzas) acepta `plantillaContrato` opcional (vacío =
+  conserva la vigente; ≥20 caracteres para guardar) y `ConfigArmador.tsx`
+  la edita con ancla `config-armador`, conservando `enganche-config`.
+- **Media alta resolución**: `utils/archivos-seguros.ts` exporta los límites
+  de imagen 25 MB y vídeo 50 MB; los aplican `GestorMultimedia.tsx`,
+  `PresentacionFlota.tsx` y `DisenoCaptacion.tsx` (bucket `barcos-media`
+  50 MiB).
+- **Tutoriales** (`utils/tutoriales-seccion.ts`, ES/EN): paso `pase-qr` de
+  Reservas actualizado al gate y paso nuevo `config-armador` en
+  Configuración, con anclas `pase-qr` y `config-armador` en pantalla.
+
+
 ### 6.3 Módulos en progreso (WIP)
 
 - Portal público del cliente (`/client/[id]`): ✅ server-side con service role
@@ -2567,6 +2638,14 @@ conviene no contradecir sin motivo)_
   `pagos.comision_stripe`; falta decidir si la asume empresa o plataforma.
 - No hay reembolsos automáticos por cancelación (v3 §8) ni reintento asíncrono de
   cargos fallidos: quedan para Fase 2.
+- **Plantilla de contrato provisional (`0038`).** `config_armador.plantilla_contrato`
+  quedó sembrada con un texto provisional editable en Configuración; Marc/asesoría
+  legal debe sustituirla por el texto definitivo del contrato a nombre del capitán
+  antes del paso a producción. Sin plantilla válida (≥20 caracteres) el portal no
+  permite firmar y el QR permanece bloqueado.
+- **Pestaña legacy `contratos` en Reservas.** Coexiste con `reserva_contratos`
+  (contrato electrónico a nombre del capitán, gate del QR) sin cambios; decidir en
+  un bloque posterior si se retira o se unifica, para no romper el histórico.
 - Permisos finos de la matriz §3.3 (puesto + `permisos` jsonb) todavía no se
   aplican en las políticas: hoy se separa por empresa y por rol de plataforma.
 

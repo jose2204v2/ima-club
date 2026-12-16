@@ -850,6 +850,12 @@ const configArmadorSchema = z.object({
     .int('Los minutos de retención deben ser un número entero')
     .min(5, 'La retención mínima es de 5 minutos')
     .max(1440, 'La retención máxima es de 24 horas (1440 minutos)'),
+  // Bloque D (`0038`): texto del contrato a nombre del capitán. Opcional: si el
+  // cliente no lo envía, la plantilla vigente no se toca (compatibilidad).
+  plantillaContrato: z
+    .string()
+    .max(20000, 'El texto del contrato es demasiado largo')
+    .optional(),
 });
 
 export type ConfigArmadorInput = z.input<typeof configArmadorSchema>;
@@ -884,12 +890,20 @@ export async function guardarConfigArmador(
     return { ok: false, error: 'Solo una empresa armadora puede definir sus condiciones de reserva.' };
   }
 
+  // Plantilla del contrato (Bloque D): solo se guarda si llega con texto útil;
+  // vacío o ausente conserva la vigente (nunca se borra por accidente).
+  const plantillaContrato = parsed.data.plantillaContrato?.trim() ?? '';
+  if (parsed.data.plantillaContrato !== undefined && plantillaContrato.length > 0 && plantillaContrato.length < 20) {
+    return { ok: false, error: 'El texto del contrato es demasiado corto (mínimo 20 caracteres).' };
+  }
+
   const supabase = await createClient();
   const { error } = await supabase.from('config_armador').upsert(
     {
       empresa_id: empresa.empresaId,
       pct_deposito: parsed.data.pctDeposito,
       minutos_tbc: parsed.data.minutosTbc,
+      ...(plantillaContrato.length >= 20 ? { plantilla_contrato: plantillaContrato } : {}),
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'empresa_id' }

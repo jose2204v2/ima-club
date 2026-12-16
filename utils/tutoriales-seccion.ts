@@ -304,10 +304,10 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
     ),
     paso(
       "pase-qr",
-      "Pase QR de embarque",
-      "Boarding QR pass",
-      "En el detalle, el QR codifica el pase público del cliente: el capitán lo valida en Operación o Vista Capitán (escáner o enlace pegado) y lanza el check-in. No compartas el enlace fuera de la salida.",
-      "In the detail, the QR encodes the client's public pass: the captain validates it in Operation or Captain View (scanner or pasted link) and starts check-in. Do not share the link outside the departure.",
+      "Pase QR de embarque (tras la firma)",
+      "Boarding QR pass (after signing)",
+      "En el detalle verás el contrato a nombre del capitán y, solo cuando el cliente lo firme en su portal, el QR real de embarque con el titular, el capitán y los acompañantes. Antes de la firma verás «Pendiente de firma» y ningún QR. El capitán lo valida en Operación o Vista Capitán y lanza el check-in.",
+      "In the detail you will see the contract in the captain's name and, only once the client signs it in their portal, the real boarding QR with the holder, the captain and companions. Before signing you will see «Pending signature» and no QR. The captain validates it in Operation or Captain View and starts check-in.",
     ),
     paso(
       "checklist-reserva",
@@ -623,6 +623,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Deposit percentage & policies",
       "Como armador defines el % de depósito (enganche) y los minutos de TBC en «Condiciones de Reserva y Enganche»; la política de cancelación (tramos días→%) y las franjas por puerto se editan en sus bloques. Nada de importes fijos en código.",
       "As an owner you set the deposit % (down payment) and TBC minutes in «Booking Conditions & Deposit»; the cancellation policy (day ranges→%) and per-port time slots are edited in their blocks. No hard-coded amounts anywhere.",
+    ),
+    paso(
+      "config-armador",
+      "Contrato a nombre del capitán (0038)",
+      "Captain-named contract (0038)",
+      "En «Condiciones de Reserva y Enganche» edita el texto del contrato electrónico que el cliente firma a nombre del capitán en su portal (titular, documento, acompañantes y firma). Sin la firma no se genera el QR de embarque en portal, emails ni Reservas; el texto queda guardado como foto fija junto a la firma. Si lo dejas vacío se conserva la plantilla vigente.",
+      "In «Booking Conditions & Deposit» edit the electronic contract text the client signs in the captain's name in their portal (holder, document, companions and signature). Without signing, no boarding QR is generated in the portal, emails or Reservations; the text is stored as a fixed snapshot with the signature. Leave it empty to keep the current template.",
+      '[data-seccion-tour="config-armador"]',
     ),
   ],
   "/dashboard/extras": [

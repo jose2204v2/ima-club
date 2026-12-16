@@ -42,6 +42,8 @@ type Task = Row<"tareas">;
 type Extra = Row<"extras">;
 type SelectedExtra = Row<"lineas_reserva">;
 type Contract = Row<"contratos">;
+/** Contrato electrónico a nombre del capitán (Bloque D, `0038`): gate del QR. */
+type ContratoCapitan = Row<"reserva_contratos">;
 type Incident = Row<"incidencias">;
 type Tip = Row<"propinas">;
 
@@ -96,6 +98,7 @@ export default function ReservationsPage() {
   const [savingExtra, setSavingExtra] = useState(false);
 
   const [contract, setContract] = useState<Contract | null>(null);
+  const [contratoCapitan, setContratoCapitan] = useState<ContratoCapitan | null>(null);
   const [signingContract, setSigningContract] = useState(false);
   const [signatureName, setSignatureName] = useState("");
 
@@ -219,12 +222,14 @@ export default function ReservationsPage() {
     setActiveTab("pasajeros");
     setPFirstName(""); setPLastName(""); setPDocument(""); setTaskDesc(""); setSignatureName(""); setIncidentDesc(""); setTipAmount(""); setTipNotes("");
 
-    const [passRes, taskRes, extrasRes, catRes, contractRes, incRes, tipRes] = await Promise.all([
+    const [passRes, taskRes, extrasRes, catRes, contractRes, contratoCapitanRes, incRes, tipRes] = await Promise.all([
       supabase.from("pasajeros").select("*").eq("reserva_id", res.id),
       supabase.from("tareas").select("*").eq("reservation_id", res.id),
       supabase.from("lineas_reserva").select("*").eq("reserva_id", res.id).eq("tipo", "extra"),
       supabase.from("extras").select("*").eq("is_active", true),
       supabase.from("contratos").select("*").eq("reservation_id", res.id).maybeSingle(),
+      // Bloque D (`0038`): contrato a nombre del capitán; gatea el QR real.
+      supabase.from("reserva_contratos").select("*").eq("reserva_id", res.id).maybeSingle(),
       supabase.from("incidencias").select("*").eq("reservation_id", res.id).order("created_at", { ascending: false }),
       supabase.from("propinas").select("*").eq("reserva_id", res.id).order("created_at", { ascending: false })
     ]);
@@ -234,6 +239,7 @@ export default function ReservationsPage() {
     setSelectedExtras(extrasRes.data || []);
     setCatalogExtras(catRes.data || []);
     setContract(contractRes.data || null);
+    setContratoCapitan(contratoCapitanRes.data || null);
     setIncidents(incRes.data || []);
     setTips(tipRes.data || []);
   };
@@ -397,6 +403,25 @@ export default function ReservationsPage() {
     { id: "cancelacion", label: "Cancelación", icon: AlertTriangle }
   ];
 
+  // QR real (Bloque D, `0038`): solo con el contrato del capitán firmado se
+  // codifica `reservas.checkin_token`; antes se muestra el aviso de pendiente.
+  const checkinUrlReal =
+    contratoCapitan && selectedRes?.checkin_token
+      ? `${typeof window === "undefined" ? "" : window.location.origin}/checkin/${selectedRes.checkin_token}`
+      : null;
+
+  const acompanantesFirmados: { nombre: string; documento: string }[] = (() => {
+    const valor = contratoCapitan?.acompanantes;
+    if (!Array.isArray(valor)) return [];
+    return valor.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const registro = item as Record<string, unknown>;
+      const nombre = typeof registro.nombre === "string" ? registro.nombre.trim() : "";
+      const documento = typeof registro.documento === "string" ? registro.documento.trim() : "";
+      return nombre || documento ? [{ nombre, documento }] : [];
+    });
+  })();
+
   return (
     <div className="space-y-6 relative">
       <PageHeaderNautico
@@ -526,8 +551,31 @@ export default function ReservationsPage() {
                   <p className="font-medium text-blue-400 flex items-center gap-2"><Anchor size={14}/> {selectedRes.barcos?.nombre}</p>
                 </div>
                 <div data-seccion-tour="pase-qr" className="bg-white p-4 rounded-xl flex flex-col items-center justify-center shadow-inner">
-                  <Image src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=IMA-CLUB-RES-${selectedRes.id}`} alt="QR" width={128} height={128} className="w-32 h-32" />
-                  <p className="text-xs text-center text-slate-800 font-bold mt-2 flex items-center gap-1"><QrCode size={14}/> Check-in QR</p>
+                  {contratoCapitan && checkinUrlReal ? (
+                    <>
+                      <Image src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(checkinUrlReal)}`} alt="QR" width={128} height={128} className="w-32 h-32" />
+                      <p className="text-xs text-center text-slate-800 font-bold mt-2 flex items-center gap-1"><QrCode size={14}/> Check-in QR</p>
+                      <p className="text-[11px] text-center text-slate-600 mt-1">
+                        Contrato firmado por {contratoCapitan.titular_nombre} · Capitán: {contratoCapitan.capitan_nombre}
+                      </p>
+                      {acompanantesFirmados.length > 0 ? (
+                        <ul className="text-[11px] text-slate-500 mt-1 space-y-0.5 text-center">
+                          {acompanantesFirmados.map((acompanante, indice) => (
+                            <li key={`${acompanante.nombre}-${indice}`}>
+                              {acompanante.nombre}{acompanante.documento ? ` · ${acompanante.documento}` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs text-center text-amber-700 font-bold flex items-center gap-1"><AlertTriangle size={14}/> Pendiente de firma</p>
+                      <p className="text-[11px] text-center text-slate-600 mt-1">
+                        El QR se desbloquea cuando el cliente firma el contrato a nombre del capitán en su portal.
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
 

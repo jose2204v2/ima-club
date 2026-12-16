@@ -14,6 +14,7 @@ import {
   TIPOS_IMAGEN,
   extensionSegura,
   validarArchivoSeguro,
+  TAMANO_MAXIMO_IMAGEN_BYTES,
   type TipoArchivoSeguro,
 } from "@/utils/archivos-seguros";
 import {
@@ -47,7 +48,7 @@ import {
 const BUCKET = "barcos-media";
 const BUCKET_DOCS = "barcos-docs";
 const TIPOS_PERMITIDOS = ["image/jpeg", "image/png", "image/webp", "image/avif"];
-const TAMANO_MAXIMO = 5 * 1024 * 1024; // 5 MB (límite del bucket)
+const TAMANO_MAXIMO = TAMANO_MAXIMO_IMAGEN_BYTES; // 25 MB (Bloque D; bucket 50 MiB)
 const TAMANO_MAXIMO_PDF = 10 * 1024 * 1024; // 10 MB (límite de `barcos-docs`)
 const MAX_FOTOS = 20;
 const MAX_EXPERIENCIAS = 12;
@@ -199,7 +200,7 @@ export default function GestorMultimedia({
       );
     }
     if (validos.length === 0) {
-      setError("Ningún archivo es válido. Usa JPG, PNG, WEBP o AVIF de hasta 5 MB.");
+      setError("Ningún archivo es válido. Usa JPG, PNG, WEBP o AVIF de hasta 25 MB.");
       return;
     }
     if (imagenes.length + validos.length > MAX_FOTOS) {
@@ -461,7 +462,7 @@ export default function GestorMultimedia({
               <div>
                 <p className={ETIQUETA}>Galería de fotos</p>
                 <p className="text-xs text-slate-500">
-                  {imagenes.length} de {MAX_FOTOS} fotos · JPG, PNG, WEBP o AVIF hasta 5 MB
+                  {imagenes.length} de {MAX_FOTOS} fotos · JPG, PNG, WEBP o AVIF hasta 25 MB
                 </p>
               </div>
               <button

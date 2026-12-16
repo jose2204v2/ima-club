@@ -49,6 +49,30 @@ export type PortalReserva = {
   total: number;
 } | null;
 
+/** Acompañante declarado en el contrato (`reserva_contratos.acompanantes`). */
+export type PortalAcompanante = {
+  nombre: string;
+  documento: string;
+};
+
+/**
+ * Contrato electrónico a nombre del capitán (THE TRIBE Bloque D, `0038`).
+ *
+ * Gate del QR: sin `firmado = true` el portal nunca recibe `checkinUrl`, así
+ * que el pase de embarque solo aparece tras firmar. Sin firmar solo viajan el
+ * nombre del capitán resuelto en servidor y la plantilla vigente del armador.
+ */
+export type PortalContrato = {
+  firmado: boolean;
+  capitanNombre: string | null;
+  plantillaTexto: string | null;
+  titularNombre: string | null;
+  titularDocumento: string | null;
+  acompanantes: PortalAcompanante[];
+  firmadoEl: string | null;
+  firmaDatos: string | null;
+};
+
 /** Foto de la galería del barco (bucket `barcos-media`) — Fase 5. */
 export type PortalGaleria = string[];
 

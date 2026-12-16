@@ -11,6 +11,7 @@ import {
   TIPOS_IMAGEN,
   extensionSegura,
   validarArchivoSeguro,
+  TAMANO_MAXIMO_IMAGEN_BYTES,
   type TipoArchivoSeguro,
 } from "@/utils/archivos-seguros";
 import { toast } from "sonner";
@@ -44,7 +45,7 @@ import {
 
 const BUCKET = "barcos-media";
 const TIPOS_PERMITIDOS = ["image/jpeg", "image/png", "image/webp", "image/avif"];
-const TAMANO_MAXIMO = 5 * 1024 * 1024; // 5 MB (límite del bucket)
+const TAMANO_MAXIMO = TAMANO_MAXIMO_IMAGEN_BYTES; // 25 MB (Bloque D; bucket 50 MiB)
 const MAX_FOTOS = 20;
 
 const ETIQUETA = "mb-1 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500";
@@ -219,7 +220,7 @@ export default function PresentacionFlota() {
       );
     }
     if (validos.length === 0) {
-      setError("Ningún archivo es válido. Usa JPG, PNG, WEBP o AVIF de hasta 5 MB.");
+      setError("Ningún archivo es válido. Usa JPG, PNG, WEBP o AVIF de hasta 25 MB.");
       return;
     }
     if (config.imagenes.length + validos.length > MAX_FOTOS) {
@@ -500,7 +501,7 @@ export default function PresentacionFlota() {
                               Sube las fotos de tu agencia
                             </span>
                             <span className="text-[11px] text-slate-500">
-                              JPG, PNG, WEBP o AVIF hasta 5 MB · la primera es la portada
+                              JPG, PNG, WEBP o AVIF hasta 25 MB · la primera es la portada
                             </span>
                           </>
                         )}

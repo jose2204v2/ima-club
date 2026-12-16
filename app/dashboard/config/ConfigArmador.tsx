@@ -7,7 +7,7 @@ import { guardarConfigArmador } from "@/app/actions/empresa";
 import { tieneTipo } from "@/utils/sesion";
 import { formatearEuros } from "@/utils/operacion";
 import { toast } from "sonner";
-import { Anchor, CheckCircle2, Clock, LoaderCircle, Save, Wallet } from "lucide-react";
+import { Anchor, CheckCircle2, Clock, FileText, LoaderCircle, Save, Wallet } from "lucide-react";
 
 /**
  * «Condiciones de Reserva y Enganche» del armador (Bloque 2, v3 §5 y §6).
@@ -36,6 +36,8 @@ export default function ConfigArmador() {
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [pctDeposito, setPctDeposito] = useState("30");
   const [minutosTbc, setMinutosTbc] = useState("30");
+  // Texto del contrato a nombre del capitán (Bloque D, `0038`).
+  const [plantillaContrato, setPlantillaContrato] = useState("");
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [guardado, setGuardado] = useState(false);
@@ -57,12 +59,13 @@ export default function ConfigArmador() {
 
     const { data } = await supabase
       .from("config_armador")
-      .select("pct_deposito, minutos_tbc")
+      .select("pct_deposito, minutos_tbc, plantilla_contrato")
       .eq("empresa_id", empresa.empresaId)
       .maybeSingle();
 
     setPctDeposito(String(Number(data?.pct_deposito ?? 30)));
     setMinutosTbc(String(Number(data?.minutos_tbc ?? 30)));
+    setPlantillaContrato(data?.plantilla_contrato ?? "");
     setCargando(false);
   }, [supabase]);
 
@@ -88,6 +91,7 @@ export default function ConfigArmador() {
     const resultado = await guardarConfigArmador({
       pctDeposito: Number(pctDeposito),
       minutosTbc: Number(minutosTbc),
+      plantillaContrato: plantillaContrato.trim() ? plantillaContrato : undefined,
     });
 
     setGuardando(false);
@@ -212,6 +216,26 @@ export default function ConfigArmador() {
           <p className="text-[11px] leading-relaxed text-slate-500 sm:text-right">
             El saldo se cobra en puerto (efectivo o TPV) desde la operación diaria. Con un enganche
             del 100 % el cliente paga todo al reservar.
+          </p>
+        </div>
+
+        <div data-seccion-tour="config-armador">
+          <label className={ETIQUETA} htmlFor="plantilla-contrato">
+            <FileText size={12} className="mr-1 inline text-lux-champagne" />
+            Contrato a nombre del capitán (Bloque D)
+          </label>
+          <textarea
+            id="plantilla-contrato"
+            value={plantillaContrato}
+            onChange={(evento) => setPlantillaContrato(evento.target.value)}
+            rows={8}
+            maxLength={20000}
+            placeholder="Texto que firmará el cliente en su portal antes de recibir el QR de embarque…"
+            className={`${CAMPO} resize-y`}
+          />
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+            Este texto se guarda como foto fija junto a la firma, el nombre del capitán y los
+            acompañantes. Si lo dejas vacío, se conserva la plantilla vigente.
           </p>
         </div>
 

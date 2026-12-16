@@ -487,6 +487,7 @@ export type Database = {
           politica_cancelacion_id: string | null
           created_at: string
           updated_at: string
+          plantilla_contrato: string | null
         }
         Insert: {
           id?: string
@@ -496,6 +497,7 @@ export type Database = {
           politica_cancelacion_id?: string | null
           created_at?: string
           updated_at?: string
+          plantilla_contrato?: string | null
         }
         Update: {
           id?: string
@@ -505,6 +507,7 @@ export type Database = {
           politica_cancelacion_id?: string | null
           created_at?: string
           updated_at?: string
+          plantilla_contrato?: string | null
         }
         Relationships: [
           {
@@ -2115,6 +2118,66 @@ export type Database = {
           {
             foreignKeyName: "reserva_tripulacion_usuario_id_fkey"
             columns: ["usuario_id"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reserva_contratos: {
+        Row: {
+          id: string
+          reserva_id: string
+          capitan_id: string | null
+          capitan_nombre: string
+          titular_nombre: string
+          titular_documento: string
+          acompanantes: Json
+          texto_contrato: string
+          firma_datos: string
+          firmado_en: string
+          creado_en: string
+          actualizado_en: string
+        }
+        Insert: {
+          id?: string
+          reserva_id: string
+          capitan_id?: string | null
+          capitan_nombre: string
+          titular_nombre: string
+          titular_documento: string
+          acompanantes?: Json
+          texto_contrato: string
+          firma_datos: string
+          firmado_en?: string
+          creado_en?: string
+          actualizado_en?: string
+        }
+        Update: {
+          id?: string
+          reserva_id?: string
+          capitan_id?: string | null
+          capitan_nombre?: string
+          titular_nombre?: string
+          titular_documento?: string
+          acompanantes?: Json
+          texto_contrato?: string
+          firma_datos?: string
+          firmado_en?: string
+          creado_en?: string
+          actualizado_en?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reserva_contratos_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reserva_contratos_capitan_id_fkey"
+            columns: ["capitan_id"]
             isOneToOne: false
             referencedRelation: "usuarios"
             referencedColumns: ["id"]

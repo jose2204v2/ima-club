@@ -24,7 +24,7 @@ barcos|id:uuid:=,empresa_id:uuid:?,nombre:text:!,capacidad:int4:!,precio_base:nu
 cambios_operativos|id:uuid:=,reserva_id:uuid:?,descripcion:text:!,solicitado_por:uuid:?,aprobado_por:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=
 clientes|id:uuid:=,nombre:text:!,apellidos:text:!,email:text:?,phone:text:?,nationality:text:?,documento:text:?,consentimiento_rgpd:bool:?,created_at:timestamptz:?,agencia_propietaria_id:uuid:?,proveniencia:text:?,proveniencia_detalle:text:?,referido_por:text:?
 comisiones|id:uuid:=,reserva_id:uuid:?,agency_id:uuid:?,owner_id:uuid:?,porcentaje:numeric:?,base_amount:numeric:?,commission_amount:numeric:?,created_at:timestamptz:?,estado:text:=,pagada_el:timestamptz:?,referencia:text:?,pagada_por:uuid:?,confirmada_el:timestamptz:?,declarada_por_agencia:bool:=,monto_pagado:numeric:=
-config_armador|id:uuid:=,empresa_id:uuid:!,pct_deposito:numeric:=,minutos_tbc:int4:=,politica_cancelacion_id:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=
+config_armador|id:uuid:=,empresa_id:uuid:!,pct_deposito:numeric:=,minutos_tbc:int4:=,politica_cancelacion_id:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=,plantilla_contrato:text:?
 config_plataforma|id:int2:=,tasa_reserva:numeric:=,pct_comision_extras:numeric:?,quien_asume_stripe:text:?,tipo_tasa_reserva:text:=,pct_tasa_reserva:numeric:=,razon_social:text:?,nif_cif:text:?,domicilio_fiscal:text:?,email_legal:text:?,texto_aviso_legal:text:?,texto_privacidad:text:?,texto_cookies:text:?,texto_condiciones_plataforma:text:?,exigir_stripe_agencia:bool:=,created_at:timestamptz:=,updated_at:timestamptz:=
 contratos|id:uuid:=,reservation_id:uuid:?,document_url:text:?,signed_at:timestamptz:?,version:text:?,created_at:timestamptz:?,status:text:?,signed_by:text:?
 conversaciones|id:uuid:=,propuesta_id:uuid:?,client_id:uuid:?,channel:text:?,created_at:timestamptz:?,agent_last_read_at:timestamptz:?
@@ -55,6 +55,7 @@ reembolsos|id:uuid:=,pago_id:uuid:?,importe:numeric:=,motivo:text:?,incluye_tasa
 registro_auditoria|id:int8:!,tabla_afectada:text:!,operacion:text:!,datos_anteriores:Json:?,datos_nuevos:Json:?,usuario_id:uuid:?,fecha:timestamptz:?
 reservas|id:uuid:=,proposal_id:uuid:?,cliente_id:uuid:?,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,status:enum:reservation_status:?,total_price:numeric:!,assigned_captain_id:uuid:?,created_at:timestamptz:?,cancelada_el:timestamptz:?,cancelada_por:uuid:?,motivo_cancelacion:text:?,checkin_token:uuid:=,email_confirmacion_el:timestamptz:?
 reserva_tripulacion|id:uuid:=,reserva_id:uuid:!,usuario_id:uuid:!,rol_en_salida:text:=,created_at:timestamptz:=
+reserva_contratos|id:uuid:=,reserva_id:uuid:!,capitan_id:uuid:?,capitan_nombre:text:!,titular_nombre:text:!,titular_documento:text:!,acompanantes:Json:=,texto_contrato:text:!,firma_datos:text:!,firmado_en:timestamptz:=,creado_en:timestamptz:=,actualizado_en:timestamptz:=
 reserva_checklist_items|id:uuid:=,reserva_id:uuid:!,origen:text:!,extra_id:uuid:?,nombre_snapshot:text:!,completado:bool:=,completado_por:uuid:?,completado_el:timestamptz:?,orden:int4:=,created_at:timestamptz:=,updated_at:timestamptz:=
 tareas|id:uuid:=,reservation_id:uuid:?,usuario_id:uuid:?,description:text:?,due_date:timestamptz:?,status:enum:task_status:?,created_at:timestamptz:?
 tarifas|id:uuid:=,barco_id:uuid:?,temporada_id:uuid:?,duracion_horas:numeric:!,price:numeric:!,discount_pct:numeric:?,created_at:timestamptz:?,route:text:=
@@ -164,6 +165,8 @@ reservas>cliente_id>clientes>reservations_client_id_fkey
 reservas>proposal_id>propuestas>reservations_proposal_id_fkey
 reserva_tripulacion>reserva_id>reservas>reserva_tripulacion_reserva_id_fkey
 reserva_tripulacion>usuario_id>usuarios>reserva_tripulacion_usuario_id_fkey
+reserva_contratos>reserva_id>reservas>reserva_contratos_reserva_id_fkey
+reserva_contratos>capitan_id>usuarios>reserva_contratos_capitan_id_fkey
 barco_incluidos>barco_id>barcos>barco_incluidos_barco_id_fkey
 barco_incluidos>extra_id>extras>barco_incluidos_extra_id_fkey
 reserva_checklist_items>reserva_id>reservas>reserva_checklist_items_reserva_id_fkey

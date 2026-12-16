@@ -41,6 +41,8 @@ import {
   TIPOS_IMAGEN,
   extensionSegura,
   validarArchivoSeguro,
+  TAMANO_MAXIMO_IMAGEN_BYTES,
+  TAMANO_MAXIMO_VIDEO_BYTES,
   type TipoArchivoSeguro,
 } from "@/utils/archivos-seguros";
 import { formatearEuros } from "@/app/client/[id]/formato";
@@ -50,8 +52,8 @@ const CAMPO =
   "min-h-11 w-full rounded-xl border border-slate-900/12 bg-white px-3 py-2.5 text-sm text-lux-ink outline-none transition-colors focus:border-lux-sea focus:ring-2 focus:ring-lux-turquoise/20";
 
 const BUCKET = "barcos-media";
-const TAMANO_MAXIMO = 5 * 1024 * 1024; // 5 MB para imágenes (límite histórico)
-const TAMANO_MAXIMO_HERO = 25 * 1024 * 1024; // Fase 10: bucket ampliado a 25 MB para vídeo
+const TAMANO_MAXIMO = TAMANO_MAXIMO_IMAGEN_BYTES; // 25 MB imágenes (Bloque D; bucket 50 MiB)
+const TAMANO_MAXIMO_HERO = TAMANO_MAXIMO_VIDEO_BYTES; // 50 MB vídeo Hero (Bloque D)
 const MAX_GALERIA = 8;
 
 /** Glifo de WhatsApp (lucide no incluye iconos de marca): mismo SVG que el portal. */
@@ -197,7 +199,9 @@ export default function DisenoCaptacion() {
     setSubiendo("hero");
     const subida = await subirUnArchivo(archivo, "hero", {
       tiposPermitidos: TIPOS_HERO,
-      tamanoMaximo: TAMANO_MAXIMO_HERO,
+      // Bloque D: imagen Hero ≤25 MB, vídeo Hero ≤50 MB (por MIME declarado;
+      // el contenido real se valida con Magic Bytes en subirUnArchivo).
+      tamanoMaximo: archivo.type.startsWith("video/") ? TAMANO_MAXIMO_HERO : TAMANO_MAXIMO,
     });
     if (subida) {
       await quitarDeStorageSiEsDelBucket(hero || null);
@@ -394,7 +398,7 @@ export default function DisenoCaptacion() {
               <button type="button" onClick={() => inputHero.current?.click()} disabled={subiendo !== null} className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-lux-turquoise/50 bg-lux-turquoise/5 px-4 py-8 text-center transition hover:border-lux-turquoise hover:bg-lux-turquoise/10 disabled:opacity-50">
                 {subiendo === "hero" ? <LoaderCircle size={26} className="animate-spin text-lux-sea" /> : heroMediaTipo === "video" ? <Video size={26} className="text-lux-sea" /> : <ImagePlus size={26} className="text-lux-sea" />}
                 <span className="text-sm font-bold text-lux-ink">{heroMediaTipo === "video" ? "Subir vídeo Hero" : "Subir imagen Hero"}</span>
-                <span className="text-xs text-slate-500">Imagen: JPG, PNG, WEBP o AVIF · Vídeo: MP4 o WEBM · hasta 25 MB · se valida el contenido real</span>
+                <span className="text-xs text-slate-500">Imagen: JPG, PNG, WEBP o AVIF hasta 25 MB · Vídeo: MP4 o WEBM hasta 50 MB · se valida el contenido real</span>
               </button>
             )}
           </div>

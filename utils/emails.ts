@@ -5,6 +5,7 @@ import { createAdminClient } from '@/utils/supabase-admin';
 import { descifrarSecretoSeguro } from '@/utils/crypto';
 import { renderizarPlantillaBienvenida } from '@/utils/leads';
 import { etiquetaProveniencia } from '@/utils/proveniencia';
+import { existeContratoFirmado } from '@/utils/contrato-capitan';
 
 /**
  * Emails transaccionales con Resend y branding de la empresa emisora (v3 §11).
@@ -18,7 +19,9 @@ import { etiquetaProveniencia } from '@/utils/proveniencia';
  *   con prioridad sobre `email_from`, `brand_logo_url`, `brand_color`); el
  *   idioma por defecto del cliente es inglés.
  * - El email de confirmación incluye el **QR de embarque** con un token único
- *   (`reservas.checkin_token`, migración 0012).
+ *   (`reservas.checkin_token`, migración 0012) **solo si el contrato ya está
+ *   firmado** (Bloque D, `0038`, gate en servidor): si no, enlaza al portal del
+ *   cliente para firmarlo y el token nunca sale en el correo.
  */
 
 export type ResultadoEmail = {
@@ -53,6 +56,11 @@ export function origenPublico(): string {
 /** URL del pase de embarque que se codifica en el QR. */
 export function urlCheckin(token: string): string {
   return `${origenPublico()}/checkin/${token}`;
+}
+
+/** URL pública del portal del cliente (`/client/[propuestaId]`), para firmar el contrato. */
+export function urlPortalCliente(propuestaId: string): string {
+  return `${origenPublico()}/client/${propuestaId}`;
 }
 
 let clienteResend: Resend | null = null;
@@ -266,7 +274,12 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
 
     const branding: Branding = brandingDeEmpresa(empresa ?? null);
 
-    const checkinUrl = urlCheckin(reserva.checkin_token);
+    // Gate del QR (Bloque D, `0038`): el token solo sale en el correo si el
+    // contrato a nombre del capitán ya está firmado. Si no, se enlaza al
+    // portal del cliente para firmar y el pase nunca viaja en el email.
+    const contratoFirmado = await existeContratoFirmado(admin, reserva.id);
+    const checkinUrl = contratoFirmado ? urlCheckin(reserva.checkin_token) : null;
+    const firmaUrl = reserva.proposal_id ? urlPortalCliente(reserva.proposal_id) : null;
     const nombreCliente = [cliente.nombre, cliente.apellidos].filter(Boolean).join(' ');
     const nombreBarco = barco?.nombre ?? 'Your boat';
 
@@ -279,6 +292,7 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
       horaInicio: franja?.hora_inicio ?? null,
       horaFin: franja?.hora_fin ?? null,
       checkinUrl,
+      firmaUrl,
     });
 
     const remitente = remitenteDe(branding);
@@ -295,7 +309,13 @@ export async function enviarEmailConfirmacionReserva(reservaId: string): Promise
       html,
       text: `Your booking is confirmed.\n\nBoat: ${nombreBarco}\nDate: ${formatearFecha(
         reserva.fecha
-      )}\nTime: ${reserva.clave_franja}\n\nBoarding pass: ${checkinUrl}\n\nSee you on board!`,
+      )}\nTime: ${reserva.clave_franja}\n${
+        checkinUrl
+          ? `\nBoarding pass: ${checkinUrl}\n`
+          : firmaUrl
+            ? `\nNext step: sign your captain contract to unlock your boarding pass: ${firmaUrl}\n`
+            : ''
+      }\nSee you on board!`,
     });
 
     if (error) return { enviado: false, motivo: error.message, destinatario: cliente.email };
@@ -430,7 +450,10 @@ type DatosConfirmacion = {
   franja: string;
   horaInicio: string | null;
   horaFin: string | null;
-  checkinUrl: string;
+  /** QR real solo si el contrato está firmado (Bloque D, `0038`); si no, `null`. */
+  checkinUrl: string | null;
+  /** Enlace al portal para firmar cuando aún no hay contrato (gate del QR). */
+  firmaUrl: string | null;
 };
 
 /** Datos comunes de una reserva para los emails de automatización ARM. */
@@ -448,7 +471,12 @@ type ContextoReservaArm = {
   branding: Branding;
   /** API key Resend de la empresa emisora (cifrada); se descifra solo al enviar. */
   resendApiKey: string | null;
-  checkinUrl: string;
+  /** QR real solo si el contrato está firmado (Bloque D, `0038`); si no, `null`. */
+  checkinUrl: string | null;
+  /** Enlace al portal para firmar cuando aún no hay contrato (gate del QR). */
+  firmaUrl: string | null;
+  /** ¿Contrato electrónico firmado? Decide si el recordatorio lleva el QR. */
+  contratoFirmado: boolean;
   saldoPendiente: number;
   propuestaId: string | null;
 };
@@ -526,6 +554,9 @@ async function cargarContextoReservaArm(
   const pagado = (pagos ?? []).reduce((total, pago) => total + Number(pago.amount ?? 0), 0);
   const saldoPendiente = Math.max(Number(reserva.total_price ?? 0) - pagado, 0);
 
+  // Gate del QR (Bloque D, `0038`): sin contrato firmado el token ni se carga.
+  const contratoFirmado = await existeContratoFirmado(admin, reserva.id);
+
   return {
     contexto: {
       reservaId: reserva.id,
@@ -540,7 +571,9 @@ async function cargarContextoReservaArm(
       clienteEmail: cliente.email,
       branding: brandingDeEmpresa(empresa ?? null),
       resendApiKey: empresa?.resend_api_key ?? null,
-      checkinUrl: urlCheckin(reserva.checkin_token),
+      checkinUrl: contratoFirmado ? urlCheckin(reserva.checkin_token) : null,
+      firmaUrl: reserva.proposal_id ? urlPortalCliente(reserva.proposal_id) : null,
+      contratoFirmado,
       saldoPendiente,
       propuestaId: reserva.proposal_id ?? null,
     },
@@ -584,7 +617,13 @@ export async function enviarRecordatorioPreCharter24h(reservaId: string): Promis
         contexto.saldoPendiente > 0
           ? `Balance to pay on board: ${formatearImporte(contexto.saldoPendiente)}\n`
           : ''
-      }\nBoarding pass: ${contexto.checkinUrl}\n\nSee you on board!`,
+      }${
+        contexto.checkinUrl
+          ? `\nBoarding pass: ${contexto.checkinUrl}\n`
+          : contexto.firmaUrl
+            ? `\nAction needed: sign your captain contract today to unlock your boarding pass: ${contexto.firmaUrl}\n`
+            : ''
+      }\nSee you on board!`,
     }, { idempotencyKey: `recordatorio-pre-charter/${reservaId}` });
 
     if (error) {
@@ -659,15 +698,53 @@ export async function enviarSeguimientoPostCharter24h(reservaId: string): Promis
 
 /** Plantilla del email de confirmación (inglés por defecto, v3 §11). */
 function plantillaConfirmacion(datos: DatosConfirmacion): string {
-  const { branding, clienteNombre, barcoNombre, fecha, franja, horaInicio, horaFin, checkinUrl } =
-    datos;
+  const {
+    branding,
+    clienteNombre,
+    barcoNombre,
+    fecha,
+    franja,
+    horaInicio,
+    horaFin,
+    checkinUrl,
+    firmaUrl,
+  } = datos;
 
   const horario =
     horaInicio && horaFin ? `${formatearHora(horaInicio)} – ${formatearHora(horaFin)}` : franja;
 
-  const qr = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
-    checkinUrl
-  )}`;
+  // Gate del QR (Bloque D, `0038`): sin firma no hay pase en el correo.
+  const qr = checkinUrl
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+        checkinUrl
+      )}`
+    : null;
+
+  const bloquePase = checkinUrl
+    ? `<div style="text-align:center;padding:16px;border:1px dashed #cbd5e1;border-radius:12px;margin-bottom:20px;">
+                   <p style="margin:0 0 12px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">
+                     Boarding pass
+                   </p>
+                   <img src="${qr}" alt="Boarding QR" width="200" height="200" style="display:block;margin:0 auto 12px;border-radius:8px;" />
+                   <a href="${escapar(checkinUrl)}" style="font-size:13px;color:${branding.color};text-decoration:none;word-break:break-all;">${escapar(checkinUrl)}</a>
+                   <p style="margin:12px 0 0;font-size:12px;color:#64748b;line-height:1.5;">
+                     Show this QR to the crew when boarding. It is unique to your booking.
+                   </p>
+                 </div>`
+    : firmaUrl
+      ? `<div style="text-align:center;padding:16px;border:1px dashed #cbd5e1;border-radius:12px;margin-bottom:20px;">
+                   <p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">
+                     Next step: sign your contract
+                   </p>
+                   <p style="margin:0 0 12px;font-size:13px;color:#334155;line-height:1.5;">
+                     Sign your captain contract to unlock your boarding pass with QR.
+                   </p>
+                   <a href="${escapar(firmaUrl)}" style="display:inline-block;background:${branding.color};color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 24px;border-radius:10px;">Sign contract</a>
+                   <p style="margin:12px 0 0;font-size:12px;color:#64748b;line-height:1.5;word-break:break-all;">
+                     ${escapar(firmaUrl)}
+                   </p>
+                 </div>`
+      : '';
 
   const logo = branding.logo
     ? `<img src="${escapar(branding.logo)}" alt="${escapar(branding.nombre)}" style="max-height:48px;display:block;margin:0 auto 12px;" />`
@@ -719,16 +796,7 @@ function plantillaConfirmacion(datos: DatosConfirmacion): string {
                   </tr>
                 </table>
 
-                <div style="text-align:center;padding:16px;border:1px dashed #cbd5e1;border-radius:12px;margin-bottom:20px;">
-                  <p style="margin:0 0 12px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">
-                    Boarding pass
-                  </p>
-                  <img src="${qr}" alt="Boarding QR" width="200" height="200" style="display:block;margin:0 auto 12px;border-radius:8px;" />
-                  <a href="${escapar(checkinUrl)}" style="font-size:13px;color:${branding.color};text-decoration:none;word-break:break-all;">${escapar(checkinUrl)}</a>
-                  <p style="margin:12px 0 0;font-size:12px;color:#64748b;line-height:1.5;">
-                    Show this QR to the crew when boarding. It is unique to your booking.
-                  </p>
-                </div>
+                ${bloquePase}
 
                 ${
                   contacto
@@ -816,9 +884,36 @@ function plantillaRecordatorio(datos: ContextoReservaArm): string {
   const horario =
     horaInicio && horaFin ? `${formatearHora(horaInicio)} – ${formatearHora(horaFin)}` : claveFranja;
 
-  const qr = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
-    datos.checkinUrl
-  )}`;
+  // Gate del QR (Bloque D, `0038`): sin firma no hay pase en el recordatorio.
+  const qr = datos.checkinUrl
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(
+        datos.checkinUrl
+      )}`
+    : null;
+
+  const bloquePase = datos.checkinUrl
+    ? `<div style="text-align:center;padding:16px;border:1px dashed #cbd5e1;border-radius:12px;margin-bottom:20px;">
+                    <p style="margin:0 0 12px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">Your boarding pass</p>
+                    <img src="${qr}" alt="Boarding QR" width="200" height="200" style="display:block;margin:0 auto 12px;border-radius:8px;" />
+                    <a href="${escapar(
+                      datos.checkinUrl
+                    )}" style="font-size:13px;color:${branding.color};text-decoration:none;word-break:break-all;">${escapar(
+                      datos.checkinUrl
+                    )}</a>
+                    <p style="margin:12px 0 0;font-size:12px;color:#64748b;line-height:1.5;">Show this QR to the crew when boarding. Please arrive 15 minutes before departure.</p>
+                  </div>`
+    : datos.firmaUrl
+      ? `<div style="text-align:center;padding:16px;border:1px dashed #f59e0b;border-radius:12px;margin-bottom:20px;background:#fffbeb;">
+                    <p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#92400e;">Action needed today: sign your contract</p>
+                    <p style="margin:0 0 12px;font-size:13px;color:#78350f;line-height:1.5;">Your boarding pass is locked until you sign your captain contract.</p>
+                    <a href="${escapar(
+                      datos.firmaUrl
+                    )}" style="display:inline-block;background:${branding.color};color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 24px;border-radius:10px;">Sign contract now</a>
+                    <p style="margin:12px 0 0;font-size:12px;color:#92400e;line-height:1.5;word-break:break-all;">${escapar(
+                      datos.firmaUrl
+                    )}</p>
+                  </div>`
+      : '';
 
   const saldo =
     datos.saldoPendiente > 0
@@ -878,16 +973,7 @@ function plantillaRecordatorio(datos: ContextoReservaArm): string {
 
                 ${saldo}
 
-                <div style="text-align:center;padding:16px;border:1px dashed #cbd5e1;border-radius:12px;margin-bottom:20px;">
-                  <p style="margin:0 0 12px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">Your boarding pass</p>
-                  <img src="${qr}" alt="Boarding QR" width="200" height="200" style="display:block;margin:0 auto 12px;border-radius:8px;" />
-                  <a href="${escapar(
-                    datos.checkinUrl
-                  )}" style="font-size:13px;color:${branding.color};text-decoration:none;word-break:break-all;">${escapar(
-                    datos.checkinUrl
-                  )}</a>
-                  <p style="margin:12px 0 0;font-size:12px;color:#64748b;line-height:1.5;">Show this QR to the crew when boarding. Please arrive 15 minutes before departure.</p>
-                </div>
+                ${bloquePase}
 
                 ${bloqueContacto(branding)}
 

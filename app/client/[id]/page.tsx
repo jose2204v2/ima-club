@@ -4,10 +4,17 @@ import { createAdminClient } from '@/utils/supabase-admin';
 import { normalizarTelefono } from '@/utils/telefonos';
 import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
 import { resolverDisenoPropuesta } from '@/utils/captacion-visual';
+import {
+  resolverArmadorReserva,
+  resolverCapitanContrato,
+  resolverPlantillaContrato,
+} from '@/utils/contrato-capitan';
 import PortalCliente from './PortalCliente';
 import { formatearFecha } from './formato';
 import type {
+  PortalAcompanante,
   PortalAsesor,
+  PortalContrato,
   PortalExperiencia,
   PortalDiseno,
   PortalGaleria,
@@ -194,7 +201,7 @@ export default async function ClientPortalPage({
 
   const { data: reserva } = await admin
     .from('reservas')
-    .select('id, status, total_price, checkin_token')
+    .select('id, status, total_price, checkin_token, assigned_captain_id, barco_id')
     .eq('proposal_id', propuestaId)
     .maybeSingle();
 
@@ -240,13 +247,27 @@ export default async function ClientPortalPage({
 
   const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? null;
 
-  // QR de embarque (v3 §5.2 paso 5 y §11): URL pública del pase de check-in.
+  // Contrato a nombre del capitán (Bloque D, `0038`): gate del QR.
+  // Sin firma NO se construye `checkinUrl`, así el token nunca llega al navegador.
+  const contratoPortal: PortalContrato = await cargarContratoPortal(
+    admin,
+    reserva
+      ? {
+          reservaId: reserva.id,
+          assignedCaptainId: reserva.assigned_captain_id,
+          barcoId: propuesta.barco_id ?? reserva.barco_id ?? null,
+        }
+      : null
+  );
+
+  // QR de embarque (v3 §5.2 paso 5 y §11): solo tras firmar el contrato.
   const cabeceras = await headers();
   const host = cabeceras.get('host') ?? 'localhost:3000';
   const protocolo = host.startsWith('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https';
-  const checkinUrl = reserva?.checkin_token
-    ? `${protocolo}://${host}/checkin/${reserva.checkin_token}`
-    : null;
+  const checkinUrl =
+    contratoPortal.firmado && reserva?.checkin_token
+      ? `${protocolo}://${host}/checkin/${reserva.checkin_token}`
+      : null;
 
   return (
     <PortalCliente
@@ -258,6 +279,7 @@ export default async function ClientPortalPage({
       reserva={reservaPortal}
       publishableKey={publishableKey}
       checkinUrl={checkinUrl}
+      contrato={contratoPortal}
       galeria={galeria}
       experiencias={experiencias}
       asesor={asesor}
@@ -343,6 +365,75 @@ async function cargarIncluidosBarco(
     const extra = fila.extras as { name?: string } | null;
     const nombre = extra?.name?.trim();
     return nombre ? [{ nombre }] : [];
+  });
+}
+
+/**
+ * Contrato del portal (Bloque D, `0038`).
+ *
+ * Si ya está firmado devuelve el snapshot (titular, acompañantes y firma) para
+ * desbloquear el QR. Si no, resuelve capitán y plantilla del armador en
+ * servidor para pintar el formulario: el navegador nunca elige ninguno de los
+ * dos y el endpoint los vuelve a resolver al guardar.
+ */
+async function cargarContratoPortal(
+  admin: ReturnType<typeof createAdminClient>,
+  reserva: { reservaId: string; assignedCaptainId: string | null; barcoId: string | null } | null
+): Promise<PortalContrato> {
+  const pendiente: PortalContrato = {
+    firmado: false,
+    capitanNombre: null,
+    plantillaTexto: null,
+    titularNombre: null,
+    titularDocumento: null,
+    acompanantes: [],
+    firmadoEl: null,
+    firmaDatos: null,
+  };
+
+  if (!reserva) return pendiente;
+
+  const { data: contrato } = await admin
+    .from('reserva_contratos')
+    .select('capitan_nombre, titular_nombre, titular_documento, acompanantes, firmado_en, firma_datos')
+    .eq('reserva_id', reserva.reservaId)
+    .maybeSingle();
+
+  if (contrato) {
+    return {
+      firmado: true,
+      capitanNombre: contrato.capitan_nombre,
+      plantillaTexto: null,
+      titularNombre: contrato.titular_nombre,
+      titularDocumento: contrato.titular_documento,
+      acompanantes: leerAcompanantesPortal(contrato.acompanantes),
+      firmadoEl: contrato.firmado_en,
+      firmaDatos: contrato.firma_datos,
+    };
+  }
+
+  const capitan = await resolverCapitanContrato(
+    admin,
+    { assigned_captain_id: reserva.assignedCaptainId },
+    reserva.reservaId
+  );
+  const armadorId = await resolverArmadorReserva(admin, reserva.barcoId);
+  const plantillaTexto = await resolverPlantillaContrato(admin, armadorId);
+
+  return { ...pendiente, capitanNombre: capitan.nombre, plantillaTexto };
+}
+
+/** Normaliza el jsonb `reserva_contratos.acompanantes` a la lista del portal. */
+function leerAcompanantesPortal(valor: unknown): PortalAcompanante[] {
+  if (!Array.isArray(valor)) return [];
+
+  return valor.flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    const registro = item as Record<string, unknown>;
+    const nombre = typeof registro.nombre === 'string' ? registro.nombre.trim() : '';
+    const documento = typeof registro.documento === 'string' ? registro.documento.trim() : '';
+    if (!nombre && !documento) return [];
+    return [{ nombre, documento }];
   });
 }
 

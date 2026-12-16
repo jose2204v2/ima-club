@@ -14,10 +14,12 @@ import {
   FileText,
 } from 'lucide-react';
 import PagoUnico from './PagoUnico';
+import FirmaContrato from './FirmaContrato';
 import CarruselBarcoLujo from './CarruselBarcoLujo';
 import { formatearEuros, formatearFecha, formatearHora } from './formato';
 import type {
   PortalAsesor,
+  PortalContrato,
   PortalDiseno,
   PortalExperiencia,
   PortalGaleria,
@@ -56,6 +58,7 @@ export default function PortalCliente({
   reserva,
   publishableKey,
   checkinUrl,
+  contrato,
   galeria = [],
   experiencias = [],
   asesor = null,
@@ -72,6 +75,8 @@ export default function PortalCliente({
   reserva: PortalReserva;
   publishableKey: string | null;
   checkinUrl: string | null;
+  /** Contrato a nombre del capitán (Bloque D): gate del QR de embarque. */
+  contrato: PortalContrato;
   galeria?: PortalGaleria;
   experiencias?: PortalExperiencia[];
   asesor?: PortalAsesor;
@@ -423,30 +428,82 @@ export default function PortalCliente({
                 </p>
               </div>
 
-              {qrBoarding && checkinUrl ? (
-                <div className="mt-4 rounded-2xl border border-slate-900/8 bg-white p-5 text-center shadow-[var(--shadow-card)]">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                    Pase de embarque
+              {!contrato.firmado ? (
+                <div className="mt-4 rounded-2xl border border-slate-900/8 bg-white p-5 shadow-[var(--shadow-card)]">
+                  <p className="text-center text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    Contrato a nombre del capitán
                   </p>
-                  <Image
-                    src={qrBoarding}
-                    alt="QR de embarque"
-                    width={190}
-                    height={190}
-                    className="mx-auto my-3 rounded-lg border border-slate-900/8 bg-white p-2"
-                  />
-                  <a
-                    href={checkinUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="break-all text-xs text-lux-sea transition-colors hover:text-lux-navy"
-                  >
-                    {checkinUrl}
-                  </a>
-                  <p className="mt-2 text-xs text-slate-500">
-                    Muestra este QR al capitán cuando embarquen. Es único para tu reserva.
+                  <p className="mt-1 text-center text-sm text-slate-600">
+                    Firma tu contrato para desbloquear tu pase de embarque con QR.
                   </p>
+                  <div className="mt-4">
+                    <FirmaContrato
+                      propuestaId={propuesta.id}
+                      contrato={contrato}
+                      onFirmado={() => router.refresh()}
+                    />
+                  </div>
                 </div>
+              ) : contrato.firmado ? (
+                <>
+                  <div className="mt-4 rounded-2xl border border-slate-900/8 bg-white p-5 shadow-[var(--shadow-card)]">
+                    <p className="flex items-center justify-center gap-2 text-sm font-bold text-emerald-700">
+                      <CheckCircle2 size={16} /> Contrato firmado
+                    </p>
+                    <p className="mt-1 text-center text-xs text-slate-600">
+                      Titular: {contrato.titularNombre ?? '—'}
+                      {contrato.titularDocumento ? ` · ${contrato.titularDocumento}` : ''}
+                      {contrato.capitanNombre ? ` · Capitán: ${contrato.capitanNombre}` : ''}
+                    </p>
+                    {contrato.acompanantes.length > 0 ? (
+                      <ul className="mt-2 space-y-1 text-center text-xs text-slate-500">
+                        {contrato.acompanantes.map((acompanante, indice) => (
+                          <li key={`${acompanante.nombre}-${indice}`}>
+                            {acompanante.nombre}
+                            {acompanante.documento ? ` · ${acompanante.documento}` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {contrato.firmaDatos ? (
+                      <div className="mt-3 flex items-center justify-center gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={contrato.firmaDatos}
+                          alt="Tu firma en el contrato"
+                          className="h-16 rounded-md border border-slate-900/10 bg-white object-contain px-2"
+                        />
+                        <span className="text-[11px] text-slate-500">Tu firma</span>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {qrBoarding && checkinUrl ? (
+                    <div className="mt-4 rounded-2xl border border-slate-900/8 bg-white p-5 text-center shadow-[var(--shadow-card)]">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                        Pase de embarque
+                      </p>
+                      <Image
+                        src={qrBoarding}
+                        alt="QR de embarque"
+                        width={190}
+                        height={190}
+                        className="mx-auto my-3 rounded-lg border border-slate-900/8 bg-white p-2"
+                      />
+                      <a
+                        href={checkinUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="break-all text-xs text-lux-sea transition-colors hover:text-lux-navy"
+                      >
+                        {checkinUrl}
+                      </a>
+                      <p className="mt-2 text-xs text-slate-500">
+                        Muestra este QR al capitán cuando embarquen. Es único para tu reserva.
+                      </p>
+                    </div>
+                  ) : null}
+                </>
               ) : null}
             </>
           ) : puedePagar ? (

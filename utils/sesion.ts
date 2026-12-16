@@ -172,7 +172,20 @@ export const RUTAS_AGENTE_SIMPLE = [
   '/dashboard/config',
 ] as const;
 
-export type MotivoBloqueoRuta = 'tripulacion' | 'solo_agencia' | 'solo_armador' | 'agente_simple';
+/**
+ * Ruta de Finanzas corporativas (THE TRIBE Bloque C, `0037`): solo el armador
+ * (Marc) con permiso financiero y el admin de plataforma. Es la única pantalla
+ * del dashboard cerrada a coordinadores, comerciales y tripulación aunque
+ * pertenezcan a la empresa armadora.
+ */
+export const RUTA_FINANZAS = '/dashboard/finanzas';
+
+export type MotivoBloqueoRuta =
+  | 'tripulacion'
+  | 'solo_agencia'
+  | 'solo_armador'
+  | 'agente_simple'
+  | 'finanzas';
 
 export type AccesoRuta =
   | { permitido: true }
@@ -203,6 +216,23 @@ function coincideRuta(path: string, base: string): boolean {
  */
 export function tienePermisoFinanciero(membresia: MembresiaEmpresa | null): boolean {
   return membresia?.permisos?.ver_comisiones === true;
+}
+
+/**
+ * ¿Puede abrir Finanzas (Bloque C, `0037`)? Solo el admin de plataforma o la
+ * empresa activa de tipo `armador` cuyo puesto puede mutar finanzas
+ * (`contextoPuedeMutarFinanzas`): en la práctica, Marc y el admin. Lo usan el
+ * guard de ruta (`resolverAccesoRuta`), el menú (`DashboardShell`), la propia
+ * pantalla y el resumen de pagos por trabajador. La RLS de `gastos_empresa`
+ * y `pagos_empleados` (`es_miembro`) sigue siendo la última barrera en BD.
+ */
+export function puedeVerFinanzas(contexto: ContextoSesion): boolean {
+  if (contexto.esAdminPlataforma) return true;
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return false;
+
+  return tieneTipo(empresa, 'armador') && contextoPuedeMutarFinanzas(contexto);
 }
 
 /** Empresa activa con un único tipo (`['agencia']` o `['armador']`). */
@@ -249,6 +279,12 @@ export function resolverAccesoRuta(contexto: ContextoSesion, ruta: string): Acce
     // La tripulación no entra en las reglas por tipo de empresa: su destino ya
     // está acotado a la vista capitán.
     return { permitido: true };
+  }
+
+  // THE TRIBE Bloque C: Finanzas solo para el armador (Marc) y el admin.
+  // Ni siquiera un coordinador/comercial de la empresa armadora entra por URL.
+  if (coincideRuta(path, RUTA_FINANZAS) && !puedeVerFinanzas(contexto)) {
+    return { permitido: false, destino: '/dashboard', motivo: 'finanzas' };
   }
 
   if (

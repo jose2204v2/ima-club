@@ -7,9 +7,13 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   CalendarDays,
+  ChevronDown,
+  ChevronUp,
   FileText,
+  History,
   LoaderCircle,
   Plus,
+  Ship,
   Trash2,
   UserCheck,
   UserCog,
@@ -24,8 +28,8 @@ import {
   registrarDocumentoTrabajador,
 } from "@/app/actions/empresa";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
-import { fechaHoyISO } from "@/utils/operacion";
-import type { ContextoSesion } from "@/utils/sesion";
+import { fechaHoyISO, formatearEuros } from "@/utils/operacion";
+import { puedeVerFinanzas, type ContextoSesion } from "@/utils/sesion";
 import PageHeaderNautico from "../components/PageHeaderNautico";
 
 /**
@@ -42,6 +46,20 @@ type DiaLibre = Pick<
   "id" | "usuario_id" | "fecha_desde" | "fecha_hasta"
 >;
 
+type PagoEmpleado = Database["public"]["Tables"]["pagos_empleados"]["Row"];
+
+/** Salida asignada a un trabajador (THE TRIBE Bloque C, `0037`): una fila por
+ * reserva en la que aparece como capitán (`assigned_captain_id`) o en
+ * `reserva_tripulacion`, con el rol que desempeñó a bordo. */
+type SalidaHistorial = {
+  reservaId: string;
+  fecha: string;
+  claveFranja: string;
+  estado: string | null;
+  barcoNombre: string;
+  rol: string;
+};
+
 type Fila = {
   membresiaId: string;
   usuarioId: string;
@@ -51,7 +69,23 @@ type Fila = {
   avatarUrl: string | null;
   documentos: Documento[];
   diasLibres: DiaLibre[];
+  historial: SalidaHistorial[];
+  pagosEmpleado: PagoEmpleado[];
 };
+
+const ROL_SALIDA_ETIQUETA: Record<string, string> = {
+  capitan: "capitán",
+  marinero: "marinero",
+  azafata: "azafata",
+  otro: "tripulación",
+};
+
+function fechaLegible(fecha: string | null): string {
+  if (!fecha) return "—";
+  const [anio, mes, dia] = fecha.split("-");
+  if (!anio || !mes || !dia) return fecha;
+  return `${dia}/${mes}/${anio}`;
+}
 
 const TIPOS_DOCUMENTO = ["Titulación náutica", "Certificado médico", "Seguro"] as const;
 
@@ -92,6 +126,11 @@ export default function TrabajadoresPage() {
   const [libreUsuario, setLibreUsuario] = useState("");
   const [libreDesde, setLibreDesde] = useState(() => fechaHoyISO());
   const [libreHasta, setLibreHasta] = useState(() => fechaHoyISO());
+
+  // Historial laboral expandible por trabajador (Bloque C): solo una ficha
+  // abierta a la vez; los pagos registrados solo se cargan para perfiles con
+  // `puedeVerFinanzas` (Marc/admin) — ver `cargar`.
+  const [expandidoId, setExpandidoId] = useState<string | null>(null);
 
   // Alta de colaborador (Fase 4): crea usuario en Auth + membresía en la empresa activa.
   const [colNombre, setColNombre] = useState("");
@@ -135,24 +174,124 @@ export default function TrabajadoresPage() {
       return;
     }
 
-    const [usuariosRes, documentosRes, diasRes] = await Promise.all([
-      supabase
-        .from("usuarios")
-        .select("id, first_name, last_name, email, avatar_url")
-        .in("id", usuarioIds),
-      supabase
-        .from("documentos_trabajador")
-        .select("id, usuario_id, tipo, caduca_el")
-        .in("usuario_id", usuarioIds),
-      supabase
-        .from("dias_libres")
-        .select("id, usuario_id, fecha_desde, fecha_hasta")
-        .eq("empresa_id", empresaId),
-    ]);
+    const [usuariosRes, documentosRes, diasRes, tripulacionRes, reservasCapitanRes, barcosRes, pagosRes] =
+      await Promise.all([
+        supabase
+          .from("usuarios")
+          .select("id, first_name, last_name, email, avatar_url")
+          .in("id", usuarioIds),
+        supabase
+          .from("documentos_trabajador")
+          .select("id, usuario_id, tipo, caduca_el")
+          .in("usuario_id", usuarioIds),
+        supabase
+          .from("dias_libres")
+          .select("id, usuario_id, fecha_desde, fecha_hasta")
+          .eq("empresa_id", empresaId),
+        // Historial laboral (Bloque C): tripulación por salida + capitán legado.
+        supabase
+          .from("reserva_tripulacion")
+          .select("reserva_id, usuario_id, rol_en_salida")
+          .in("usuario_id", usuarioIds),
+        supabase
+          .from("reservas")
+          .select("id, fecha, clave_franja, status, barco_id, assigned_captain_id")
+          .in("assigned_captain_id", usuarioIds),
+        supabase.from("barcos").select("id, nombre").eq("empresa_id", empresaId),
+        // Pagos a empleados: solo se piden (y solo se muestran) si el perfil
+        // puede ver Finanzas; la query ni se lanza para el resto del equipo.
+        contextoActual && puedeVerFinanzas(contextoActual)
+          ? supabase
+              .from("pagos_empleados")
+              .select("*")
+              .eq("empresa_id", empresaId)
+              .in("empleado_id", usuarioIds)
+              .order("fecha_pago", { ascending: false })
+          : Promise.resolve({ data: [] as PagoEmpleado[], error: null }),
+      ]);
 
     const usuarios = usuariosRes.data ?? [];
     const documentos = documentosRes.data ?? [];
     const dias = diasRes.data ?? [];
+    const pagosEmpleado = (pagosRes.data ?? []) as PagoEmpleado[];
+    const nombreBarcoPorId = new Map((barcosRes.data ?? []).map((b) => [b.id, b.nombre]));
+
+    // Reserva → datos de salida. Primero la tripulación múltiple; después el
+    // capitán asignado legacy completa las que solo constan en `reservas`.
+    const reservaIdsTripulacion = [
+      ...new Set((tripulacionRes.data ?? []).map((t) => t.reserva_id)),
+    ];
+    const todasReservaIds = [
+      ...new Set([
+        ...reservaIdsTripulacion,
+        ...(reservasCapitanRes.data ?? []).map((r) => r.id),
+      ]),
+    ];
+    const datosReserva = new Map<
+      string,
+      { fecha: string; claveFranja: string; estado: string | null; barcoNombre: string }
+    >();
+    if (todasReservaIds.length > 0) {
+      const { data: reservasTripulacion } = await supabase
+        .from("reservas")
+        .select("id, fecha, clave_franja, status, barco_id")
+        .in("id", todasReservaIds);
+      for (const r of reservasTripulacion ?? []) {
+        datosReserva.set(r.id, {
+          fecha: r.fecha,
+          claveFranja: r.clave_franja,
+          estado: r.status,
+          barcoNombre: (r.barco_id ? nombreBarcoPorId.get(r.barco_id) : undefined) ?? "Barco",
+        });
+      }
+    }
+    for (const r of reservasCapitanRes.data ?? []) {
+      if (!datosReserva.has(r.id)) {
+        datosReserva.set(r.id, {
+          fecha: r.fecha,
+          claveFranja: r.clave_franja,
+          estado: r.status,
+          barcoNombre: (r.barco_id ? nombreBarcoPorId.get(r.barco_id) : undefined) ?? "Barco",
+        });
+      }
+    }
+
+    const historialPorUsuario = new Map<string, SalidaHistorial[]>();
+    const registrarSalida = (usuarioId: string, salida: SalidaHistorial) => {
+      const listaUsuario = historialPorUsuario.get(usuarioId) ?? [];
+      if (!listaUsuario.some((s) => s.reservaId === salida.reservaId)) {
+        listaUsuario.push(salida);
+        historialPorUsuario.set(usuarioId, listaUsuario);
+      }
+    };
+    for (const tripulacion of tripulacionRes.data ?? []) {
+      const datos = datosReserva.get(tripulacion.reserva_id);
+      if (!datos) continue;
+      registrarSalida(tripulacion.usuario_id, {
+        reservaId: tripulacion.reserva_id,
+        fecha: datos.fecha,
+        claveFranja: datos.claveFranja,
+        estado: datos.estado,
+        barcoNombre: datos.barcoNombre,
+        rol: tripulacion.rol_en_salida,
+      });
+    }
+    for (const reserva of reservasCapitanRes.data ?? []) {
+      if (!reserva.assigned_captain_id) continue;
+      const datos = datosReserva.get(reserva.id);
+      if (!datos) continue;
+      registrarSalida(reserva.assigned_captain_id, {
+        reservaId: reserva.id,
+        fecha: datos.fecha,
+        claveFranja: datos.claveFranja,
+        estado: datos.estado,
+        barcoNombre: datos.barcoNombre,
+        rol: "capitan",
+      });
+    }
+    for (const listaUsuario of historialPorUsuario.values()) {
+      listaUsuario.sort((a, b) => b.fecha.localeCompare(a.fecha));
+    }
 
     setFilas(
       lista.map((membresia) => {
@@ -169,6 +308,8 @@ export default function TrabajadoresPage() {
           avatarUrl: usuario?.avatar_url ?? null,
           documentos: documentos.filter((d) => d.usuario_id === membresia.usuario_id),
           diasLibres: dias.filter((d) => d.usuario_id === membresia.usuario_id),
+          historial: historialPorUsuario.get(membresia.usuario_id) ?? [],
+          pagosEmpleado: pagosEmpleado.filter((p) => p.empleado_id === membresia.usuario_id),
         };
       })
     );
@@ -296,6 +437,10 @@ export default function TrabajadoresPage() {
     await cargar();
   };
 
+  // Los pagos a empleados solo se muestran a Marc/admin (Bloque C): para el
+  // resto del equipo la query ni siquiera se lanza (ver `cargar`).
+  const veFinanzas = contexto ? puedeVerFinanzas(contexto) : false;
+
   return (
     <div className="space-y-6">
       <PageHeaderNautico
@@ -314,6 +459,7 @@ export default function TrabajadoresPage() {
 
       <form
         onSubmit={handleColaborador}
+        data-seccion-tour="alta-colaborador"
         className="card-luxury space-y-3 p-5"
       >
         <div>
@@ -414,6 +560,7 @@ export default function TrabajadoresPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <form
           onSubmit={handleDocumento}
+          data-seccion-tour="documentos-trabajador"
           className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3"
         >
           <h2 className="text-sm font-bold text-white flex items-center gap-2">
@@ -472,6 +619,7 @@ export default function TrabajadoresPage() {
 
         <form
           onSubmit={handleDiasLibres}
+          data-seccion-tour="dias-libres-trabajador"
           className="card-luxury card-luxury-hover rounded-2xl p-4 space-y-3"
         >
           <h2 className="text-sm font-bold text-white flex items-center gap-2">
@@ -567,7 +715,8 @@ export default function TrabajadoresPage() {
                         <span className="text-emerald-400">activo</span>
                       ) : (
                         <span className="text-slate-500">inactivo</span>
-                      )}
+                      )}{" "}
+                      · {fila.historial.length} salida{fila.historial.length === 1 ? "" : "s"}
                     </p>
                   </div>
                 </div>
@@ -645,6 +794,101 @@ export default function TrabajadoresPage() {
                     </ul>
                   )}
                 </div>
+              </div>
+
+              <div data-seccion-tour="historial-trabajador" className="surface rounded-xl p-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandidoId((actual) => (actual === fila.membresiaId ? null : fila.membresiaId))
+                  }
+                  aria-expanded={expandidoId === fila.membresiaId}
+                  className="flex min-h-10 w-full items-center justify-between gap-2 text-left"
+                >
+                  <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <History size={12} className="text-lux-sea" />
+                    Historial de salidas ({fila.historial.length})
+                    {veFinanzas ? ` · ${fila.pagosEmpleado.length} pago(s) registrado(s)` : ""}
+                  </span>
+                  {expandidoId === fila.membresiaId ? (
+                    <ChevronUp size={15} className="shrink-0 text-slate-400" />
+                  ) : (
+                    <ChevronDown size={15} className="shrink-0 text-slate-400" />
+                  )}
+                </button>
+
+                {expandidoId === fila.membresiaId && (
+                  <div className="mt-2 space-y-4">
+                    <div>
+                      <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        <Ship size={11} /> Salidas asignadas
+                      </p>
+                      {fila.historial.length === 0 ? (
+                        <p className="text-xs italic text-slate-500">
+                          Sin salidas asignadas todavía (capitán en `reservas` o tripulación por salida).
+                        </p>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {fila.historial.map((salida) => (
+                            <li
+                              key={salida.reservaId}
+                              className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-lg bg-white px-2.5 py-1.5 text-xs"
+                            >
+                              <span className="font-semibold text-slate-200">
+                                {fechaLegible(salida.fecha)} · {salida.barcoNombre}
+                              </span>
+                              <span className="text-slate-400">
+                                {ROL_SALIDA_ETIQUETA[salida.rol] ?? salida.rol}
+                                {salida.claveFranja ? ` · ${salida.claveFranja}` : ""}
+                                {salida.estado ? ` · ${salida.estado}` : ""}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+
+                    {veFinanzas && (
+                      <div>
+                        <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Pagos a este trabajador
+                        </p>
+                        {fila.pagosEmpleado.length === 0 ? (
+                          <p className="text-xs italic text-slate-500">
+                            Sin pagos registrados. Regístralos desde Finanzas → «Registrar pago a empleado».
+                          </p>
+                        ) : (
+                          <ul className="space-y-1.5">
+                            {fila.pagosEmpleado.map((pago) => (
+                              <li
+                                key={pago.id}
+                                className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-lg bg-white px-2.5 py-1.5 text-xs"
+                              >
+                                <span className="font-semibold text-slate-200">
+                                  {fechaLegible(pago.fecha_pago)} · {pago.concepto}
+                                </span>
+                                <span className="text-slate-400">
+                                  {pago.tipo} · {formatearEuros(pago.importe)} ·{" "}
+                                  <span
+                                    className={
+                                      pago.estado === "pagado"
+                                        ? "font-bold text-emerald-400"
+                                        : pago.estado === "cancelado"
+                                          ? "text-slate-500"
+                                          : "font-bold text-amber-400"
+                                    }
+                                  >
+                                    {pago.estado}
+                                  </span>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </article>
           ))}

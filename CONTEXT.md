@@ -264,6 +264,31 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `checklist-capitan`, `exigir-stripe-agencia` y guía nueva de Extras
       (`cabecera-seccion`, `mis-extras`, `extra-gratuito`), con el texto de
       `stripe-config` actualizado a 0036. Detalle en §6.2.
+- [x] **THE TRIBE — Bloque C: finanzas corporativas, pagos a personal e
+      historial por trabajador** — **completada** (2026-12-15): migración
+      `0037_the_tribe_finanzas_empresa_y_pagos_personal.sql` aplicada en BD con
+      `gastos_empresa` y `pagos_empleados` (RLS `private.es_admin_plataforma()`
+      o `private.es_miembro(empresa_id)`; 46 tablas públicas). Nueva pantalla
+      `/dashboard/finanzas`, solo para Marc y el admin
+      (`puedeVerFinanzas` en `utils/sesion.ts`: admin de plataforma o empresa
+      armadora activa con `contextoPuedeMutarFinanzas`; guard de ruta con
+      motivo `finanzas`, entrada en `DashboardShell` e i18n `nav.finanzas`):
+      KPIs de ingresos cobrados (atribuidos vía `pagos.linea_id →
+      lineas_reserva → reservas.barco_id` o `empresa_cobradora_id`), comisiones
+      devengadas/pagadas (`comisiones_ledger`), gastos, pagos a empleados y
+      beneficio neto; rentabilidad por barco y por agente pagador
+      (`empresas.nivel_agente`: Joel VIP frente a agentes simples);
+      formularios rápidos de gasto y de pago a empleado (nace `pendiente`)
+      con acciones marcar pagado/cancelar/eliminar en
+      `app/actions/finanzas.ts` (Zod; `movimientos_historial` con service role
+      y `categoria='pago'`). Historial laboral en `/dashboard/trabajadores`:
+      contador de salidas por ficha y sección expandible que combina
+      `reserva_tripulacion.rol_en_salida` y `reservas.assigned_captain_id`
+      (fecha, franja, barco, rol y estado); los `pagos_empleados` solo se
+      cargan y se muestran si `puedeVerFinanzas`. Tipos regenerados
+      (46 tablas). Tutoriales ES/EN: guía nueva de Finanzas (9 pasos) y guía
+      de Trabajadores con `historial-trabajador`, con anclas
+      `data-seccion-tour` en ambas pantallas. Detalle en §6.2.
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
       detallados por sección** — **completada** (2026-12-11):
       `prepararSelector` en `utils/tutoriales-seccion.ts` y auto-clic +
@@ -319,11 +344,12 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
 
-- **44 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+- **46 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
   `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing`,
   `automatizaciones_log`, `barco_media_agencia`, `comision_abonos`,
   `movimientos_historial`, `reserva_tripulacion` (THE TRIBE `0033`),
-  `barco_incluidos` y `reserva_checklist_items` (THE TRIBE Bloque B `0036`),
+  `barco_incluidos` y `reserva_checklist_items` (THE TRIBE Bloque B `0036`) y
+  `gastos_empresa` y `pagos_empleados` (THE TRIBE Bloque C `0037`),
   conservadas/añadidas a propósito (ver §6.2 y §6.6).
 - `membresias` (N:M usuario–empresa, v3 §4 #3) poblada: los 3 usuarios semilla
   están vinculados a **IMA Club** con `puesto` heredado de `usuarios.role` y
@@ -348,8 +374,8 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   + ruta Ibiza city→Formentera).
 - Auditoría: `registro_auditoria` + `fn_registrar_auditoria` + triggers en
   tablas sensibles.
-- Tipos TypeScript en `utils/database.types.ts` (44 tablas, 9 enums,
-  76 relaciones) regenerables con `npm run db:types`.
+- Tipos TypeScript en `utils/database.types.ts` (46 tablas; regenerables con
+  `npm run db:types`).
 - Limpieza legada: `propinas_cerradas`, `extras_servicios`, `reservas_extras` y
   `acceso_barcos` eliminadas (vacías y sin equivalente en v3 §4).
 
@@ -2174,6 +2200,67 @@ gratuitos incluidos y checklist de preparación (migración `0036`)**
   `react-hooks/exhaustive-deps` en `app/dashboard/config/page.tsx`
   (`[router, supabase.auth]` → `[router, supabase]`, cliente memoizado
   estable).
+
+**THE TRIBE — Bloque C: finanzas corporativas, pagos a personal e historial
+por trabajador (migración `0037`)**
+
+- **`0037_the_tribe_finanzas_empresa_y_pagos_personal.sql`** aplicada en BD
+  (verificado vivo vía MCP: 46 tablas públicas, `gastos_empresa=0`,
+  `pagos_empleados=0`, `pagos` completado=7, `reservas=5`, `comisiones=3`,
+  `barcos=8`; admin de plataforma `admin@boatingibiza.test`; IMA Club
+  `agencia` VIP y Marc `armador` simple, con Marc como `puesto='coordinador'`
+  en la empresa armadora). Crea `gastos_empresa` (categoría, concepto,
+  importe, fecha, barco opcional, factura, notas) y `pagos_empleados`
+  (empleado, tipo, concepto, importe, fecha, periodo, método, referencia;
+  `estado` `pendiente|pagado|cancelado`). RLS de ambas:
+  `private.es_admin_plataforma()` o `private.es_miembro(empresa_id)`.
+- **Acceso cerrado a Marc y admin** (`utils/sesion.ts`): ruta
+  `RUTA_FINANZAS='/dashboard/finanzas'`, `puedeVerFinanzas(contexto)` (admin
+  de plataforma o empresa activa `armador` + `contextoPuedeMutarFinanzas`; el
+  puesto real de Marc es `coordinador`, por eso no se compara con el literal)
+  y guard en `resolverAccesoRuta` con motivo `'finanzas'` → `/dashboard`.
+  Entrada en `DashboardShell` (icono `Wallet`, clave `finanzas`, solo si
+  `puedeVerFinanzas`) e i18n `nav.finanzas` ES «Finanzas» / EN «Finances».
+- **Acciones** `app/actions/finanzas.ts` (Zod + `ActionResult`):
+  `CATEGORIAS_GASTO` y `TIPOS_PAGO_EMPLEADO` exportadas para la UI; guard
+  `contextoPuedeGestionarFinanzas`; service-role
+  `registrarMovimientoFinanzas` (`categoria='pago'`, `armador_id =
+  empresaActivaId`); `crearGastoEmpresa`, `eliminarGastoEmpresa`,
+  `crearPagoEmpleado` (valida membresía activa del empleado; nace
+  `pendiente`), `marcarPagoEmpleadoPagado`, `cancelarPagoEmpleado` y
+  `eliminarPagoEmpleado`, con `revalidatePath` de `/dashboard/finanzas` y,
+  para pagos, también de `/dashboard/trabajadores`.
+- **UI** `/dashboard/finanzas` (client): filtros mes/rango/barco, 6 KPIs
+  (ingresos cobrados, comisiones devengadas, comisiones pagadas —histórico—,
+  gastos operativos, pagos a empleados pagados/pendientes y beneficio neto),
+  rentabilidad por barco (ingresos vía `pagos.linea_id → lineas_reserva →
+  reservas.barco_id`, o `empresa_cobradora_id` igual a la activa; comisiones
+  por nombre de barco) y por agente pagador (nivel `empresas.nivel_agente`:
+  Joel VIP ≠ agentes simples de Marc), formularios rápidos de gasto y de
+  pago a empleado, resumen por categoría, lista de gastos (con borrado) y
+  lista de pagos a empleados (marcar pagado/cancelar/eliminar). Comisiones
+  filtradas por `owner_id === empresaActivaId && estado !== 'anulada'`,
+  fechadas por `fecha_charter`.
+- **Historial por trabajador** (`/dashboard/trabajadores`): contador de
+  salidas en la cabecera de cada ficha y sección expandible
+  (`data-seccion-tour="historial-trabajador"`) con fecha, `clave_franja`,
+  barco, rol a bordo (`reserva_tripulacion.rol_en_salida`) y estado de la
+  reserva, combinando la tripulación por salida con el capitán legacy
+  (`reservas.assigned_captain_id`). Los `pagos_empleados` de cada persona solo
+  se consultan y se muestran si `puedeVerFinanzas` (Marc/admin). Anclas
+  nuevas en la pantalla: `alta-colaborador`, `documentos-trabajador`,
+  `dias-libres-trabajador`, `historial-trabajador`.
+- **Tutoriales** (`utils/tutoriales-seccion.ts`, ES/EN): guía nueva de
+  `/dashboard/finanzas` (9 pasos: `cabecera-seccion`, `filtros-finanzas`,
+  `rentabilidad-barco`, `rentabilidad-agente`, `formulario-gasto`,
+  `formulario-pago-empleado`, `resumen-categorias`, `lista-gastos`,
+  `lista-pagos-empleados`) y guía de `/dashboard/trabajadores` (5 pasos,
+  incluido `historial-trabajador`).
+- **Tipos** regenerados con `npm run db:types` (snapshot actualizado):
+  `gastos_empresa` y `pagos_empleados` tipados en
+  `utils/database.types.ts`. Puerta de calidad del cierre en el commit del
+  bloque (`tsc` + `eslint` + `build`).
+
 
 ### 6.3 Módulos en progreso (WIP)
 

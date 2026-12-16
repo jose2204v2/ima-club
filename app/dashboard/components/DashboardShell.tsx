@@ -16,6 +16,7 @@ import {
   esAgenteSimple,
   esTripulacion,
   permisoActivo,
+  puedeVerFinanzas,
   tieneTipo,
   type ContextoSesion,
   type MembresiaEmpresa,
@@ -24,7 +25,7 @@ import {
   LayoutDashboard, Target, Ship, Calendar, Users, FileText,
   CheckSquare, Gift, Settings, Bell, LogOut, Menu, X, Anchor, Tags,
   ClipboardCheck, Sailboat, CircleDollarSign, Handshake, UserCog, ChevronDown,
-  ChevronRight, ShieldCheck, Compass,
+  ChevronRight, ShieldCheck, Compass, Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -56,6 +57,7 @@ const NAV: NavItem[] = [
   { key: "trabajadores", name: "Trabajadores", path: "/dashboard/trabajadores", icon: UserCog },
   { key: "capitan", name: "Vista Capitán", path: "/dashboard/capitan", icon: Sailboat },
   { key: "comisiones", name: "Comisiones", path: "/dashboard/comisiones", icon: CircleDollarSign },
+  { key: "finanzas", name: "Finanzas", path: "/dashboard/finanzas", icon: Wallet },
   { key: "extras", name: "Mis extras y servicios", path: "/dashboard/extras", icon: Gift },
   { key: "config", name: "Configuración", path: "/dashboard/config", icon: Settings },
 ];
@@ -94,6 +96,9 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
     ["boats", "rates", "calendar", "acuerdos", "operacion", "trabajadores", "comisiones"].forEach(
       (k) => claves.add(k)
     );
+    // THE TRIBE Bloque C: Finanzas solo para Marc (armador) y el admin; el
+    // guard de ruta ya lo cierra por URL, aquí también se oculta del menú.
+    if (puedeVerFinanzas(contexto)) claves.add("finanzas");
   }
   if (tieneTipo(activa, "proveedor_servicios")) {
     ["extras", "operacion"].forEach((k) => claves.add(k));
@@ -124,6 +129,7 @@ const CLAVE_NAV: Record<string, ClaveTraduccion> = {
   trabajadores: "nav.trabajadores",
   capitan: "nav.capitan",
   comisiones: "nav.comisiones",
+  finanzas: "nav.finanzas",
   extras: "nav.extras",
   config: "nav.configuracion",
   admin: "nav.administracion",

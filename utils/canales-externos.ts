@@ -3,6 +3,7 @@ import 'server-only';
 import { createHash, randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/utils/database.types';
+import { diasDelRango } from '@/utils/canales-sincronizacion';
 
 /**
  * Canales externos (THE TRIBE Bloque E, 0039): Click&Boat y Viator.
@@ -87,7 +88,7 @@ export async function obtenerOcupaciones(
     mapa.set(barcoId, lista);
   };
 
-  const [{ data: franjas }, { data: reservas }, { data: disponibilidades }] = await Promise.all([
+  const [{ data: franjas }, { data: reservas }, { data: disponibilidades }, { data: externas }] = await Promise.all([
     admin
       .from('franjas_horarias')
       .select('clave, hora_inicio, hora_fin, empresa_id')
@@ -107,6 +108,14 @@ export async function obtenerOcupaciones(
       .in('estado', ['tbc', 'bloqueado'])
       .gte('fecha', desde)
       .order('fecha', { ascending: true })
+      .limit(1000),
+    admin
+      .from('reservas_externas')
+      .select('id, barco_id, plataforma, fecha_inicio, fecha_fin, hora_inicio, hora_fin, clave_franja')
+      .in('barco_id', barcoIds)
+      .eq('estado', 'confirmada')
+      .gte('fecha_fin', desde)
+      .order('fecha_inicio', { ascending: true })
       .limit(1000),
   ]);
 
@@ -151,6 +160,25 @@ export async function obtenerOcupaciones(
       hora_fin: horas.fin || null,
       estado: String(d.estado),
     });
+  }
+
+  // Reservas entrantes de canales externos (0042): una ocupacion por dia.
+  for (const r of externas ?? []) {
+    const horas = r.clave_franja ? horasDe(r.clave_franja) : { inicio: '', fin: '' };
+    const inicio = r.hora_inicio ? r.hora_inicio.slice(0, 5) : horas.inicio || null;
+    const fin = r.hora_fin ? r.hora_fin.slice(0, 5) : horas.fin || null;
+    for (const fecha of diasDelRango(r.fecha_inicio, r.fecha_fin, 90)) {
+      if (fecha < desde) continue;
+      anadir(r.barco_id, {
+        tipo: 'reserva',
+        id: `${r.id}#${fecha}`,
+        fecha,
+        clave_franja: r.clave_franja ?? '',
+        hora_inicio: inicio,
+        hora_fin: fin,
+        estado: `canal:${r.plataforma}`,
+      });
+    }
   }
 
   for (const lista of mapa.values()) {

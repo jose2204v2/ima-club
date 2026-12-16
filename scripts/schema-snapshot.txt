@@ -23,6 +23,7 @@ barco_media_agencia|id:uuid:=,agencia_id:uuid:!,barco_id:uuid:!,imagenes:arr:tex
 barcos|id:uuid:=,empresa_id:uuid:?,nombre:text:!,capacidad:int4:!,precio_base:numeric:!,descripcion:text:?,imagenes:arr:text:=,experiencias:Json:=,activo:bool:?,created_at:timestamptz:?,ficha_pdf_url:text:?,modalidad_tarifa:text:=,ical_token:text:?
 cambios_operativos|id:uuid:=,reserva_id:uuid:?,descripcion:text:!,solicitado_por:uuid:?,aprobado_por:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=
 canales_api_keys|id:uuid:=,empresa_id:uuid:!,nombre:text:!,key_prefijo:text:!,key_hash:text:!,activa:bool:=,ultimo_uso_el:timestamptz:?,created_at:timestamptz:=
+canales_feeds_ical|id:uuid:=,empresa_id:uuid:!,barco_id:uuid:!,nombre:text:!,plataforma:text:=,url_ical:text:!,activo:bool:=,ultima_sincronizacion_el:timestamptz:?,ultimo_estado:text:?,ultimo_error:text:?,ultimo_resumen:Json:=,created_at:timestamptz:=,updated_at:timestamptz:=
 clientes|id:uuid:=,nombre:text:!,apellidos:text:!,email:text:?,phone:text:?,nationality:text:?,documento:text:?,consentimiento_rgpd:bool:?,created_at:timestamptz:?,agencia_propietaria_id:uuid:?,proveniencia:text:?,proveniencia_detalle:text:?,referido_por:text:?
 comisiones|id:uuid:=,reserva_id:uuid:?,agency_id:uuid:?,owner_id:uuid:?,porcentaje:numeric:?,base_amount:numeric:?,commission_amount:numeric:?,created_at:timestamptz:?,estado:text:=,pagada_el:timestamptz:?,referencia:text:?,pagada_por:uuid:?,confirmada_el:timestamptz:?,declarada_por_agencia:bool:=,monto_pagado:numeric:=
 config_armador|id:uuid:=,empresa_id:uuid:!,pct_deposito:numeric:=,minutos_tbc:int4:=,politica_cancelacion_id:uuid:?,created_at:timestamptz:=,updated_at:timestamptz:=,plantilla_contrato:text:?
@@ -30,7 +31,7 @@ config_plataforma|id:int2:=,tasa_reserva:numeric:=,pct_comision_extras:numeric:?
 contratos|id:uuid:=,reservation_id:uuid:?,document_url:text:?,signed_at:timestamptz:?,version:text:?,created_at:timestamptz:?,status:text:?,signed_by:text:?
 conversaciones|id:uuid:=,propuesta_id:uuid:?,client_id:uuid:?,channel:text:?,created_at:timestamptz:?,agent_last_read_at:timestamptz:?
 dias_libres|id:uuid:=,usuario_id:uuid:!,empresa_id:uuid:!,fecha_desde:date:!,fecha_hasta:date:!,created_at:timestamptz:=,updated_at:timestamptz:=
-disponibilidad|id:uuid:=,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,estado:enum:boat_status:?,expires_at:timestamptz:?,agencia_reservada_id:uuid:?,created_at:timestamptz:?,franja_id:uuid:?
+disponibilidad|id:uuid:=,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,estado:enum:boat_status:?,expires_at:timestamptz:?,agencia_reservada_id:uuid:?,created_at:timestamptz:?,franja_id:uuid:?,reserva_externa_id:uuid:?
 documentos_trabajador|id:uuid:=,membresia_id:uuid:?,usuario_id:uuid:?,tipo:text:!,archivo:text:?,caduca_el:date:?,created_at:timestamptz:=,updated_at:timestamptz:=
 empresas|id:uuid:=,nombre:text:!,stripe_account_id:text:?,created_at:timestamptz:?,tipos:arr:text:=,razon_social:text:?,cif:text:?,direccion_fiscal:text:?,brand_logo_url:text:?,brand_color:text:?,email_from:text:?,cliente_contacto_nombre:text:?,cliente_contacto_telefono:text:?,cliente_contacto_email:text:?,locale:text:=,updated_at:timestamptz:=,whatsapp_comercial:text:?,plantilla_bienvenida_lead:text:?,meta_phone_number_id:text:?,meta_whatsapp_token:text:?,meta_template_bienvenida:text:?,captacion_visual:Json:=,resend_api_key:text:?,resend_from_email:text:?,nivel_agente:text:=
 extras|id:uuid:=,name:text:!,description:text:?,price:numeric:=,is_active:bool:?,created_at:timestamptz:?,empresa_proveedora_id:uuid:?,es_gratuito:bool:=
@@ -57,6 +58,7 @@ registro_auditoria|id:int8:!,tabla_afectada:text:!,operacion:text:!,datos_anteri
 reservas|id:uuid:=,proposal_id:uuid:?,cliente_id:uuid:?,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,status:enum:reservation_status:?,total_price:numeric:!,assigned_captain_id:uuid:?,created_at:timestamptz:?,cancelada_el:timestamptz:?,cancelada_por:uuid:?,motivo_cancelacion:text:?,checkin_token:uuid:=,email_confirmacion_el:timestamptz:?
 reserva_tripulacion|id:uuid:=,reserva_id:uuid:!,usuario_id:uuid:!,rol_en_salida:text:=,created_at:timestamptz:=
 reserva_contratos|id:uuid:=,reserva_id:uuid:!,capitan_id:uuid:?,capitan_nombre:text:!,titular_nombre:text:!,titular_documento:text:!,acompanantes:Json:=,texto_contrato:text:!,firma_datos:text:!,firmado_en:timestamptz:=,creado_en:timestamptz:=,actualizado_en:timestamptz:=
+reservas_externas|id:uuid:=,empresa_id:uuid:!,barco_id:uuid:!,feed_id:uuid:?,plataforma:text:=,uid_externo:text:!,resumen:text:?,cliente_nombre:text:?,cliente_email:text:?,fecha_inicio:date:!,fecha_fin:date:!,hora_inicio:time:?,hora_fin:time:?,clave_franja:text:?,importe:numeric:?,moneda:text:=,estado:text:=,origen:text:=,datos_origen:Json:=,created_at:timestamptz:=,updated_at:timestamptz:=
 reserva_checklist_items|id:uuid:=,reserva_id:uuid:!,origen:text:!,extra_id:uuid:?,nombre_snapshot:text:!,completado:bool:=,completado_por:uuid:?,completado_el:timestamptz:?,orden:int4:=,created_at:timestamptz:=,updated_at:timestamptz:=
 tareas|id:uuid:=,reservation_id:uuid:?,usuario_id:uuid:?,description:text:?,due_date:timestamptz:?,status:enum:task_status:?,created_at:timestamptz:?
 tarifas|id:uuid:=,barco_id:uuid:?,temporada_id:uuid:?,duracion_horas:numeric:!,price:numeric:!,discount_pct:numeric:?,created_at:timestamptz:?,route:text:=
@@ -183,5 +185,11 @@ canales_api_keys>empresa_id>empresas>canales_api_keys_empresa_id_fkey
 whatsapp_conversaciones>empresa_id>empresas>whatsapp_conversaciones_empresa_id_fkey
 whatsapp_mensajes>conversacion_id>whatsapp_conversaciones>whatsapp_mensajes_conversacion_id_fkey
 whatsapp_mensajes>enviado_por>usuarios>whatsapp_mensajes_enviado_por_fkey
+canales_feeds_ical>empresa_id>empresas>canales_feeds_ical_empresa_id_fkey
+canales_feeds_ical>barco_id>barcos>canales_feeds_ical_barco_id_fkey
+reservas_externas>empresa_id>empresas>reservas_externas_empresa_id_fkey
+reservas_externas>barco_id>barcos>reservas_externas_barco_id_fkey
+reservas_externas>feed_id>canales_feeds_ical>reservas_externas_feed_id_fkey
+disponibilidad>reserva_externa_id>reservas_externas>disponibilidad_reserva_externa_id_fkey
 
 

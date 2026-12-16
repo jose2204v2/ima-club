@@ -362,6 +362,29 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `record` y les asignaba `NULL`, así que los triggers `trg_mov_*`
       abortaban con `record "v_ant" is not assigned yet`; reescrita con
       `NEW`/`OLD` directos y `return new;`). Sin cambios en `app` ni `utils`.
+- [x] **THE TRIBE — Bloque E (ampliación): sincronización entrante de canales
+      `.ics` y webhook de reservas (`0042`)** — **completada** (2026-12-16):
+      migración `0042_the_tribe_sincronizacion_entrante_canales.sql` aplicada en
+      BD (`canales_feeds_ical`, `reservas_externas` y
+      `disponibilidad.reserva_externa_id`; RLS por empresa, tipos regenerados).
+      `utils/ical-entrante.ts` (descarga `.ics` con URL https obligatoria y
+      bloqueo de hosts internos, parser RFC 5545 básico),
+      `utils/canales-sincronizacion.ts` (`sincronizarFeedsEmpresa`,
+      `aplicarBloqueos`, `liberarBloqueosDeReserva`, `cancelarReservasDeFeed`,
+      `aplicarReservaExternaWebhook` + Zod) y acciones en `app/actions/canales.ts`
+      (`crearFeedIcal`, `alternarFeedIcal`, `eliminarFeedIcal`,
+      `sincronizarCanalesIcal`). APIs nuevas: `POST /api/canales/sincronizar`
+      (cron externo) y `POST /api/canales/reservas` (webhook de reservas y
+      cancelaciones), ambas con API key y rate limit; `GET /api/canales/flota`
+      publica además las reservas externas confirmadas como ocupaciones
+      `canal:<plataforma>`. Centro de Canales con 4 secciones nuevas (alta de
+      feed, lista con estado/errores, reservas externas y guía del webhook) y el
+      Calendario de disponibilidad pinta en ámbar las franjas bloqueadas por un
+      canal externo (no se liberan a mano). Tutoriales ES/EN actualizados
+      (4 pasos nuevos en Canales y guía nueva de Calendario). **Verificado**
+      (2026-12-16): `tsc --noEmit` + `eslint app utils` sin errores ni avisos
+      (`GATE_OK`) y `next build` con `EXIT=0` (`BUILD_OK`). Detalle en §6.2.
+
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
       detallados por sección** — **completada** (2026-12-11):
       `prepararSelector` en `utils/tutoriales-seccion.ts` y auto-clic +
@@ -2421,6 +2444,68 @@ por trabajador (migración `0037`)**
   `crear-api-key`, `clave-nueva`, `lista-api-keys`, `feeds-ical`, `guia-conexion`),
   con anclas `data-seccion-tour` en ambas pantallas. Con esto THE TRIBE
   (Bloques A–E) queda completado.
+
+**THE TRIBE — Bloque E (ampliación): sincronización entrante de canales `.ics` y webhook de reservas (`0042`)** —
+**completada** (2026-12-16):
+
+- **BD** (`0042_the_tribe_sincronizacion_entrante_canales.sql`, aplicada en BD):
+  `canales_feeds_ical` (URL `.ics` por barco con `plataforma`, `activo`,
+  `ultima_sincronizacion_el`, `ultimo_estado`, `ultimo_error` y `ultimo_resumen`
+  jsonb; UNIQUE `(barco_id, url_ical)`), `reservas_externas` (una fila por
+  reserva/bloqueo externo: `feed_id`, `plataforma`, `uid_externo`, fechas y horas,
+  `clave_franja`, `importe`, `estado ∈ confirmada|cancelada`,
+  `origen ∈ ical|webhook`, `datos_origen`; UNIQUE `(barco_id, plataforma,
+  uid_externo)`) y `disponibilidad.reserva_externa_id` (FK `ON DELETE CASCADE`).
+  RLS `private.es_admin_plataforma()` / `private.es_miembro(empresa_id)`.
+  `scripts/schema-snapshot.txt` actualizado y tipos regenerados
+  (`canales_feeds_ical`, `reservas_externas`, `disponibilidad.reserva_externa_id`,
+  `disponibilidad_reserva_externa_id_fkey`).
+- **Parser iCal** (`utils/ical-entrante.ts`): `urlIcalSegura` (solo `https://`,
+  bloquea `localhost`, dominios internos e IPs privadas → anti-SSRF),
+  `descargarIcal` (10 s de timeout y 2 MB de cuerpo) y `parsearEventosIcs`
+  (RFC 5545 básico: plegado de líneas, `DTSTART`/`DTEND`, `VALUE=DATE`, `TZID`,
+  `STATUS`), con las fechas normalizadas a Europe/Ibiza.
+- **Motor de sincronización** (`utils/canales-sincronizacion.ts`):
+  `sincronizarFeedsEmpresa(admin, empresaId, feedId?)` descarga cada feed activo,
+  hace upsert de `reservas_externas`, bloquea las franjas con `aplicarBloqueos`
+  y cancela (liberando sus bloqueos) las reservas del feed que desaparecen del
+  `.ics`; `cancelarReservasDeFeed` y `liberarBloqueosDeReserva` para pausas/bajas;
+  `diasDelRango` y `clavesDeBloqueo` (las franjas propias de la empresa mandan
+  sobre el catálogo global). `aplicarReservaExternaWebhook` +
+  `reservaExternaWebhookSchema` (Zod) para el webhook. Los bloqueos externos se
+  guardan en `disponibilidad` con `estado='reservado'`, `franja_id` NULL (no choca
+  con los índices únicos de las reservas reales) y `reserva_externa_id` para
+  liberarlos con precisión.
+- **Server Actions** (`app/actions/canales.ts`, guard `puedeVerCanales` + Zod):
+  `crearFeedIcal` (valida la URL con `urlIcalSegura`), `alternarFeedIcal` (al
+  pausar libera sus bloqueos), `eliminarFeedIcal` (libera y borra) y
+  `sincronizarCanalesIcal` (devuelve `ResumenSincronizacion`).
+- **APIs públicas**: `POST /api/canales/sincronizar` (Bearer/`x-api-key`, 30
+  req/min por IP, `feedId` opcional por query o cuerpo; responde
+  `{ ok, feeds, eventos, bloqueos, cancelados, errores, detalles }`) y
+  `POST /api/canales/reservas` (webhook de reservas: 120 req/min, Zod → 422,
+  `201` alta / `200` cancelación; `estado: "cancelada"` libera los bloqueos).
+  `utils/canales-externos.ts` reutiliza `diasDelRango` y `GET /api/canales/flota`
+  añade las reservas externas `confirmada` como ocupaciones
+  `estado: canal:<plataforma>`.
+- **Centro de Canales** (`/dashboard/canales`): 4 secciones nuevas con ancla
+  `data-seccion-tour`: alta de calendario entrante (`feed-entrante-form`), lista
+  de feeds con estado/error y acciones Sincronizar / Pausar / Eliminar
+  (`feeds-entrantes`), tabla de reservas externas (`reservas-externas`) y guía
+  del webhook con URLs y cabecera de API key (`guia-webhook`); pastilla en la
+  cabecera con los calendarios activos.
+- **Calendario de disponibilidad** (`/dashboard/calendar`): las franjas
+  bloqueadas por un canal externo se pintan en ámbar con «Canal · <plataforma>»
+  y su resumen, y el clic informa de que se liberan en el canal (no se borran a
+  mano desde aquí). Anclas nuevas `selector-disponibilidad`,
+  `franjas-disponibilidad` y `franja-canal-externo`.
+- **Tutoriales** (`utils/tutoriales-seccion.ts`, ES/EN): 4 pasos nuevos en
+  Canales (`feed-entrante-form`, `feeds-entrantes`, `reservas-externas`,
+  `guia-webhook`) y guía nueva de Calendario (4 pasos).
+- **Verificación** (2026-12-16): `tsc --noEmit` y
+  `eslint app utils --format compact` sin errores ni avisos (`GATE_OK`), y
+  `next build` con `EXIT=0` mostrando `/api/canales/reservas` y
+  `/api/canales/sincronizar` en el manifiesto de rutas (`BUILD_OK`).
 
 **Mantenimiento — Scroll seguro global en tutoriales (sin desplazamiento horizontal)** —
 **completada** (2026-12-15): nuevo helper `utils/scroll-seguro.ts`

@@ -376,6 +376,69 @@ export type Database = {
           },
         ]
       }
+      canales_feeds_ical: {
+        Row: {
+          id: string
+          empresa_id: string
+          barco_id: string
+          nombre: string
+          plataforma: string
+          url_ical: string
+          activo: boolean
+          ultima_sincronizacion_el: string | null
+          ultimo_estado: string | null
+          ultimo_error: string | null
+          ultimo_resumen: Json
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          barco_id: string
+          nombre: string
+          plataforma?: string
+          url_ical: string
+          activo?: boolean
+          ultima_sincronizacion_el?: string | null
+          ultimo_estado?: string | null
+          ultimo_error?: string | null
+          ultimo_resumen?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          barco_id?: string
+          nombre?: string
+          plataforma?: string
+          url_ical?: string
+          activo?: boolean
+          ultima_sincronizacion_el?: string | null
+          ultimo_estado?: string | null
+          ultimo_error?: string | null
+          ultimo_resumen?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "canales_feeds_ical_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "canales_feeds_ical_barco_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clientes: {
         Row: {
           id: string
@@ -762,6 +825,7 @@ export type Database = {
           agencia_reservada_id: string | null
           created_at: string | null
           franja_id: string | null
+          reserva_externa_id: string | null
         }
         Insert: {
           id?: string
@@ -773,6 +837,7 @@ export type Database = {
           agencia_reservada_id?: string | null
           created_at?: string | null
           franja_id?: string | null
+          reserva_externa_id?: string | null
         }
         Update: {
           id?: string
@@ -784,6 +849,7 @@ export type Database = {
           agencia_reservada_id?: string | null
           created_at?: string | null
           franja_id?: string | null
+          reserva_externa_id?: string | null
         }
         Relationships: [
           {
@@ -805,6 +871,13 @@ export type Database = {
             columns: ["franja_id"]
             isOneToOne: false
             referencedRelation: "franjas_horarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "disponibilidad_reserva_externa_id_fkey"
+            columns: ["reserva_externa_id"]
+            isOneToOne: false
+            referencedRelation: "reservas_externas"
             referencedColumns: ["id"]
           },
         ]
@@ -2224,6 +2297,100 @@ export type Database = {
             columns: ["capitan_id"]
             isOneToOne: false
             referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reservas_externas: {
+        Row: {
+          id: string
+          empresa_id: string
+          barco_id: string
+          feed_id: string | null
+          plataforma: string
+          uid_externo: string
+          resumen: string | null
+          cliente_nombre: string | null
+          cliente_email: string | null
+          fecha_inicio: string
+          fecha_fin: string
+          hora_inicio: string | null
+          hora_fin: string | null
+          clave_franja: string | null
+          importe: number | null
+          moneda: string
+          estado: string
+          origen: string
+          datos_origen: Json
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          barco_id: string
+          feed_id?: string | null
+          plataforma?: string
+          uid_externo: string
+          resumen?: string | null
+          cliente_nombre?: string | null
+          cliente_email?: string | null
+          fecha_inicio: string
+          fecha_fin: string
+          hora_inicio?: string | null
+          hora_fin?: string | null
+          clave_franja?: string | null
+          importe?: number | null
+          moneda?: string
+          estado?: string
+          origen?: string
+          datos_origen?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          barco_id?: string
+          feed_id?: string | null
+          plataforma?: string
+          uid_externo?: string
+          resumen?: string | null
+          cliente_nombre?: string | null
+          cliente_email?: string | null
+          fecha_inicio?: string
+          fecha_fin?: string
+          hora_inicio?: string | null
+          hora_fin?: string | null
+          clave_franja?: string | null
+          importe?: number | null
+          moneda?: string
+          estado?: string
+          origen?: string
+          datos_origen?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reservas_externas_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservas_externas_barco_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reservas_externas_feed_id_fkey"
+            columns: ["feed_id"]
+            isOneToOne: false
+            referencedRelation: "canales_feeds_ical"
             referencedColumns: ["id"]
           },
         ]

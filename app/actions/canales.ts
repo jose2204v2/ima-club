@@ -10,6 +10,13 @@ import {
   type ContextoSesion,
 } from '@/utils/sesion';
 import { generarClaveApi, generarTokenIcal } from '@/utils/canales-externos';
+import { urlIcalSegura } from '@/utils/ical-entrante';
+import {
+  cancelarReservasDeFeed,
+  sincronizarFeedsEmpresa,
+  type ResumenSincronizacion,
+} from '@/utils/canales-sincronizacion';
+import { createAdminClient } from '@/utils/supabase-admin';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -122,4 +129,129 @@ export async function regenerarTokenIcalBarco(input: BarcoCanalesIdInput): Promi
   if (error) return { ok: false, error: error.message };
   revalidatePath('/dashboard/canales');
   return { ok: true, data: { barcoId: barco.id, token } };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sincronizacion entrante (0042): feeds iCal y reservas externas             */
+/* -------------------------------------------------------------------------- */
+
+const feedSchema = z.object({
+  barcoId: uuidSchema,
+  nombre: z.string().trim().min(2, 'Ponle un nombre al calendario (ej. Click&Boat Ibiza)').max(80, 'Nombre demasiado largo'),
+  plataforma: z.enum(['Click&Boat', 'Viator', 'Otro']),
+  urlIcal: z.string().trim().min(10, 'Pega la URL .ics del canal').max(1000, 'URL demasiado larga'),
+});
+export type CrearFeedIcalInput = z.input<typeof feedSchema>;
+
+const feedIdSchema = z.object({ feedId: uuidSchema });
+export type FeedIcalIdInput = z.input<typeof feedIdSchema>;
+
+const activarFeedSchema = z.object({ feedId: uuidSchema, activo: z.boolean() });
+export type ActivarFeedIcalInput = z.input<typeof activarFeedSchema>;
+
+const sincronizarSchema = z.object({ feedId: uuidSchema.optional() });
+export type SincronizarCanalesInput = z.input<typeof sincronizarSchema>;
+
+/** Añade un calendario .ics entrante (Click&Boat / Viator / terceros) a un barco. */
+export async function crearFeedIcal(input: CrearFeedIcalInput): Promise<ResultadoAccion<{ feedId: string }>> {
+  const parsed = feedSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+  const url = urlIcalSegura(parsed.data.urlIcal);
+  if (!url.ok) return { ok: false, error: url.error };
+  const contexto = await obtenerContextoSesion();
+  const guard = guardCanales(contexto);
+  if (!guard.permitido) return { ok: false, error: guard.error };
+  const admin = createAdminClient();
+  const { data: barco } = await admin
+    .from('barcos')
+    .select('id, empresa_id')
+    .eq('id', parsed.data.barcoId)
+    .maybeSingle();
+  if (!barco || barco.empresa_id !== guard.empresaId) {
+    return { ok: false, error: 'Este barco no pertenece a la empresa activa.' };
+  }
+  const { data, error } = await admin
+    .from('canales_feeds_ical')
+    .insert({
+      empresa_id: guard.empresaId,
+      barco_id: barco.id,
+      nombre: parsed.data.nombre.trim(),
+      plataforma: parsed.data.plataforma,
+      url_ical: url.url.toString(),
+    })
+    .select('id')
+    .single();
+  if (error) {
+    if (error.code === '23505') return { ok: false, error: 'Ese calendario ya esta anadido a este barco.' };
+    return { ok: false, error: error.message };
+  }
+  revalidatePath('/dashboard/canales');
+  return { ok: true, data: { feedId: data.id } };
+}
+
+/** Activa o pausa un calendario entrante; al pausarlo se liberan sus bloqueos. */
+export async function alternarFeedIcal(input: ActivarFeedIcalInput): Promise<ResultadoAccion<{ feedId: string; activo: boolean; liberadas: number }>> {
+  const parsed = activarFeedSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+  const contexto = await obtenerContextoSesion();
+  const guard = guardCanales(contexto);
+  if (!guard.permitido) return { ok: false, error: guard.error };
+  const admin = createAdminClient();
+  const { data: feed } = await admin
+    .from('canales_feeds_ical')
+    .select('id, empresa_id')
+    .eq('id', parsed.data.feedId)
+    .maybeSingle();
+  if (!feed || feed.empresa_id !== guard.empresaId) {
+    return { ok: false, error: 'Calendario entrante no encontrado.' };
+  }
+  const { error } = await admin
+    .from('canales_feeds_ical')
+    .update({ activo: parsed.data.activo, updated_at: new Date().toISOString() })
+    .eq('id', feed.id);
+  if (error) return { ok: false, error: error.message };
+  let liberadas = 0;
+  if (!parsed.data.activo) liberadas = await cancelarReservasDeFeed(admin, feed.id);
+  revalidatePath('/dashboard/canales');
+  revalidatePath('/dashboard/calendar');
+  return { ok: true, data: { feedId: feed.id, activo: parsed.data.activo, liberadas } };
+}
+
+/** Elimina un calendario entrante y libera las franjas que tenia bloqueadas. */
+export async function eliminarFeedIcal(input: FeedIcalIdInput): Promise<ResultadoAccion<{ feedId: string; liberadas: number }>> {
+  const parsed = feedIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+  const contexto = await obtenerContextoSesion();
+  const guard = guardCanales(contexto);
+  if (!guard.permitido) return { ok: false, error: guard.error };
+  const admin = createAdminClient();
+  const { data: feed } = await admin
+    .from('canales_feeds_ical')
+    .select('id, empresa_id')
+    .eq('id', parsed.data.feedId)
+    .maybeSingle();
+  if (!feed || feed.empresa_id !== guard.empresaId) {
+    return { ok: false, error: 'Calendario entrante no encontrado.' };
+  }
+  const liberadas = await cancelarReservasDeFeed(admin, feed.id);
+  const { error } = await admin.from('canales_feeds_ical').delete().eq('id', feed.id);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath('/dashboard/canales');
+  revalidatePath('/dashboard/calendar');
+  return { ok: true, data: { feedId: feed.id, liberadas } };
+}
+
+/** Descarga los .ics activos y bloquea la disponibilidad (manual o programado). */
+export async function sincronizarCanalesIcal(input?: SincronizarCanalesInput): Promise<ResultadoAccion<ResumenSincronizacion>> {
+  const parsed = sincronizarSchema.safeParse(input ?? {});
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+  const contexto = await obtenerContextoSesion();
+  const guard = guardCanales(contexto);
+  if (!guard.permitido) return { ok: false, error: guard.error };
+  const admin = createAdminClient();
+  const resultado = await sincronizarFeedsEmpresa(admin, guard.empresaId, parsed.data.feedId);
+  if (!resultado.ok) return { ok: false, error: resultado.error };
+  revalidatePath('/dashboard/canales');
+  revalidatePath('/dashboard/calendar');
+  return { ok: true, data: resultado.resumen };
 }

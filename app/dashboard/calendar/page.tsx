@@ -9,13 +9,23 @@ import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@
 import PageHeaderNautico from "../components/PageHeaderNautico";
 
 type Boat = { id: string; nombre: string; };
-type SlotStatus = { id: string; clave_franja: string; estado: string | null; expires_at: string | null; };
+type SlotStatus = {
+  id: string;
+  clave_franja: string;
+  estado: string | null;
+  expires_at: string | null;
+  /** Bloqueo creado por un canal externo (feed .ics o webhook, 0042). */
+  reserva_externa_id?: string | null;
+};
+/** Reserva/bloqueo externo que origina una franja (plataforma del canal). */
+type CanalBloqueo = { id: string; plataforma: string; resumen: string | null };
 
 export default function CalendarPage() {
   const [boats, setBoats] = useState<Boat[]>([]);
   const [selectedBoat, setSelectedBoat] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split("T")[0]);
   const [dbSlots, setDbSlots] = useState<SlotStatus[]>([]);
+  const [canales, setCanales] = useState<Record<string, CanalBloqueo>>({});
   const [franjas, setFranjas] = useState<FranjaHoraria[]>(FRANJAS_POR_DEFECTO);
   const [error, setError] = useState<string | null>(null);
   const [liberando, setLiberando] = useState(false);
@@ -39,8 +49,28 @@ export default function CalendarPage() {
       .eq("barco_id", selectedBoat)
       .eq("fecha", selectedDate);
 
-    if (error) setError(error.message);
-    else setDbSlots(data || []);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    const filas = data || [];
+    setDbSlots(filas);
+
+    // Plataforma del canal que bloquea cada franja (reservas_externas, 0042).
+    const idsExternos = [
+      ...new Set(filas.map((f) => f.reserva_externa_id).filter((v): v is string => Boolean(v))),
+    ];
+    if (idsExternos.length === 0) {
+      setCanales({});
+      return;
+    }
+    const { data: externas } = await supabase
+      .from("reservas_externas")
+      .select("id, plataforma, resumen")
+      .in("id", idsExternos);
+    const mapa: Record<string, CanalBloqueo> = {};
+    for (const externa of externas ?? []) mapa[externa.id] = externa;
+    setCanales(mapa);
   }, [supabase, selectedBoat, selectedDate]);
 
   useEffect(() => {
@@ -75,6 +105,16 @@ export default function CalendarPage() {
     const existingSlot = dbSlots.find((s) => s.clave_franja === slotName);
 
     if (existingSlot) {
+      // Bloqueo de canal externo (Click&Boat, Viator, webhook…): lo gestiona la
+      // sincronización, así que no se libera ni se borra a mano desde aquí.
+      if (existingSlot.reserva_externa_id) {
+        const canal = canales[existingSlot.reserva_externa_id];
+        toast.info(
+          `Franja bloqueada por ${canal?.plataforma ?? "un canal externo"}. Se libera al cancelar la reserva en el canal o al pausar el calendario en «Canales externos».`
+        );
+        return;
+      }
+
       // Un TBC se libera con la RPC (respeta permisos y avisa si procede).
       if (existingSlot.estado === "tbc") {
         const result = await liberarTbc({
@@ -142,7 +182,7 @@ export default function CalendarPage() {
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
 
-      <div className="bg-slate-800 p-6 rounded-xl border border-slate-900/8 flex flex-col md:flex-row gap-6">
+      <div data-seccion-tour="selector-disponibilidad" className="bg-slate-800 p-6 rounded-xl border border-slate-900/8 flex flex-col md:flex-row gap-6">
         <div className="flex-1">
           <label className="block text-sm text-slate-300 mb-2">Seleccionar Barco</label>
           <select value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-slate-900 text-white px-3 py-2.5 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500">
@@ -161,27 +201,52 @@ export default function CalendarPage() {
         {!selectedBoat ? (
           <p className="text-slate-400">Selecciona un barco.</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div data-seccion-tour="franjas-disponibilidad" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {franjas.map((franja) => {
               const { horas, etiqueta } = formatearClaveFranja(franja.clave);
               const isBlocked = dbSlots.find((s) => s.clave_franja === franja.clave);
+              // Bloqueo de un canal externo (feed .ics o webhook, 0042).
+              const canal = isBlocked?.reserva_externa_id ? canales[isBlocked.reserva_externa_id] : undefined;
+              const clases = canal
+                ? "bg-amber-500/10 border-amber-500/50 text-amber-300"
+                : isBlocked
+                  ? "bg-red-500/10 border-red-500/50 text-red-400"
+                  : "bg-green-500/10 border-green-500/50 text-green-400 hover:bg-green-500/20";
               return (
-                <div key={franja.id} onClick={() => toggleSlot(franja.clave)} className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${isBlocked ? "bg-red-500/10 border-red-500/50 text-red-400" : "bg-green-500/10 border-green-500/50 text-green-400 hover:bg-green-500/20"}`}>
+                <div
+                  key={franja.id}
+                  data-seccion-tour={canal ? "franja-canal-externo" : undefined}
+                  onClick={() => toggleSlot(franja.clave)}
+                  className={`p-4 rounded-xl border-2 cursor-pointer transition-all ${clases}`}
+                >
                   <div className="flex justify-between items-center">
                     <span className="font-bold">{horas}</span>
                     <span className="text-sm font-medium">
-                      {isBlocked ? (isBlocked.estado === "tbc" ? "TBC" : "Bloqueado") : "Disponible"}
+                      {isBlocked
+                        ? canal
+                          ? `Canal · ${canal.plataforma}`
+                          : isBlocked.estado === "tbc"
+                            ? "TBC"
+                            : "Bloqueado"
+                        : "Disponible"}
                     </span>
                   </div>
                   <p className="text-[11px] mt-1 opacity-80">
                     {etiqueta ?? "Franja"}{franja.puerto ? ` · ${franja.puerto}` : ""}
                   </p>
+                  {canal?.resumen && <p className="text-[11px] mt-1 opacity-80">{canal.resumen}</p>}
                   {isBlocked?.estado === "tbc" && isBlocked.expires_at && (
                     <p className="text-xs mt-1 font-bold">
                       TBC hasta {new Date(isBlocked.expires_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
                     </p>
                   )}
-                  <p className="text-xs mt-2 opacity-70">{isBlocked ? "Haz clic para liberar" : "Haz clic para bloquear"}</p>
+                  <p className="text-xs mt-2 opacity-70">
+                    {canal
+                      ? "Bloqueado por una reserva de canal externo (se libera en el canal)"
+                      : isBlocked
+                        ? "Haz clic para liberar"
+                        : "Haz clic para bloquear"}
+                  </p>
                 </div>
               );
             })}

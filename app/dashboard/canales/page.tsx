@@ -5,33 +5,63 @@ import { createClient } from "@/utils/client";
 import type { Database } from "@/utils/database.types";
 import { toast } from "sonner";
 import {
+  CalendarDays,
   CalendarSync,
   Copy,
   KeyRound,
   Link2,
   LoaderCircle,
+  Power,
   RefreshCw,
   Rss,
   Ship,
+  Trash2,
+  Webhook,
   X,
 } from "lucide-react";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import {
+  alternarFeedIcal,
   crearApiKeyCanales,
+  crearFeedIcal,
+  eliminarFeedIcal,
   regenerarTokenIcalBarco,
   revocarApiKeyCanales,
+  sincronizarCanalesIcal,
 } from "@/app/actions/canales";
 import { puedeVerCanales, type ContextoSesion } from "@/utils/sesion";
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { StaggerGrid, StaggerItem, InteractiveCard } from "../components/MotionPrimitives";
 
 /**
- * Centro de Canales Externos (THE TRIBE Bloque E, 0039).
+ * Centro de Canales Externos (THE TRIBE Bloque E, 0039 + 0042).
  * Solo Marc (empresa armadora activa) y el admin de plataforma: lo cierran
  * la RLS, el guard de ruta y las Server Actions.
  */
 type ApiKey = Database["public"]["Tables"]["canales_api_keys"]["Row"];
 type Barco = Database["public"]["Tables"]["barcos"]["Row"];
+type FeedIcal = Database["public"]["Tables"]["canales_feeds_ical"]["Row"];
+type ReservaExterna = Database["public"]["Tables"]["reservas_externas"]["Row"];
+
+const PLATAFORMAS_FEED = ["Click&Boat", "Viator", "Otro"] as const;
+type PlataformaFeed = (typeof PLATAFORMAS_FEED)[number];
+
+function diaLegible(iso: string | null): string {
+  if (!iso) return "—";
+  const [anio, mes, dia] = iso.slice(0, 10).split("-");
+  return dia && mes && anio ? `${dia}/${mes}/${anio}` : iso;
+}
+
+/** `ultimo_resumen` es jsonb: { eventos, bloqueos, cancelados, errores }. */
+function resumenDeFeed(json: FeedIcal["ultimo_resumen"]): string {
+  if (!json || typeof json !== "object" || Array.isArray(json)) return "";
+  const r = json as Record<string, unknown>;
+  const partes: string[] = [];
+  if (typeof r.bloqueos === "number") partes.push(`${r.bloqueos} franjas`);
+  if (typeof r.cancelados === "number" && r.cancelados > 0) partes.push(`${r.cancelados} liberadas`);
+  if (typeof r.errores === "number" && r.errores > 0) partes.push(`${r.errores} errores`);
+  return partes.length > 0 ? ` · ${partes.join(", ")}` : "";
+}
 
 function fechaLegible(iso: string | null): string {
   if (!iso) return "—";
@@ -49,6 +79,13 @@ export default function CanalesPage() {
   const [nombreKey, setNombreKey] = useState("");
   const [claveNueva, setClaveNueva] = useState<string | null>(null);
   const [procesando, setProcesando] = useState<string | null>(null);
+  const [feeds, setFeeds] = useState<FeedIcal[]>([]);
+  const [reservasExternas, setReservasExternas] = useState<ReservaExterna[]>([]);
+  const [feedBarcoId, setFeedBarcoId] = useState("");
+  const [feedNombre, setFeedNombre] = useState("");
+  const [feedPlataforma, setFeedPlataforma] = useState<PlataformaFeed>("Click&Boat");
+  const [feedUrl, setFeedUrl] = useState("");
+  const [ultimaSincro, setUltimaSincro] = useState<string | null>(null);
   const origen = useSyncExternalStore(
     () => () => {},
     () => window.location.origin,
@@ -65,7 +102,12 @@ export default function CanalesPage() {
       setCargando(false);
       return;
     }
-    const [{ data: keys, error: keysError }, { data: listaBarcos, error: barcosError }] = await Promise.all([
+    const [
+      { data: keys, error: keysError },
+      { data: listaBarcos, error: barcosError },
+      { data: listaFeeds, error: feedsError },
+      { data: listaReservas, error: reservasError },
+    ] = await Promise.all([
       supabase
         .from("canales_api_keys")
         .select("*")
@@ -76,11 +118,26 @@ export default function CanalesPage() {
         .select("*")
         .eq("empresa_id", empresaId)
         .order("nombre", { ascending: true }),
+      supabase
+        .from("canales_feeds_ical")
+        .select("*")
+        .eq("empresa_id", empresaId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("reservas_externas")
+        .select("*")
+        .eq("empresa_id", empresaId)
+        .order("fecha_inicio", { ascending: false })
+        .limit(25),
     ]);
     if (keysError) setError(keysError.message);
     else if (barcosError) setError(barcosError.message);
+    else if (feedsError) setError(feedsError.message);
+    else if (reservasError) setError(reservasError.message);
     setApiKeys((keys ?? []) as ApiKey[]);
     setBarcos((listaBarcos ?? []) as Barco[]);
+    setFeeds((listaFeeds ?? []) as FeedIcal[]);
+    setReservasExternas((listaReservas ?? []) as ReservaExterna[]);
     setCargando(false);
   }, [supabase]);
 
@@ -142,6 +199,86 @@ export default function CanalesPage() {
     await cargar();
   };
 
+  const resumenLegible = (r: { feeds: number; bloqueos: number; cancelados: number; errores: number }) =>
+    `${r.feeds} calendario(s): ${r.bloqueos} franjas bloqueadas, ${r.cancelados} liberadas${r.errores > 0 ? `, ${r.errores} con error` : ""}.`;
+
+  const sincronizar = async (feedId?: string) => {
+    setProcesando(feedId ? `sync-${feedId}` : "sync");
+    const resultado = await sincronizarCanalesIcal(feedId ? { feedId } : {});
+    setProcesando(null);
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+    setUltimaSincro(new Date().toISOString());
+    const fallos = resultado.data.detalles.filter((d) => !d.ok);
+    if (fallos.length > 0 && resultado.data.errores >= resultado.data.feeds) {
+      toast.error(fallos.map((f) => `${f.nombre}: ${f.error ?? "error"}`).join(" · "));
+    } else if (fallos.length > 0) {
+      toast.warning(`${resumenLegible(resultado.data)} Avisos: ${fallos.map((f) => f.nombre).join(", ")}.`);
+    } else {
+      toast.success(resumenLegible(resultado.data));
+    }
+    await cargar();
+  };
+
+  const agregarFeed = async (evento: React.FormEvent) => {
+    evento.preventDefault();
+    const barcoId = feedBarcoId || barcos[0]?.id || "";
+    if (!barcoId) {
+      toast.error("Elige un barco para el calendario.");
+      return;
+    }
+    setProcesando("crear-feed");
+    const resultado = await crearFeedIcal({
+      barcoId,
+      nombre: feedNombre.trim(),
+      plataforma: feedPlataforma,
+      urlIcal: feedUrl.trim(),
+    });
+    if (!resultado.ok) {
+      setProcesando(null);
+      toast.error(resultado.error);
+      return;
+    }
+    const sincro = await sincronizarCanalesIcal({ feedId: resultado.data.feedId });
+    setProcesando(null);
+    setFeedNombre("");
+    setFeedUrl("");
+    if (!sincro.ok) toast.error(`Calendario añadido, pero la primera descarga falló: ${sincro.error}`);
+    else {
+      setUltimaSincro(new Date().toISOString());
+      toast.success(`Calendario añadido. ${resumenLegible(sincro.data)}`);
+    }
+    await cargar();
+  };
+
+  const alternarFeed = async (feed: FeedIcal) => {
+    if (feed.activo && !window.confirm(`¿Pausar «${feed.nombre}»? Se liberarán las franjas que bloquea.`)) return;
+    setProcesando(`feed-${feed.id}`);
+    const resultado = await alternarFeedIcal({ feedId: feed.id, activo: !feed.activo });
+    setProcesando(null);
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+    toast.success(feed.activo ? `Calendario pausado (${resultado.data.liberadas} reservas liberadas).` : "Calendario reactivado: pulsa Sincronizar para descargarlo.");
+    await cargar();
+  };
+
+  const borrarFeed = async (feed: FeedIcal) => {
+    if (!window.confirm(`¿Eliminar «${feed.nombre}»? Se liberarán las franjas que bloquea.`)) return;
+    setProcesando(`feed-${feed.id}`);
+    const resultado = await eliminarFeedIcal({ feedId: feed.id });
+    setProcesando(null);
+    if (!resultado.ok) {
+      toast.error(resultado.error);
+      return;
+    }
+    toast.success(`Calendario eliminado (${resultado.data.liberadas} reservas liberadas).`);
+    await cargar();
+  };
+
   const claseInput =
     "min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea";
 
@@ -163,8 +300,11 @@ export default function CanalesPage() {
   }
 
   const urlFlota = origen ? `${origen}/api/canales/flota` : "/api/canales/flota";
+  const urlWebhook = origen ? `${origen}/api/canales/reservas` : "/api/canales/reservas";
+  const urlSincronizar = origen ? `${origen}/api/canales/sincronizar` : "/api/canales/sincronizar";
   const urlIcalDe = (barco: Barco) =>
     barco.ical_token ? `${origen ?? ""}/api/canales/ical/${barco.ical_token}.ics` : null;
+  const nombreBarco = (id: string) => barcos.find((b) => b.id === id)?.nombre ?? "Barco";
 
   return (
     <div className="space-y-6">
@@ -176,6 +316,7 @@ export default function CanalesPage() {
         pills={[
           { texto: `${barcos.length} barcos`, tono: "oro" },
           { texto: `${apiKeys.filter((k) => k.activa).length} keys activas`, tono: "cristal" },
+          { texto: `${feeds.filter((f) => f.activo).length} calendarios activos`, tono: "cristal" },
         ]}
       />
 
@@ -323,6 +464,274 @@ export default function CanalesPage() {
         <p className="mt-3 text-[11px] text-slate-500">
           Pega cada URL en Click&Boat/Viator como calendario externo: verán tus reservas confirmadas y los TBC activos como días ocupados, sin doble reserva.
         </p>
+      </section>
+
+      <section data-seccion-tour="feed-entrante-form" className="card-luxury rounded-2xl p-4 md:p-5">
+        <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          <CalendarDays size={13} className="text-lux-sea" /> Calendarios entrantes (.ics) de Click&Boat / Viator
+        </p>
+        <form onSubmit={agregarFeed} className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <label>
+            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Barco</span>
+            <select
+              value={feedBarcoId || barcos[0]?.id || ""}
+              onChange={(e) => setFeedBarcoId(e.target.value)}
+              required
+              className={`${claseInput} w-full`}
+            >
+              {barcos.map((barco) => (
+                <option key={barco.id} value={barco.id}>
+                  {barco.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Nombre</span>
+            <input
+              value={feedNombre}
+              onChange={(e) => setFeedNombre(e.target.value)}
+              required
+              maxLength={80}
+              placeholder="Ej. Click&Boat Ibiza"
+              className={`${claseInput} w-full`}
+            />
+          </label>
+          <label>
+            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Plataforma</span>
+            <select
+              value={feedPlataforma}
+              onChange={(e) => setFeedPlataforma(e.target.value as PlataformaFeed)}
+              className={`${claseInput} w-full`}
+            >
+              {PLATAFORMAS_FEED.map((plataforma) => (
+                <option key={plataforma} value={plataforma}>
+                  {plataforma}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">URL .ics del canal</span>
+            <input
+              value={feedUrl}
+              onChange={(e) => setFeedUrl(e.target.value)}
+              required
+              maxLength={1000}
+              placeholder="https://www.clickandboat.com/ical/…ics"
+              className={`${claseInput} w-full`}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-2 md:col-span-2 xl:col-span-4">
+            <button
+              type="submit"
+              disabled={procesando === "crear-feed" || barcos.length === 0}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-lux-sea px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+            >
+              {procesando === "crear-feed" ? <LoaderCircle className="animate-spin" size={15} /> : <CalendarDays size={15} />}
+              Añadir y sincronizar
+            </button>
+            <button
+              type="button"
+              onClick={() => void sincronizar()}
+              disabled={procesando === "sync" || feeds.filter((f) => f.activo).length === 0}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-60"
+            >
+              {procesando === "sync" ? <LoaderCircle className="animate-spin" size={15} /> : <RefreshCw size={15} />}
+              Sincronizar todos ahora
+            </button>
+            {ultimaSincro && (
+              <span className="text-[11px] text-slate-500">Última sincronización: {fechaLegible(ultimaSincro)}</span>
+            )}
+          </div>
+        </form>
+        <p className="mt-2 text-[11px] text-slate-500">
+          Solo se aceptan URLs <code className="rounded bg-slate-100 px-1">https</code> públicas. Cada evento del calendario bloquea las franjas del barco en la tabla de
+          disponibilidad y desaparece cuando el canal lo elimina del .ics.
+        </p>
+      </section>
+
+      <section data-seccion-tour="feeds-entrantes" className="card-luxury rounded-2xl p-4 md:p-5">
+        <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          <Rss size={13} className="text-lux-sea" /> Tus calendarios entrantes ({feeds.length})
+        </p>
+        {feeds.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-400">Sin calendarios entrantes. Añade el .ics que te da Click&Boat o Viator en el formulario de arriba.</p>
+        ) : (
+          <div className="mt-3 space-y-2">
+            {feeds.map((feed) => (
+              <div key={feed.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-slate-900/10 bg-white p-3">
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-lux-ink">
+                    {feed.nombre}{" "}
+                    <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      {feed.plataforma}
+                    </span>
+                    <span
+                      className={
+                        feed.activo
+                          ? "ml-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700"
+                          : "ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500"
+                      }
+                    >
+                      {feed.activo ? "Activo" : "Pausado"}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    <Ship size={11} className="mr-1 inline text-lux-sea" />
+                    {nombreBarco(feed.barco_id)} ·{" "}
+                    {feed.ultimo_estado === "ok"
+                      ? `última descarga ${fechaLegible(feed.ultima_sincronizacion_el)}`
+                      : feed.ultimo_estado === "error"
+                        ? `error en la última descarga (${fechaLegible(feed.ultima_sincronizacion_el)})`
+                        : "sin descargar todavía"}
+                    {resumenDeFeed(feed.ultimo_resumen)}
+                  </p>
+                  {feed.ultimo_estado === "error" && feed.ultimo_error && (
+                    <p className="mt-1 rounded-lg bg-rose-50 px-2 py-1 text-[11px] text-rose-700">{feed.ultimo_error}</p>
+                  )}
+                  <p className="mt-1 break-all font-mono text-[11px] text-slate-400">{feed.url_ical}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void sincronizar(feed.id)}
+                    disabled={procesando === `sync-${feed.id}` || !feed.activo}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-lux-sea px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                  >
+                    {procesando === `sync-${feed.id}` ? <LoaderCircle className="animate-spin" size={13} /> : <RefreshCw size={13} />} Sincronizar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void alternarFeed(feed)}
+                    disabled={procesando === `feed-${feed.id}`}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 disabled:opacity-60"
+                  >
+                    {procesando === `feed-${feed.id}` ? <LoaderCircle className="animate-spin" size={13} /> : <Power size={13} />}
+                    {feed.activo ? "Pausar" : "Activar"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void borrarFeed(feed)}
+                    disabled={procesando === `feed-${feed.id}`}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
+                  >
+                    <Trash2 size={13} /> Eliminar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section data-seccion-tour="reservas-externas" className="card-luxury rounded-2xl p-4 md:p-5">
+        <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          <CalendarDays size={13} className="text-lux-sea" /> Reservas externas recibidas ({reservasExternas.length})
+        </p>
+        {reservasExternas.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-400">
+            Todavía no ha entrado ninguna reserva de canal. Aparecerán aquí en cuanto un .ics o el webhook bloqueen fechas.
+          </p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead>
+                <tr className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="pb-2 pr-3">Barco</th>
+                  <th className="pb-2 pr-3">Canal</th>
+                  <th className="pb-2 pr-3">Fechas</th>
+                  <th className="pb-2 pr-3">Estado</th>
+                  <th className="pb-2">Origen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reservasExternas.map((reserva) => (
+                  <tr key={reserva.id} className="border-t border-slate-900/5">
+                    <td className="py-2 pr-3 font-semibold text-lux-ink">{nombreBarco(reserva.barco_id)}</td>
+                    <td className="py-2 pr-3 text-slate-600">
+                      {reserva.plataforma}
+                      {reserva.cliente_nombre ? ` · ${reserva.cliente_nombre}` : ""}
+                    </td>
+                    <td className="py-2 pr-3 text-slate-600">
+                      {diaLegible(reserva.fecha_inicio)}
+                      {reserva.fecha_fin !== reserva.fecha_inicio ? ` → ${diaLegible(reserva.fecha_fin)}` : ""}
+                      {reserva.hora_inicio ? ` · ${reserva.hora_inicio.slice(0, 5)}` : ""}
+                    </td>
+                    <td className="py-2 pr-3">
+                      <span
+                        className={
+                          reserva.estado === "confirmada"
+                            ? "rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700"
+                            : "rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500"
+                        }
+                      >
+                        {reserva.estado === "confirmada" ? "Bloqueando" : "Cancelada"}
+                      </span>
+                    </td>
+                    <td className="py-2 text-slate-500">{reserva.origen === "webhook" ? "Webhook" : "iCal"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-[11px] text-slate-500">
+          Las reservas confirmadas bloquean las franjas del barco en esas fechas (estado{" "}
+          <code className="rounded bg-slate-100 px-1">reservado</code>) y también salen en tu URL iCal y en la API de flota.
+        </p>
+      </section>
+
+      <section data-seccion-tour="guia-webhook" className="card-luxury rounded-2xl p-4 md:p-5">
+        <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          <Webhook size={13} className="text-lux-sea" /> Webhook de reservas y sincronización programada
+        </p>
+        <div className="mt-3 space-y-4 text-sm text-slate-600">
+          <div>
+            <p className="font-bold text-lux-ink">1. Alta o cancelación de una reserva</p>
+            <p className="mt-1">
+              <code className="rounded bg-slate-100 px-1">POST {urlWebhook}</code> con cabecera{" "}
+              <code className="rounded bg-slate-100 px-1">Authorization: Bearer &lt;API key&gt;</code> o{" "}
+              <code className="rounded bg-slate-100 px-1">x-api-key</code>.
+            </p>
+            <pre className="mt-2 overflow-x-auto rounded-xl bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-100">
+{`curl -X POST "${urlWebhook}" \\
+  -H "Authorization: Bearer $CLAVE" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "uid_externo": "CB-99231",
+    "barco_id": "${barcos[0]?.id ?? "<uuid-del-barco>"}",
+    "plataforma": "Click&Boat",
+    "fecha_inicio": "2026-07-12",
+    "fecha_fin": "2026-07-14",
+    "cliente_nombre": "Julia M.",
+    "importe": 1450,
+    "moneda": "EUR",
+    "estado": "confirmada"
+  }'`}
+            </pre>
+            <p className="mt-2 text-[11px] text-slate-500">
+              Enviar <code className="rounded bg-slate-100 px-1">&quot;estado&quot;: &quot;cancelada&quot;</code> con el mismo{" "}
+              <code className="rounded bg-slate-100 px-1">uid_externo</code> libera las franjas.{" "}
+              <code className="rounded bg-slate-100 px-1">clave_franja</code> es opcional: si se omite se bloquean todas las franjas de la empresa.
+            </p>
+          </div>
+          <div>
+            <p className="font-bold text-lux-ink">2. Sincronización periódica de los .ics</p>
+            <p className="mt-1">
+              Programa un cron cada 15-30 minutos que llame a <code className="rounded bg-slate-100 px-1">POST {urlSincronizar}</code> con la misma API key. Descarga todos los
+              calendarios activos, actualiza las reservas externas y devuelve el resumen en JSON.
+            </p>
+          </div>
+          <div>
+            <p className="font-bold text-lux-ink">3. Códigos de respuesta</p>
+            <p className="mt-1">
+              <code className="rounded bg-slate-100 px-1">201</code> reserva creada · <code className="rounded bg-slate-100 px-1">200</code> cancelación ·{" "}
+              <code className="rounded bg-slate-100 px-1">401</code> API key no válida · <code className="rounded bg-slate-100 px-1">404</code> barco ajeno ·{" "}
+              <code className="rounded bg-slate-100 px-1">422</code> datos incompletos · <code className="rounded bg-slate-100 px-1">429</code> demasiadas peticiones.
+            </p>
+          </div>
+        </div>
       </section>
 
       <section data-seccion-tour="guia-conexion" className="card-luxury rounded-2xl p-4 md:p-5">

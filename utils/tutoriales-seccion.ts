@@ -145,6 +145,36 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "The photo button opens the media manager: drag several photos at once (the first is the cover), create onboard experiences («Sunset in Formentera»…) and upload the PDF fact sheet the agency offers the client. Photos save automatically; experiences, with «Save changes».",
     ),
   ],
+  "/dashboard/calendar": [
+    paso(
+      "cabecera-seccion",
+      "Calendario de disponibilidad",
+      "Availability calendar",
+      "Aquí ves y bloqueas franjas por barco y día. El botón «Liberar TBC caducados» de la cabecera limpia las retenciones temporales de 15 minutos que ya expiraron y deja libres esas franjas.",
+      "Here you view and block time slots per boat and day. The «Release expired TBC» button in the header clears 15-minute temporary holds that already expired and frees those slots.",
+    ),
+    paso(
+      "selector-disponibilidad",
+      "Barco y fecha",
+      "Boat & date",
+      "Elige el barco y el día que quieres revisar. La rejilla de «Horarios del día» se recalcula con las franjas configuradas para ese barco y con los bloqueos existentes de esa fecha.",
+      "Pick the boat and the day you want to review. The «Day slots» grid recalculates from the slots configured for that boat and the existing blocks for that date.",
+    ),
+    paso(
+      "franjas-disponibilidad",
+      "Franjas del día",
+      "Day slots",
+      "Cada tarjeta es una franja: verde «Disponible» (clic para bloquear), roja «Bloqueado» (clic para liberar) y roja «TBC» con la hora en que caduca (se libera con la RPC de TBC o con «Liberar TBC caducados»).",
+      "Each card is a slot: green «Available» (click to block), red «Blocked» (click to release) and red «TBC» with its expiry time (released via the TBC RPC or «Release expired TBC»).",
+    ),
+    paso(
+      "franja-canal-externo",
+      "Bloqueo de canal externo (.ics o webhook)",
+      "External channel block (.ics or webhook)",
+      "Las franjas ámbar «Canal · Click&Boat» (o Viator, u otra plataforma) las crea la sincronización entrante de «Canales externos» al leer un calendario .ics o al recibir una reserva por webhook. No se liberan a mano desde aquí: se liberan solas cuando la reserva se cancela en el canal o cuando pausas/eliminas el calendario en «Canales externos».",
+      "Amber «Channel · Click&Boat» slots (or Viator, or another platform) are created by the inbound sync in «External channels» when reading an .ics calendar or receiving a webhook booking. They cannot be released by hand from here: they free themselves when the booking is cancelled on the channel or when you pause/delete the calendar in «External channels».",
+    ),
+  ],
   "/dashboard/rates": [
     paso(
       "cabecera-seccion",
@@ -602,6 +632,34 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "iCal URLs per boat",
       "Pega la URL .ics de cada barco en Click&Boat/Viator como calendario externo: verán tus reservas confirmadas y los TBC activos como días ocupados, sin doble reserva. Si una URL se filtra, regenera el token del barco.",
       "Paste each boat's .ics URL into Click&Boat/Viator as an external calendar: they will see your confirmed bookings and active TBC holds as busy days, with no double bookings. If a URL leaks, regenerate that boat's token.",
+    ),
+    paso(
+      "feed-entrante-form",
+      "Calendarios entrantes (.ics) de tus canales",
+      "Inbound channel calendars (.ics)",
+      "La conexión es de doble sentido: aquí pegas el enlace .ics que te da Click&Boat, Viator o un tercero, eliges barco y plataforma y pulsas «Añadir y sincronizar». La primera descarga es inmediata y «Sincronizar todos ahora» vuelve a leerlos cuando quieras. Solo se aceptan URLs https públicas.",
+      "The connection works both ways: here you paste the .ics link given by Click&Boat, Viator or a third party, pick boat and platform and press «Add & sync». The first download runs right away and «Sync all now» re-reads them whenever you like. Only public https URLs are accepted.",
+    ),
+    paso(
+      "feeds-entrantes",
+      "Tus calendarios entrantes",
+      "Your inbound calendars",
+      "Cada calendario muestra su plataforma, si está activo o pausado, la última descarga con su resumen (franjas bloqueadas, liberadas y errores) y la URL original. Puedes sincronizarlo solo, pausarlo —al pausar se liberan sus bloqueos— o eliminarlo.",
+      "Each calendar shows its platform, whether it is active or paused, the last download with its summary (blocked slots, released slots and errors) and the original URL. You can sync it alone, pause it —pausing releases its holds— or delete it.",
+    ),
+    paso(
+      "reservas-externas",
+      "Reservas externas recibidas",
+      "Inbound external bookings",
+      "Lista de las reservas que han entrado por .ics o por el webhook: barco, canal, cliente, fechas y estado. Mientras están «Bloqueando» ocupan las franjas del barco en la disponibilidad; si el canal las cancela pasan a «Cancelada» y las fechas quedan libres. También salen en tu URL iCal y en la API de flota.",
+      "List of bookings that arrived through .ics or the webhook: boat, channel, client, dates and status. While they are «Blocking» they hold the boat's slots in availability; if the channel cancels them they become «Cancelled» and the dates free up. They also appear in your iCal URL and in the fleet API.",
+    ),
+    paso(
+      "guia-webhook",
+      "Webhook de reservas y sincronización programada",
+      "Bookings webhook & scheduled sync",
+      "El webhook (POST /api/canales/reservas) acepta altas y cancelaciones con el uid_externo del canal: estado «confirmada» bloquea las franjas y «cancelada» las libera. Para los .ics, programa un cron que llame a POST /api/canales/sincronizar. Ambas llamadas se autentican con la misma API key en Authorization: Bearer o x-api-key.",
+      "The webhook (POST /api/canales/reservas) accepts creations and cancellations keyed by the channel's uid_externo: status «confirmada» blocks the slots and «cancelada» releases them. For .ics feeds, schedule a cron calling POST /api/canales/sincronizar. Both calls authenticate with the same API key in Authorization: Bearer or x-api-key.",
     ),
     paso(
       "guia-conexion",

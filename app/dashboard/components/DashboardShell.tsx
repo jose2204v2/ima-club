@@ -17,6 +17,8 @@ import {
   esTripulacion,
   permisoActivo,
   puedeVerFinanzas,
+  puedeVerCanales,
+  puedeVerWhatsapp,
   tieneTipo,
   type ContextoSesion,
   type MembresiaEmpresa,
@@ -25,7 +27,7 @@ import {
   LayoutDashboard, Target, Ship, Calendar, Users, FileText,
   CheckSquare, Gift, Settings, Bell, LogOut, Menu, X, Anchor, Tags,
   ClipboardCheck, Sailboat, CircleDollarSign, Handshake, UserCog, ChevronDown,
-  ChevronRight, ShieldCheck, Compass, Wallet,
+  ChevronRight, ShieldCheck, Compass, Wallet, MessageCircle, CalendarSync,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -58,6 +60,8 @@ const NAV: NavItem[] = [
   { key: "capitan", name: "Vista Capitán", path: "/dashboard/capitan", icon: Sailboat },
   { key: "comisiones", name: "Comisiones", path: "/dashboard/comisiones", icon: CircleDollarSign },
   { key: "finanzas", name: "Finanzas", path: "/dashboard/finanzas", icon: Wallet },
+  { key: "whatsapp", name: "Bandeja WhatsApp", path: "/dashboard/whatsapp", icon: MessageCircle },
+  { key: "canales", name: "Canales externos", path: "/dashboard/canales", icon: CalendarSync },
   { key: "extras", name: "Mis extras y servicios", path: "/dashboard/extras", icon: Gift },
   { key: "config", name: "Configuración", path: "/dashboard/config", icon: Settings },
 ];
@@ -100,6 +104,11 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
     // guard de ruta ya lo cierra por URL, aquí también se oculta del menú.
     if (puedeVerFinanzas(contexto)) claves.add("finanzas");
   }
+  // THE TRIBE Bloque E: Bandeja WhatsApp solo Joel VIP/Marc/admin y Centro de
+  // Canales solo Marc/admin; el guard de ruta ya lo cierra por URL y aquí
+  // también se ocultan del menú. (El admin de plataforma ve todo vía NAV.)
+  if (puedeVerWhatsapp(contexto)) claves.add("whatsapp");
+  if (puedeVerCanales(contexto)) claves.add("canales");
   if (tieneTipo(activa, "proveedor_servicios")) {
     ["extras", "operacion"].forEach((k) => claves.add(k));
   }
@@ -130,6 +139,8 @@ const CLAVE_NAV: Record<string, ClaveTraduccion> = {
   capitan: "nav.capitan",
   comisiones: "nav.comisiones",
   finanzas: "nav.finanzas",
+  whatsapp: "nav.whatsapp",
+  canales: "nav.canales",
   extras: "nav.extras",
   config: "nav.configuracion",
   admin: "nav.administracion",

@@ -241,6 +241,7 @@ export type Database = {
           created_at: string | null
           ficha_pdf_url: string | null
           modalidad_tarifa: string
+          ical_token: string | null
         }
         Insert: {
           id?: string
@@ -255,6 +256,7 @@ export type Database = {
           created_at?: string | null
           ficha_pdf_url?: string | null
           modalidad_tarifa?: string
+          ical_token?: string | null
         }
         Update: {
           id?: string
@@ -269,6 +271,7 @@ export type Database = {
           created_at?: string | null
           ficha_pdf_url?: string | null
           modalidad_tarifa?: string
+          ical_token?: string | null
         }
         Relationships: [
           {
@@ -328,6 +331,47 @@ export type Database = {
             columns: ["solicitado_por"]
             isOneToOne: false
             referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      canales_api_keys: {
+        Row: {
+          id: string
+          empresa_id: string
+          nombre: string
+          key_prefijo: string
+          key_hash: string
+          activa: boolean
+          ultimo_uso_el: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          nombre: string
+          key_prefijo: string
+          key_hash: string
+          activa?: boolean
+          ultimo_uso_el?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          nombre?: string
+          key_prefijo?: string
+          key_hash?: string
+          activa?: boolean
+          ultimo_uso_el?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "canales_api_keys_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
             referencedColumns: ["id"]
           },
         ]
@@ -2472,6 +2516,89 @@ export type Database = {
           idioma?: string
         }
         Relationships: []
+      }
+      whatsapp_conversaciones: {
+        Row: {
+          id: string
+          empresa_id: string
+          telefono_cliente: string
+          nombre_cliente: string | null
+          ultimo_mensaje: string | null
+          ultimo_mensaje_el: string
+          no_leidos: number
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          telefono_cliente: string
+          nombre_cliente?: string | null
+          ultimo_mensaje?: string | null
+          ultimo_mensaje_el?: string
+          no_leidos?: number
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          telefono_cliente?: string
+          nombre_cliente?: string | null
+          ultimo_mensaje?: string | null
+          ultimo_mensaje_el?: string
+          no_leidos?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_conversaciones_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_mensajes: {
+        Row: {
+          id: string
+          conversacion_id: string
+          direccion: string
+          cuerpo: string
+          meta_message_id: string | null
+          enviado_por: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          conversacion_id: string
+          direccion: string
+          cuerpo: string
+          meta_message_id?: string | null
+          enviado_por?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          conversacion_id?: string
+          direccion?: string
+          cuerpo?: string
+          meta_message_id?: string | null
+          enviado_por?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_mensajes_conversacion_id_fkey"
+            columns: ["conversacion_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_conversaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_mensajes_enviado_por_fkey"
+            columns: ["enviado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

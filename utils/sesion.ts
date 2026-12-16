@@ -180,12 +180,20 @@ export const RUTAS_AGENTE_SIMPLE = [
  */
 export const RUTA_FINANZAS = '/dashboard/finanzas';
 
+/** Bandeja WhatsApp (Bloque E): Joel VIP, Marc/armador y admin. */
+export const RUTA_WHATSAPP = '/dashboard/whatsapp';
+
+/** Centro de canales externos (Bloque E): Marc/armador y admin. */
+export const RUTA_CANALES = '/dashboard/canales';
+
 export type MotivoBloqueoRuta =
   | 'tripulacion'
   | 'solo_agencia'
   | 'solo_armador'
   | 'agente_simple'
-  | 'finanzas';
+  | 'finanzas'
+  | 'whatsapp'
+  | 'canales';
 
 export type AccesoRuta =
   | { permitido: true }
@@ -233,6 +241,30 @@ export function puedeVerFinanzas(contexto: ContextoSesion): boolean {
   if (!empresa) return false;
 
   return tieneTipo(empresa, 'armador') && contextoPuedeMutarFinanzas(contexto);
+}
+
+/**
+ * ¿Puede abrir la bandeja WhatsApp (Bloque E, `0039`)? Solo el admin de
+ * plataforma, la empresa activa de tipo `armador` (Marc) o la agencia VIP
+ * (Joel / IMA Club) sin ser tripulación ni agente simple.
+ */
+export function puedeVerWhatsapp(contexto: ContextoSesion): boolean {
+  if (contexto.esAdminPlataforma) return true;
+  const empresa = contexto.empresaActiva;
+  if (!empresa || esTripulacion(empresa.puesto) || contexto.rol === 'capitan') return false;
+  if (tieneTipo(empresa, 'armador')) return true;
+  return tieneTipo(empresa, 'agencia') && !esAgenteSimple(empresa);
+}
+
+/**
+ * ¿Puede abrir el Centro de Canales Externos (Bloque E, `0039`)? Solo el
+ * admin de plataforma o la empresa activa de tipo `armador` (Marc).
+ */
+export function puedeVerCanales(contexto: ContextoSesion): boolean {
+  if (contexto.esAdminPlataforma) return true;
+  const empresa = contexto.empresaActiva;
+  if (!empresa || esTripulacion(empresa.puesto) || contexto.rol === 'capitan') return false;
+  return tieneTipo(empresa, 'armador');
 }
 
 /** Empresa activa con un único tipo (`['agencia']` o `['armador']`). */
@@ -285,6 +317,14 @@ export function resolverAccesoRuta(contexto: ContextoSesion, ruta: string): Acce
   // Ni siquiera un coordinador/comercial de la empresa armadora entra por URL.
   if (coincideRuta(path, RUTA_FINANZAS) && !puedeVerFinanzas(contexto)) {
     return { permitido: false, destino: '/dashboard', motivo: 'finanzas' };
+  }
+
+  // THE TRIBE Bloque E: WhatsApp solo Joel VIP/Marc/admin; Canales solo Marc/admin.
+  if (coincideRuta(path, RUTA_WHATSAPP) && !puedeVerWhatsapp(contexto)) {
+    return { permitido: false, destino: '/dashboard', motivo: 'whatsapp' };
+  }
+  if (coincideRuta(path, RUTA_CANALES) && !puedeVerCanales(contexto)) {
+    return { permitido: false, destino: '/dashboard', motivo: 'canales' };
   }
 
   if (

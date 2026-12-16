@@ -52,3 +52,12 @@ next-env.d.ts
 /lint.txt
 /tsc-out.txt
 /tsc-out-utf8.txt
+/build.txt
+/msg.txt
+/tsc2.txt
+/tsc3.txt
+/tsc5.txt
+/puerta3.fin
+/puerta5.fin
+/build3.fin
+/*.cmd

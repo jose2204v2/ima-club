@@ -313,6 +313,28 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       50 MB vídeo y lo aplican `GestorMultimedia`, `PresentacionFlota` y
       `DisenoCaptacion`. Tutoriales ES/EN actualizados (`pase-qr`,
       `config-armador`). Detalle en §6.2.
+- [x] **THE TRIBE — Bloque E: bandeja WhatsApp VIP en vivo y Centro de Canales
+      Externos API/iCal** — **completada** (2026-12-15): migración `0039` aplicada
+      en BD (50 tablas públicas) con `whatsapp_conversaciones` y
+      `whatsapp_mensajes` (hilos por empresa y teléfono, `no_leidos`), `canales_api_keys`
+      (SHA-256; la clave solo se ve al crearla) y `barcos.ical_token` único con
+      backfill. RLS con `private.es_admin_plataforma()` / `private.es_miembro(empresa_id)`.
+      Webhook Meta (`GET hub.verify_token` + `POST` con service role por
+      `empresas.meta_phone_number_id`) que hace upsert de conversación e inserta
+      el mensaje. Bandeja `/dashboard/whatsapp` solo para Joel VIP, Marc y admin
+      (`puedeVerWhatsapp`; bloquea tripulación, capitán y agente simple):
+      lista, hilo, marcar leída y responder vía `enviarMensajeWhatsapp` guardando el
+      saliente. Centro de Canales `/dashboard/canales` solo Marc/admin
+      (`puedeVerCanales`): crear/revocar API keys y regenerar el token iCal por
+      barco. APIs públicas: `GET /api/canales/flota` (Bearer/`x-api-key`, flota
+      activa con tarifas, incluidos/extras y ocupaciones en tiempo real) y `GET
+      /api/canales/ical/[token]` (`.ics` con reservas confirmadas/en curso y TBC/
+      bloqueos vigentes, con horas Europe/Ibiza→UTC o día completo) listas para
+      Click&Boat y Viator. Todo va contra la Cloud API de Meta como cliente
+      directo (sin intermediarios). Tipos regenerados (50 tablas). Tutoriales
+      ES/EN nuevas guías de WhatsApp (4 pasos) y Canales (6 pasos) con anclas
+      `data-seccion-tour`. Con esto THE TRIBE (Bloques A–E) queda completado.
+      Detalle en §6.2.
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
       detallados por sección** — **completada** (2026-12-11):
       `prepararSelector` en `utils/tutoriales-seccion.ts` y auto-clic +
@@ -368,13 +390,15 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
 
-- **47 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+- **50 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
   `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing`,
   `automatizaciones_log`, `barco_media_agencia`, `comision_abonos`,
   `movimientos_historial`, `reserva_tripulacion` (THE TRIBE `0033`),
   `barco_incluidos` y `reserva_checklist_items` (THE TRIBE Bloque B `0036`),
-  `gastos_empresa` y `pagos_empleados` (THE TRIBE Bloque C `0037`) y
-  `reserva_contratos` (THE TRIBE Bloque D `0038`),
+  `gastos_empresa` y `pagos_empleados` (THE TRIBE Bloque C `0037`),
+  `reserva_contratos` (THE TRIBE Bloque D `0038`) y
+  `whatsapp_conversaciones`, `whatsapp_mensajes` y `canales_api_keys`
+  (THE TRIBE Bloque E `0039`),
   conservadas/añadidas a propósito (ver §6.2 y §6.6).
 - `membresias` (N:M usuario–empresa, v3 §4 #3) poblada: los 3 usuarios semilla
   están vinculados a **IMA Club** con `puesto` heredado de `usuarios.role` y
@@ -399,7 +423,7 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   + ruta Ibiza city→Formentera).
 - Auditoría: `registro_auditoria` + `fn_registrar_auditoria` + triggers en
   tablas sensibles.
-- Tipos TypeScript en `utils/database.types.ts` (47 tablas; regenerables con
+- Tipos TypeScript en `utils/database.types.ts` (50 tablas; regenerables con
   `npm run db:types`).
 - Limpieza legada: `propinas_cerradas`, `extras_servicios`, `reservas_extras` y
   `acceso_barcos` eliminadas (vacías y sin equivalente en v3 §4).
@@ -2332,6 +2356,44 @@ por trabajador (migración `0037`)**
   Reservas actualizado al gate y paso nuevo `config-armador` en
   Configuración, con anclas `pase-qr` y `config-armador` en pantalla.
 
+**THE TRIBE — Bloque E: bandeja WhatsApp VIP y Centro de Canales Externos API/iCal (`0039`)**
+
+- **BD** (`0039_the_tribe_whatsapp_inbox_y_canales_externos.sql`, aplicada en BD):
+  `whatsapp_conversaciones` (empresa + telefono UNIQUE, `no_leidos`), `whatsapp_mensajes`
+  (entrante/saliente con `meta_message_id` UNIQUE) y `canales_api_keys` (SHA-256 hex,
+  prefijo visible, `activa`/`ultimo_uso_el`; la clave completa se entrega una sola vez),
+  todas con RLS `private.es_admin_plataforma()` o `private.es_miembro(empresa_id)`;
+  `barcos.ical_token` único con backfill
+  `encode(extensions.gen_random_bytes(18),'hex')`. Tipos regenerados (50 tablas).
+- **Webhook WhatsApp** (`app/api/whatsapp/webhook/route.ts`): `GET` verifica
+  `hub.verify_token` contra `META_WEBHOOK_VERIFY_TOKEN`; `POST` (runtime nodejs) con
+  service role resuelve la empresa por `empresas.meta_phone_number_id`, hace upsert
+  de la conversación, inserta el entrante y suma `no_leidos`, con rate-limit por IP.
+- **Bandeja VIP** (`/dashboard/whatsapp`, solo Joel VIP/Marc/admin): `puedeVerWhatsapp`
+  en `utils/sesion.ts` (bloquea tripulación, capitán y agente simple; guard de ruta con
+  motivo `whatsapp`, entrada en `DashboardShell` e i18n `nav.whatsapp`). Acciones en
+  `app/actions/whatsapp-inbox.ts` (Zod, guard exclusivo): `obtenerConversacionesWhatsapp`,
+  `obtenerMensajesWhatsapp`, `marcarConversacionLeida` y `responderWhatsapp` vía
+  `utils/meta-whatsapp.ts` guardando el saliente y `revalidatePath`.
+- **Centro de Canales** (`/dashboard/canales`, solo Marc/admin): `puedeVerCanales`
+  (guard con motivo `canales`, entrada en shell e i18n `nav.canales`) y acciones en
+  `app/actions/canales.ts` (Zod): `crearApiKeyCanales` (devuelve la clave una vez),
+  `revocarApiKeyCanales` (`activa=false`, verifica empresa) y `regenerarTokenIcalBarco`.
+- **APIs externas** (`utils/canales-externos.ts`): `GET /api/canales/flota` con API key
+  (Bearer/`x-api-key`) devuelve la flota activa de la empresa con descripción, fotos,
+  `modalidad_tarifa`, incluidos (`barco_incluidos`/`extras`), tarifas/temporadas,
+  `ical_url` y ocupaciones en tiempo real (reservas `confirmada`/`en_curso` + TBC
+  vigente y bloqueos desde hoy, con horas desde `franjas_horarias`). `GET
+  /api/canales/ical/[token]` (admite sufijo `.ics`) genera el feed `text/calendar` por
+  barco con `VEVENT` por reserva y TBC/bloqueo, `DTSTART`/`DTEND` con horas
+  Europe/Ibiza→UTC (`Intl`, sin librerías) o día completo y plegado CRLF a 75
+  caracteres; no publica precios ni datos de clientes.
+- **Tutoriales** (`utils/tutoriales-seccion.ts`, ES/EN): guía nueva de WhatsApp
+  (4 pasos: `cabecera-seccion`, `lista-conversaciones`, `hilo-conversacion`,
+  `responder-whatsapp`) y guía nueva de Canales (6 pasos: `cabecera-seccion`,
+  `crear-api-key`, `clave-nueva`, `lista-api-keys`, `feeds-ical`, `guia-conexion`),
+  con anclas `data-seccion-tour` en ambas pantallas. Con esto THE TRIBE
+  (Bloques A–E) queda completado.
 
 ### 6.3 Módulos en progreso (WIP)
 

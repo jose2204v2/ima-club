@@ -335,6 +335,33 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       ES/EN nuevas guías de WhatsApp (4 pasos) y Canales (6 pasos) con anclas
       `data-seccion-tour`. Con esto THE TRIBE (Bloques A–E) queda completado.
       Detalle en §6.2.
+- [x] **THE TRIBE — Datos demo completos del flujo y corrección de dos triggers
+      que rompían las reservas** — **completada** (2026-12-16):
+      `scripts/seed-the-tribe-demo.sql` (19 secciones, **idempotente**: UUIDs
+      fijos + `ON CONFLICT`, `do nothing` en las tablas con triggers de
+      historial y `WHERE … is distinct from` en `reservas`) sembrado contra
+      THE TRIBE (`1a67dda8-…`) con las agencias VIP Joel y Externa:
+      `config_armador` (30 % depósito, 60 min TBC y plantilla de contrato),
+      4 barcos, 8 extras (4 gratuitos + 4 de pago), 14 `barco_incluidos`,
+      96 tarifas (4 barcos × 4 temporadas × 2 duraciones), 2 acuerdos de agencia,
+      3 clientes, 3 leads, 4 propuestas, 4 franjas de disponibilidad, 3 reservas
+      (`de000001` confirmada con saldo pendiente en efectivo, `de000002`
+      pagada y `de000003` completada), 8 líneas de reserva, 11 pagos,
+      3 comisiones, 2 abonos de comisión, 5 filas de `reserva_tripulacion`,
+      checklist con 2 de sus 4 ítems completados, 5 gastos de empresa,
+      4 pagos a empleados, 2 conversaciones y 5 mensajes de WhatsApp y
+      19 movimientos de historial. Doble ejecución verificada: los 22 conteos
+      quedan idénticos (prueba de idempotencia) y cuadran los importes
+      (cobrado + pendiente = `total_price` en las tres reservas).
+      Migraciones: `0040_fix_fn_sync_checklist_reserva_reservas.sql`
+      (`private.fn_sync_checklist_reserva()` usaba `NEW.reserva_id` también en
+      el trigger sobre `public.reservas`, cuya PK es `id`, y hacía fallar
+      cualquier INSERT/UPDATE en reservas; ahora discrimina por
+      `TG_TABLE_NAME`) y `0041_fix_fn_movimiento_historial_records.sql`
+      (`private.fn_movimiento_historial()` declaraba `v_ant`/`v_nuevo` como
+      `record` y les asignaba `NULL`, así que los triggers `trg_mov_*`
+      abortaban con `record "v_ant" is not assigned yet`; reescrita con
+      `NEW`/`OLD` directos y `return new;`). Sin cambios en `app` ni `utils`.
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
       detallados por sección** — **completada** (2026-12-11):
       `prepararSelector` en `utils/tutoriales-seccion.ts` y auto-clic +

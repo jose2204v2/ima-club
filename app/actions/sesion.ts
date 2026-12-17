@@ -8,10 +8,12 @@ import { createClient } from '@/utils/server';
 import {
   CABECERA_RUTA,
   COOKIE_EMPRESA_ACTIVA,
+  esModoFlotaGlobal,
   ordenarMembresias,
   puedeVerFichaVip,
   puedeVerWhatsapp,
   resolverAccesoRuta,
+  type AccesoVisibilidadFlota,
   type ContextoSesion,
   type MembresiaEmpresa,
   type NivelAgente,
@@ -158,7 +160,9 @@ export async function cambiarEmpresaActiva(
  * - Sin sesión → `/login`.
  * - Capitán / tripulación sin permiso financiero → `/dashboard/capitan`.
  * - Agencia sin flota → fuera de flota, tarifas, trabajadores, acuerdos y capitán.
- * - Armador sin agencia → fuera de leads, clientes y productos propios.
+ * - Armador sin agencia → fuera de leads y productos; desde la migración `0049`
+ *   sí entra en Clientes, Propuestas y Reservas en modo flota global (solo lectura
+ *   en Clientes).
  *
  * Se usa en los `layout.tsx` de los segmentos protegidos y queda disponible para
  * cualquier página de servidor nueva.
@@ -230,4 +234,28 @@ export async function obtenerAccesoWhatsapp(): Promise<{
     return { puedeVer: false, empresaId: null };
   }
   return { puedeVer: true, empresaId: contexto.empresaActivaId };
+}
+
+/**
+ * Acceso a la vista global de flota (migración `0049`): armador puro o admin.
+ *
+ * Clientes, Propuestas y Reservas lo usan para listar todo lo que cuelga de la
+ * flota, etiquetar el origen (Directo vs. agencia colaboradora) y, en Clientes,
+ * ocultar el alta y la edición al armador (`crearCliente` sigue exigiendo
+ * agencia en servidor).
+ */
+export async function obtenerAccesoVisibilidadFlota(): Promise<AccesoVisibilidadFlota> {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) {
+    return { modoFlota: false, soloLectura: false, empresasPropias: [], empresaActivaId: null };
+  }
+
+  const modoFlota = esModoFlotaGlobal(contexto);
+
+  return {
+    modoFlota,
+    soloLectura: modoFlota && !contexto.esAdminPlataforma,
+    empresasPropias: contexto.membresias.map((m) => m.empresaId),
+    empresaActivaId: contexto.empresaActivaId,
+  };
 }

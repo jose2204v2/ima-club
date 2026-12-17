@@ -485,6 +485,20 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "The table shows client, boat, date, slot, total and status, with the «TBC until HH:MM» notice and the unlock to release it manually. The per-proposal chat button carries the unread WhatsApp counter.",
     ),
     paso(
+      "filtro-propuestas-flota",
+      "Filtro Activas / Todas (vista de flota)",
+      "Active / All filter (fleet view)",
+      "Si eres armador o administrador, tus Propuestas reúnen también las que crean las agencias colaboradoras sobre tu flota. «Activas» deja solo las propuestas vivas (borrador, enviada y aceptada) y «Todas» muestra el histórico completo, incluidas las rechazadas y expiradas.",
+      "If you are a fleet owner or administrator, your Proposals also gather those created by collaborating agencies on your fleet. «Active» keeps only live proposals (draft, sent and accepted) and «All» shows the full history, including rejected and expired ones.",
+    ),
+    paso(
+      "origen-propuesta",
+      "Origen de la propuesta",
+      "Proposal origin",
+      "La pastilla verde «Directo» indica que la propuesta salió de una empresa de tu flota; la violeta lleva el nombre de la agencia colaboradora que la trajo. En cuentas de agencia el origen es siempre la propia agencia y la pastilla no se muestra.",
+      "The green «Direct» pill means the proposal came from a company in your fleet; the purple one carries the name of the collaborating agency that brought it. In agency accounts the origin is always the agency itself and the pill is hidden.",
+    ),
+    paso(
       "chat-propuesta",
       "Chat de WhatsApp de la propuesta",
       "Proposal WhatsApp chat",
@@ -552,6 +566,20 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Next to the name you see the source, who referred them and, from 2 reservations up, the gold «Repeat client (n reservations)» badge. That is your cue to repeat the last reservation in Proposals.",
     ),
     paso(
+      "origen-cliente",
+      "Origen del cliente y contadores",
+      "Client origin and counters",
+      "En la vista de flota de un armador o administrador, cada cliente muestra su origen: «Directo» si es cartera propia o el nombre de la agencia colaboradora dueña del cliente, junto al número de reservas y propuestas. Los clientes de agencias colaboradoras se abren en solo lectura: se consultan pero se editan desde su agencia.",
+      "In a fleet owner's or administrator's fleet view, every client shows its origin: «Direct» for your own portfolio or the name of the collaborating agency owning the client, next to the number of reservations and proposals. Clients from collaborating agencies open read-only: you can inspect them but they are edited from their agency.",
+    ),
+    paso(
+      "aviso-flota-solo-lectura",
+      "Aviso de solo lectura",
+      "Read-only notice",
+      "Este aviso recuerda que la vista de flota es de consulta: no aparece «Añadir cliente» ni el lápiz de edición, porque el alta y la edición de clientes se hacen desde la agencia que los gestiona.",
+      "This notice reminds you that the fleet view is for consultation: neither «Add client» nor the edit pencil appears, because creating and editing clients is done from the agency that manages them.",
+    ),
+    paso(
       "historial-cliente",
       "Historial de reservas",
       "Reservation history",
@@ -588,6 +616,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "La lista muestra cliente, barco, fecha, franja, total y estado, con el desglose pagado/falta por reserva. Desde el ojo abres el detalle completo: pasajeros, tareas, extras, contrato, incidencias, propinas y cancelación.",
       "The list shows client, boat, date, slot, total and status, with the paid/remaining breakdown per reservation. The eye opens the full detail: passengers, tasks, extras, contract, incidents, tips and cancellation.",
       '[data-tour-tab="vista-lista"]',
+    ),
+    paso(
+      "origen-reserva",
+      "Origen de la reserva",
+      "Reservation origin",
+      "En la vista de flota del armador o administrador, cada reserva lleva la pastilla de origen: «Directo» si nació de una propuesta de tu flota, o el nombre de la agencia colaboradora que la vendió.",
+      "In the fleet owner's or administrator's fleet view, every reservation carries the origin pill: «Direct» if it came from a proposal of your fleet, or the name of the collaborating agency that sold it.",
     ),
     paso(
       "cobro-deposito-broker",

@@ -119,9 +119,21 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
     ].forEach((k) => claves.add(k));
   }
   if (tieneTipo(activa, "armador")) {
-    ["boats", "rates", "calendar", "acuerdos", "operacion", "trabajadores", "comisiones"].forEach(
-      (k) => claves.add(k)
-    );
+    // 0049: el armador entra también a Clientes, Propuestas y Reservas con la
+    // visión global de su flota (incluye lo creado por agencias colaboradoras,
+    // con la pastilla de origen). La RLS filtra por barcos de su flota.
+    [
+      "boats",
+      "rates",
+      "calendar",
+      "acuerdos",
+      "operacion",
+      "trabajadores",
+      "comisiones",
+      "clients",
+      "proposals",
+      "reservations",
+    ].forEach((k) => claves.add(k));
     // THE TRIBE Bloque C: Finanzas solo para Marc (armador) y el admin; el
     // guard de ruta ya lo cierra por URL, aquí también se oculta del menú.
     if (puedeVerFinanzas(contexto)) claves.add("finanzas");

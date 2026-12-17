@@ -162,12 +162,16 @@ export const RUTAS_SOLO_ARMADOR = [
   '/dashboard/trabajadores',
 ] as const;
 
-/** Rutas que solo tienen sentido con una empresa **agencia** (CRM y productos). */
-export const RUTAS_SOLO_AGENCIA = [
-  '/dashboard/leads',
-  '/dashboard/clients',
-  '/dashboard/productos',
-] as const;
+/**
+ * Rutas que solo tienen sentido con una empresa **agencia** (CRM y productos).
+ *
+ * `/dashboard/clients` salió de esta lista con la migración `0049`: el armador
+ * necesita ver los clientes de toda su flota, incluidos los que crean las
+ * agencias colaboradoras. La pantalla se adapta en modo flota
+ * (`esModoFlotaGlobal`) y la RLS (`clientes_armador_flota_select`) decide qué
+ * filas devuelve.
+ */
+export const RUTAS_SOLO_AGENCIA = ['/dashboard/leads', '/dashboard/productos'] as const;
 
 /**
  * Rutas del menú esencial del agente externo THE TRIBE (`nivel_agente = 'simple'`):
@@ -328,6 +332,41 @@ export function puedeVerCanales(contexto: ContextoSesion): boolean {
   return tieneTipo(empresa, 'armador');
 }
 
+/**
+ * ¿La sesión usa la **visión global de flota** (migración `0049`)?
+ *
+ * Sí cuando el usuario es administrador de plataforma o la empresa activa es
+ * armadora pura (sin tipo agencia). En ese modo Clientes, Propuestas y Reservas
+ * listan todo lo que cuelga de la flota —también lo creado por las agencias
+ * colaboradoras— y etiquetan el origen con `AccesoVisibilidadFlota`; el armador
+ * no puede crear ni editar clientes de agencias.
+ */
+export function esModoFlotaGlobal(contexto: ContextoSesion): boolean {
+  if (contexto.esAdminPlataforma) return true;
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return false;
+
+  return tieneTipo(empresa, 'armador') && !tieneTipo(empresa, 'agencia');
+}
+
+/**
+ * Datos de la vista global de flota (armador/admin, migración `0049`). Los
+ * devuelve la Server Action `obtenerAccesoVisibilidadFlota()`.
+ *
+ * - `modoFlota`: activa la vista global y las pastillas de origen.
+ * - `soloLectura`: el armador solo lee clientes; no los crea ni edita.
+ * - `empresasPropias`: ids de mis empresas, para separar lo «Directo» de lo que
+ *   llega por una agencia colaboradora.
+ * - `empresaActivaId`: empresa de la sesión (contexto del alta cuando procede).
+ */
+export type AccesoVisibilidadFlota = {
+  modoFlota: boolean;
+  soloLectura: boolean;
+  empresasPropias: string[];
+  empresaActivaId: string | null;
+};
+
 /** Empresa activa con un único tipo (`['agencia']` o `['armador']`). */
 export function esEmpresaDeUnSoloTipo(
   membresia: MembresiaEmpresa | null,
@@ -352,7 +391,9 @@ export function esAgenteSimple(membresia: MembresiaEmpresa | null): boolean {
  * 3. Empresa **solo agencia**: no entra en pantallas de armador (flota, tarifas,
  *    trabajadores, vista capitán). Sí entra en `/dashboard/acuerdos` (firma de
  *    acuerdos, 0047) y en `/dashboard/calendar` en modo consulta.
- * 4. Empresa **solo armador**: no entra en el CRM ni en productos de agencia.
+ * 4. Empresa **solo armador**: no entra en Leads ni en productos de agencia.
+ *    Desde la migración `0049` sí entra en `/dashboard/clients` (visión global de
+ *    flota, solo lectura en clientes ajenos: ver `esModoFlotaGlobal`).
  *
  * Todo lo demás se permite; el detalle fino de datos lo sigue cerrando el RLS.
  */

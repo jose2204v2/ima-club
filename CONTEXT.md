@@ -1016,12 +1016,14 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   - `utils/sesion.ts` centraliza las reglas puras (`resolverAccesoRuta`,
     `normalizarRuta`, `esRutaVistaCapitan`, `tienePermisoFinanciero`,
     `esEmpresaDeUnSoloTipo`) y las listas `RUTAS_SOLO_ARMADOR` (capitán, flota,
-    tarifas, trabajadores, acuerdos) y `RUTAS_SOLO_AGENCIA` (leads, clientes,
-    productos). El administrador de plataforma nunca queda restringido.
+    tarifas, trabajadores, acuerdos) y `RUTAS_SOLO_AGENCIA` (leads y productos;
+    `/dashboard/clients` salió de la lista con la migración `0049`). El
+    administrador de plataforma nunca queda restringido.
   - Reglas: capitán/tripulación **sin** `permisos.ver_comisiones === true` → solo
     `/dashboard/capitan`; empresa con un único tipo `agencia` → fuera de las rutas
-    de armador; empresa con un único tipo `armador` → fuera de leads, clientes y
-    productos. Destinos: tripulación → `/dashboard/capitan`; agencia/armador sin
+    de armador; empresa con un único tipo `armador` → fuera de leads y productos
+    (desde `0049` sí entra en Clientes, Propuestas y Reservas en modo flota
+    global). Destinos: tripulación → `/dashboard/capitan`; agencia/armador sin
     permiso → `/dashboard`; sin sesión → `/login`.
   - `app/actions/sesion.ts` expone `verificarAccesoRuta(ruta)` y
     `obtenerContextoConGuard()`. `proxy.ts` (Next 16 renombró `middleware` a
@@ -3026,6 +3028,42 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
   - **Verificación** (2026-12-17): `tsc --noEmit` + `eslint app utils`
     sin errores ni avisos (`GATE_BUILD_OK`) y `next build` con `EXIT=0`;
     cierre publicado con commit y push.
+- **Bloque 0050 — Visibilidad global de flota del armador (migración `0049`) —
+  2026-12-17**:
+  - **Migración `0049_visibilidad_armador_flota_completa.sql`** (aplicada en BD):
+    helpers SECURITY DEFINER `private.cliente_visible_flota(uuid)` y
+    `private.empresa_colaboradora_flota(uuid)` + políticas SELECT **aditivas**
+    `clientes_armador_flota_select` y `empresas_colaboradora_flota_select`. El
+    armador (Marc/THE TRIBE) ve los clientes de toda su flota (propuesta/reserva
+    en un barco propio, o cliente de agencia con acuerdo con su empresa) y los
+    nombres de las agencias colaboradoras para etiquetar el origen. Las
+    políticas de tenant no se tocan; verificado en BD (2 funciones + 2 políticas)
+    y con datos reales: Marc pasa de 0 clientes propios a 9 visibles.
+  - **Acceso y rutas**: `utils/sesion.ts` añade `esModoFlotaGlobal` y el tipo
+    `AccesoVisibilidadFlota`; `/dashboard/clients` sale de `RUTAS_SOLO_AGENCIA`
+    (queda `leads` y `productos`); `app/actions/sesion.ts` expone
+    `obtenerAccesoVisibilidadFlota()` (`modoFlota`, `soloLectura`,
+    `empresasPropias`, `empresaActivaId`); `DashboardShell.tsx` suma Clientes,
+    Propuestas y Reservas al menú del armador.
+  - **UI de origen y filtros**: `utils/origen-flota.ts`
+    (`resolverOrigenFlota`, `mapaNombresEmpresas`, `propuestaEstaActiva`) y
+    `app/dashboard/components/OrigenFlotaBadge.tsx` (pastilla verde «Directo» /
+    violeta con el nombre de la agencia). Propuestas: conmutador
+    Activas/Todas (`filtro-propuestas-flota`), pastilla de origen por fila y
+    borrado oculto en solo lectura. Reservas: embed `propuestas (agencia_id)`
+    (FK `reservations_proposal_id_fkey`) + pastilla de origen. Clientes: título
+    de flota, aviso de solo lectura, alta/edición ocultas para el armador y
+    contadores de reservas y propuestas por cliente.
+  - **i18n y tutoriales** (`utils/i18n.ts`, `utils/tutoriales-seccion.ts`,
+    ES/EN): claves `origen.*`, `flota.clientes-titulo/subtitulo`,
+    `flota.aviso-solo-lectura`, `propuestas.filtro-activas/filtro-todas`,
+    `clientes.propuestas-plural`, `comun.sin-propuestas-activas`; pasos
+    `filtro-propuestas-flota`, `origen-propuesta`, `origen-cliente`,
+    `aviso-flota-solo-lectura` y `origen-reserva`.
+  - **Verificación** (2026-12-17): `tsc --noEmit` + `eslint app utils` sin
+    errores (`GATE_OK`) y `next build` con `EXIT=0` (`BUILD_OK`);
+    `scripts/schema-snapshot.txt` anotado (solo cubre `public`, sin cambios de
+    columnas → `utils/database.types.ts` no se regenera).
 
 
 

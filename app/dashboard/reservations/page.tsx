@@ -30,12 +30,18 @@ import CobroDepositoBroker from "./CobroDepositoBroker";
 import HistorialMovimientos from "../components/HistorialMovimientos";
 import ChecklistReserva from "../components/ChecklistReserva";
 import { useIdioma } from "../components/IdiomaProvider";
+import OrigenFlotaBadge from "../components/OrigenFlotaBadge";
+import { obtenerAccesoVisibilidadFlota } from "@/app/actions/sesion";
+import { mapaNombresEmpresas } from "@/utils/origen-flota";
+import type { AccesoVisibilidadFlota } from "@/utils/sesion";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
 type Reservation = Row<"reservas"> & {
   clientes: { nombre: string; apellidos: string; email: string | null } | null;
   barcos: { nombre: string } | null;
+  /** 0049: propuesta de origen, para etiquetar la agencia que la trajo. */
+  propuestas: { agencia_id: string | null } | null;
 };
 type Payment = Row<"pagos">;
 type Passenger = Row<"pasajeros">;
@@ -75,6 +81,9 @@ export default function ReservationsPage() {
     }
   };
   const [reservations, setReservations] = useState<Reservation[]>([]);
+  // 0049: visión global de flota (armador puro o admin) — pastilla de origen.
+  const [accesoFlota, setAccesoFlota] = useState<AccesoVisibilidadFlota | null>(null);
+  const [nombresEmpresas, setNombresEmpresas] = useState<Record<string, string>>({});
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -170,14 +179,23 @@ export default function ReservationsPage() {
 
   const fetchData = useCallback(async () => {
     try {
-      const [resRes, payRes] = await Promise.all([
-        supabase.from("reservas").select(`*, clientes (nombre, apellidos, email), barcos (nombre)`).order("fecha", { ascending: true }),
-        supabase.from("pagos").select("*")
+      const [resRes, payRes, accesoFlotaActual] = await Promise.all([
+        supabase.from("reservas").select(`*, clientes (nombre, apellidos, email), barcos (nombre), propuestas (agencia_id)`).order("fecha", { ascending: true }),
+        supabase.from("pagos").select("*"),
+        obtenerAccesoVisibilidadFlota()
       ]);
       if (resRes.error) throw resRes.error;
       if (payRes.error) throw payRes.error;
       setReservations(resRes.data || []);
       setPayments(payRes.data || []);
+      // 0049: nombres de agencias colaboradoras para la pastilla de origen.
+      setAccesoFlota(accesoFlotaActual);
+      if (accesoFlotaActual.modoFlota) {
+        const { data: empData } = await supabase.from("empresas").select("id, nombre");
+        setNombresEmpresas(mapaNombresEmpresas(empData));
+      } else {
+        setNombresEmpresas({});
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al cargar datos");
     } finally {
@@ -492,7 +510,19 @@ export default function ReservationsPage() {
                         variants={item}
                         className="hover:bg-white/5 transition-colors group"
                       >
-                        <td data-label="Cliente" className="px-3 py-3 font-medium text-white">{r.clientes?.nombre} {r.clientes?.apellidos}</td>
+                        <td data-label="Cliente" className="px-3 py-3 font-medium text-white">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {r.clientes?.nombre} {r.clientes?.apellidos}
+                          {accesoFlota?.modoFlota && (
+                            <OrigenFlotaBadge
+                              agenciaId={r.propuestas?.agencia_id}
+                              empresasPropias={accesoFlota.empresasPropias}
+                              nombresEmpresas={nombresEmpresas}
+                              tourId="origen-reserva"
+                            />
+                          )}
+                        </div>
+                      </td>
                         <td data-label="Barco" className="px-3 py-3 text-slate-300 flex items-center gap-2">
                           <Anchor size={14} className="shrink-0 text-blue-400"/> {r.barcos?.nombre}
                         </td>

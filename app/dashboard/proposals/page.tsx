@@ -16,7 +16,10 @@ import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
 import { crearPropuesta } from "@/app/actions/registros";
 import { consultarComisionAcuerdo } from "@/app/actions/empresa";
 import { consultarAcuerdoBarco } from "@/app/actions/acuerdos";
-import { obtenerAccesoFichaVip, obtenerAccesoWhatsapp } from "@/app/actions/sesion";
+import { obtenerAccesoFichaVip, obtenerAccesoVisibilidadFlota, obtenerAccesoWhatsapp } from "@/app/actions/sesion";
+import OrigenFlotaBadge from "../components/OrigenFlotaBadge";
+import { mapaNombresEmpresas, propuestaEstaActiva } from "@/utils/origen-flota";
+import type { AccesoVisibilidadFlota } from "@/utils/sesion";
 import { digitosWhatsapp } from "@/utils/whatsapp-comercial";
 import { crearTbc, liberarTbc, consultarBarcosDisponibles } from "@/app/actions/disponibilidad";
 import { consultarFranjasDisponibles } from "@/app/actions/franjas";
@@ -90,6 +93,13 @@ export default function ProposalsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [unreadCounts, setUnreadCounts] = useState<Record<string, number>>({});
+
+  // 0049: visión global de flota (armador puro o admin). Con `modoFlota` la
+  // lista incluye las propuestas de las agencias colaboradoras, se etiqueta el
+  // origen y aparece el filtro rápida Activas / Todas.
+  const [accesoFlota, setAccesoFlota] = useState<AccesoVisibilidadFlota | null>(null);
+  const [nombresEmpresas, setNombresEmpresas] = useState<Record<string, string>>({});
+  const [filtroPropuestas, setFiltroPropuestas] = useState<"activas" | "todas">("todas");
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmConfig, setConfirmConfig] = useState({ title: "", message: "", action: () => {} });
@@ -177,7 +187,7 @@ export default function ProposalsPage() {
   );
 
   const fetchData = useCallback(async () => {
-    const [propRes, cliRes, boatRes, ratesRes, tbcRes, accesoWhatsapp] = await Promise.all([
+    const [propRes, cliRes, boatRes, ratesRes, tbcRes, accesoWhatsapp, accesoFlotaActual] = await Promise.all([
       supabase.from("propuestas").select(`*, clientes (nombre, apellidos, phone), barcos (nombre)`).order("created_at", { ascending: false }),
       supabase.from("clientes").select("id, nombre, apellidos"),
       supabase.from("barcos").select("id, nombre, imagenes"),
@@ -187,8 +197,20 @@ export default function ProposalsPage() {
         .select("id, barco_id, fecha, clave_franja, expires_at")
         .eq("estado", "tbc")
         .gte("fecha", new Date().toISOString().split("T")[0]),
-      obtenerAccesoWhatsapp()
+      obtenerAccesoWhatsapp(),
+      obtenerAccesoVisibilidadFlota()
     ]);
+
+    // 0049: nombres de las agencias colaboradoras para la pastilla de origen.
+    // La RLS (`empresas_colaboradora_flota_select`) solo devuelve las empresas
+    // con acuerdo o actividad en la flota del armador.
+    setAccesoFlota(accesoFlotaActual);
+    if (accesoFlotaActual.modoFlota) {
+      const { data: empData } = await supabase.from("empresas").select("id, nombre");
+      setNombresEmpresas(mapaNombresEmpresas(empData));
+    } else {
+      setNombresEmpresas({});
+    }
 
     if (propRes.error) setError(propRes.error.message);
     else setProposals(propRes.data || []);
@@ -577,6 +599,17 @@ export default function ProposalsPage() {
     acuerdoBarco.requiereFirma &&
     !acuerdoBarco.firmado;
 
+  // 0049: lista visible tras el filtro rápida Activas / Todas de la vista de
+  // flota. En cuentas de agencia no hay filtro y se muestran todas las suyas.
+  const modoFlota = accesoFlota?.modoFlota === true;
+  const propuestasVisibles = useMemo(
+    () =>
+      modoFlota && filtroPropuestas === "activas"
+        ? proposals.filter((p) => propuestaEstaActiva(p.status))
+        : proposals,
+    [modoFlota, filtroPropuestas, proposals]
+  );
+
   return (
     <div className="space-y-6 relative">
       <PageHeaderNautico
@@ -586,6 +619,38 @@ export default function ProposalsPage() {
         icono={FileText}
         acciones={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            {modoFlota && (
+              <div
+                data-seccion-tour="filtro-propuestas-flota"
+                className="inline-flex items-center rounded-lg border border-white/10 bg-white/5 p-1"
+                role="group"
+              >
+                <button
+                  type="button"
+                  onClick={() => setFiltroPropuestas("activas")}
+                  aria-pressed={filtroPropuestas === "activas"}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                    filtroPropuestas === "activas"
+                      ? "bg-lux-turquoise/20 text-lux-sea"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {t("propuestas.filtro-activas")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFiltroPropuestas("todas")}
+                  aria-pressed={filtroPropuestas === "todas"}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                    filtroPropuestas === "todas"
+                      ? "bg-lux-turquoise/20 text-lux-sea"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {t("propuestas.filtro-todas")}
+                </button>
+              </div>
+            )}
             <PresentacionFlota />
             <button data-seccion-tour="nueva-propuesta" onClick={openModal} className="btn-lux w-full sm:w-auto">
               <Plus size={18} /> {t("propuestas.nueva")}
@@ -618,11 +683,15 @@ export default function ProposalsPage() {
             >
               {loading ? (
                 <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">{t("comun.cargando")}</td></tr>
-              ) : proposals.length === 0 ? (
-                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">{t("comun.sin-propuestas")}</td></tr>
+              ) : propuestasVisibles.length === 0 ? (
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-slate-400">
+                  {modoFlota && filtroPropuestas === "activas"
+                    ? t("comun.sin-propuestas-activas")
+                    : t("comun.sin-propuestas")}
+                </td></tr>
               ) : (
                 <AnimatePresence>
-                  {proposals.map((p) => {
+                  {propuestasVisibles.map((p) => {
                     const unread = unreadCounts[p.id] || 0;
                     const tbc = tbcPorFranja[tbcKey(p.barco_id, p.fecha, p.clave_franja)];
                     return (
@@ -632,7 +701,7 @@ export default function ProposalsPage() {
                         className={`transition-colors group ${unread > 0 ? 'bg-orange-500/5 hover:bg-orange-500/10' : 'hover:bg-white/5'}`}
                       >
                         <td data-label={t("comun.cliente")} className="px-3 py-3 font-medium text-white">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             {unread > 0 && (
                               <span className="relative flex h-3 w-3">
                                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
@@ -640,6 +709,14 @@ export default function ProposalsPage() {
                               </span>
                             )}
                             {p.clientes?.nombre} {p.clientes?.apellidos}
+                            {modoFlota && (
+                              <OrigenFlotaBadge
+                                agenciaId={p.agencia_id}
+                                empresasPropias={accesoFlota?.empresasPropias ?? []}
+                                nombresEmpresas={nombresEmpresas}
+                                tourId="origen-propuesta"
+                              />
+                            )}
                           </div>
                         </td>
                         <td data-label={t("tabla.barco")} className="px-3 py-3 text-slate-300">{p.barcos?.nombre}</td>
@@ -694,9 +771,12 @@ export default function ProposalsPage() {
                               <Link2 size={16} /> {t("propuestas.enviar-cliente")}
                             </button>
                           )}
-                          <button onClick={() => requestDeleteProposal(p.id, p.clientes?.nombre || "")} className="text-slate-500 hover:text-red-400 hover:bg-red-500/10 p-2 rounded-md transition-colors" title="Eliminar">
-                            <Trash2 size={16} />
-                          </button>
+                          {/* 0049: el armador no elimina propuestas de agencias (RLS de tenant). */}
+                          {!accesoFlota?.soloLectura && (
+                            <button onClick={() => requestDeleteProposal(p.id, p.clientes?.nombre || "")} className="text-slate-500 hover:text-red-400 hover:bg-red-500/10 p-2 rounded-md transition-colors" title="Eliminar">
+                              <Trash2 size={16} />
+                            </button>
+                          )}
                         </td>
                       </motion.tr>
                     );

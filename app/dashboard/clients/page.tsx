@@ -38,6 +38,10 @@ import {
   requiereDetalleProveniencia,
   type Proveniencia,
 } from "@/utils/proveniencia";
+import { obtenerAccesoVisibilidadFlota } from "@/app/actions/sesion";
+import { mapaNombresEmpresas } from "@/utils/origen-flota";
+import type { AccesoVisibilidadFlota } from "@/utils/sesion";
+import OrigenFlotaBadge from "../components/OrigenFlotaBadge";
 
 type Client = {
   id: string;
@@ -48,6 +52,8 @@ type Client = {
   proveniencia: string | null;
   proveniencia_detalle: string | null;
   referido_por: string | null;
+  /** 0049: agencia dueña del cliente (null = cartera propia/directa). */
+  agencia_propietaria_id: string | null;
 };
 
 type ReservaCliente = {
@@ -106,11 +112,18 @@ export default function ClientsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reservasPorCliente, setReservasPorCliente] = useState<Record<string, ReservaCliente[]>>({});
+  /** 0049: nº de propuestas por cliente para las pastillas de la vista de flota. */
+  const [propuestasPorCliente, setPropuestasPorCliente] = useState<Record<string, number>>({});
   const [incidenciasPorCliente, setIncidenciasPorCliente] = useState<
     Record<string, IncidenciaCliente[]>
   >({});
   const [barcos, setBarcos] = useState<Barco[]>([]);
   const [detalleCliente, setDetalleCliente] = useState<Client | null>(null);
+  // 0049: visión global de flota (armador puro o admin). En modo flota la RLS
+  // devuelve también los clientes de las agencias colaboradoras con actividad
+  // en la flota, en solo lectura y con pastilla de origen.
+  const [accesoFlota, setAccesoFlota] = useState<AccesoVisibilidadFlota | null>(null);
+  const [nombresEmpresas, setNombresEmpresas] = useState<Record<string, string>>({});
   
   // Estados para el Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -131,15 +144,27 @@ export default function ClientsPage() {
   const supabase = useMemo(() => createClient(), []);
 
   const fetchClients = useCallback(async () => {
-    const { data, error } = await supabase
-      .from("clientes")
-      .select("*")
-      .order("nombre", { ascending: true });
+    const [accesoFlotaActual, { data, error }] = await Promise.all([
+      obtenerAccesoVisibilidadFlota(),
+      supabase
+        .from("clientes")
+        .select("*")
+        .order("nombre", { ascending: true }),
+    ]);
 
     if (error) {
       setError(error.message);
       setLoading(false);
       return;
+    }
+
+    // 0049: nombres de agencias colaboradoras para la pastilla de origen.
+    setAccesoFlota(accesoFlotaActual);
+    if (accesoFlotaActual.modoFlota) {
+      const { data: empData } = await supabase.from("empresas").select("id, nombre");
+      setNombresEmpresas(mapaNombresEmpresas(empData));
+    } else {
+      setNombresEmpresas({});
     }
 
     const cartera = data || [];
@@ -149,7 +174,7 @@ export default function ClientsPage() {
 
     if (ids.length > 0) {
       // Historial de reservas y contratiempos por cliente (Bloque 2, v3 §8 y §10).
-      const [reservasRes, incidenciasRes] = await Promise.all([
+      const [reservasRes, incidenciasRes, propuestasRes] = await Promise.all([
         supabase
           .from("reservas")
           .select("id, cliente_id, fecha, clave_franja, status, barco_id, total_price")
@@ -162,9 +187,17 @@ export default function ClientsPage() {
           )
           .in("cliente_id", ids)
           .order("created_at", { ascending: false }),
+        supabase.from("propuestas").select("cliente_id").in("cliente_id", ids),
       ]);
 
       const reservas = (reservasRes.data ?? []) as ReservaCliente[];
+
+      const conteoPropuestas: Record<string, number> = {};
+      ((propuestasRes.data ?? []) as { cliente_id: string | null }[]).forEach((fila) => {
+        if (!fila.cliente_id) return;
+        conteoPropuestas[fila.cliente_id] = (conteoPropuestas[fila.cliente_id] ?? 0) + 1;
+      });
+      setPropuestasPorCliente(conteoPropuestas);
 
       const porCliente: Record<string, ReservaCliente[]> = {};
       reservas.forEach((reserva) => {
@@ -296,17 +329,34 @@ export default function ClientsPage() {
     <div className="space-y-6 relative">
       <PageHeaderNautico
         eyebrow="CRM"
-        titulo="Directorio de clientes"
-        subtitulo="Gestiona la base de datos de tus clientes y su consentimiento RGPD."
+        titulo={accesoFlota?.modoFlota ? t("flota.clientes-titulo") : "Directorio de clientes"}
+        subtitulo={
+          accesoFlota?.modoFlota
+            ? t("flota.clientes-subtitulo")
+            : "Gestiona la base de datos de tus clientes y su consentimiento RGPD."
+        }
         icono={Users}
         acciones={
-          <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
-            <UserPlus size={18} /> {t("boton.anadir-cliente")}
-          </button>
+          // 0049: el armador (modo flota, solo lectura) no da de alta clientes
+          // en carteras ajenas; `crearCliente` exige agencia activa.
+          accesoFlota?.soloLectura ? undefined : (
+            <button onClick={openCreateModal} className="btn-lux w-full sm:w-auto">
+              <UserPlus size={18} /> {t("boton.anadir-cliente")}
+            </button>
+          )
         }
       />
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
+
+      {accesoFlota?.modoFlota && accesoFlota.soloLectura && (
+        <div
+          data-seccion-tour="aviso-flota-solo-lectura"
+          className="rounded-xl border border-lux-turquoise/30 bg-lux-turquoise/5 px-4 py-3 text-xs text-slate-300"
+        >
+          {t("flota.aviso-solo-lectura")}
+        </div>
+      )}
 
       <div data-seccion-tour="tabla-clientes" className="surface lux-elevated min-w-0 overflow-x-clip rounded-2xl">
         <div className="overflow-x-auto">
@@ -356,6 +406,22 @@ export default function ClientsPage() {
                                 {reservasPorCliente[c.id].length} {t("clientes.reservas-plural")})
                               </span>
                             ) : null}
+                            {accesoFlota?.modoFlota ? (
+                              <>
+                                <OrigenFlotaBadge
+                                  agenciaId={c.agencia_propietaria_id}
+                                  empresasPropias={accesoFlota.empresasPropias}
+                                  nombresEmpresas={nombresEmpresas}
+                                  tourId="origen-cliente"
+                                />
+                                <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                                  {reservasPorCliente[c.id]?.length ?? 0} {t("clientes.reservas-plural")}
+                                </span>
+                                <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                                  {propuestasPorCliente[c.id] ?? 0} {t("clientes.propuestas-plural")}
+                                </span>
+                              </>
+                            ) : null}
                             {(incidenciasPorCliente[c.id]?.length ?? 0) > 0 ? (
                               <span data-seccion-tour="alerta-contratiempos" className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-600">
                                 <AlertTriangle size={9} />{" "}
@@ -378,13 +444,16 @@ export default function ClientsPage() {
                         >
                           <History size={16} />
                         </button>
-                        <button 
-                          onClick={() => openEditModal(c)}
-                          className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors"
-                          title={t("clientes.editar")}
-                        >
-                          <Pencil size={16} />
-                        </button>
+                        {/* 0049: en modo flota (solo lectura) no se editan fichas ajenas. */}
+                        {!accesoFlota?.soloLectura && (
+                          <button 
+                            onClick={() => openEditModal(c)}
+                            className="text-blue-400 hover:text-blue-300 bg-blue-500/10 hover:bg-blue-500/20 p-2 rounded-md transition-colors"
+                            title={t("clientes.editar")}
+                          >
+                            <Pencil size={16} />
+                          </button>
+                        )}
                       </td>
                     </AnimatedRow>
                   ))}

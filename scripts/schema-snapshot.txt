@@ -13,6 +13,12 @@
 # Formato funciones: nombre|args|retorno
 #   args:     arg:tipo[?] (`,` entre args; `?` = tiene DEFAULT, opcional y nullable)
 #   retorno:  scalar:tipo  |  row:col:tipo[?],col:tipo (RETURNS TABLE; `?` = nullable)
+#
+# Nota (0049): el snapshot solo cubre `public`. Los helpers de visibilidad de
+# flota viven en `private` (`private.cliente_visible_flota`,
+# `private.empresa_colaboradora_flota`) y las políticas SELECT nuevas no añaden
+# ni cambian columnas de `public`, así que `utils/database.types.ts` no necesita
+# regenerarse por esta migración.
 
 [TABLES]
 acuerdos_agencia|id:uuid:=,armador_id:uuid:!,agencia_id:uuid:!,barcos:arr:uuid:?,flota_completa:bool:=,pct_comision:numeric:?,base_comisionable:text:?,conceptos_excluidos:arr:text:?,created_at:timestamptz:=,updated_at:timestamptz:=,puede_cobrar_deposito:bool:=,condiciones_texto:text:?,firmado_armador_el:timestamptz:?,firmado_armador_nombre:text:?,firmado_agencia_el:timestamptz:?,firmado_agencia_nombre:text:?

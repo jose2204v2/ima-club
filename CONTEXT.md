@@ -418,6 +418,28 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       **Pendiente de acción del usuario**: crear en Supabase los secretos del
       vault `cron_secret` (mismo valor que `CRON_SECRET` en Vercel) y `app_url`
       (por defecto `https://boatingibiza.com` si se omite).
+- [x] **THE TRIBE — Bloque E: chat de WhatsApp real en Propuestas** —
+      **completada** (2026-12-16): el `ChatModal` de `/dashboard/proposals` deja
+      de leer las tablas heredadas `conversaciones`/`mensajes` y se conecta al
+      hilo real de la bandeja (`whatsapp_conversaciones` / `whatsapp_mensajes`),
+      enviando por **Meta WhatsApp Cloud API**. `app/actions/whatsapp-inbox.ts`
+      expone `cargarHiloWhatsappPropuesta` (carga el hilo del teléfono del
+      cliente y marca `no_leidos = 0`) y `enviarWhatsappPropuesta` (crea la
+      conversación si no existe), ambas con `guardWhatsapp`, y comparten los
+      helpers `telefonoDePropuesta` (`clientes.phone` → último `leads.phone`
+      normalizado con `digitosWhatsapp`) y `enviarEnConversacion` (que ahora usa
+      también `responderWhatsapp`). `app/actions/sesion.ts` añade
+      `obtenerAccesoWhatsapp()` (`{ puedeVer, empresaId }`), de modo que el
+      botón de chat de Propuestas y el propio modal quedan ocultos al agente
+      simple (`nivel_agente = 'simple'`) y a tripulación. `ChatModal.tsx` se
+      reescribe: estados de carga/error/sin teléfono/sin mensajes, burbujas
+      entrantes y salientes con hora, enlace «Abrir bandeja completa» y scroll
+      con `desplazarAlFinalVertical`. `proposals/page.tsx` calcula los no leídos
+      cruzando el teléfono normalizado del cliente con `no_leidos` de la
+      conversación. i18n ES/EN (`propuestas.chat.*`) y tutoriales
+      (`tabla-propuestas`, nuevo paso `chat-propuesta`, `responder-whatsapp`).
+      **Verificado** (2026-12-16): `tsc --noEmit` + `eslint app utils` con
+      `TSC_EXIT=0` y `ESLINT_EXIT=0`, y `next build` con `BUILD_EXIT=0`.
 
 
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
@@ -2463,6 +2485,14 @@ por trabajador (migración `0037`)**
   `app/actions/whatsapp-inbox.ts` (Zod, guard exclusivo): `obtenerConversacionesWhatsapp`,
   `obtenerMensajesWhatsapp`, `marcarConversacionLeida` y `responderWhatsapp` vía
   `utils/meta-whatsapp.ts` guardando el saliente y `revalidatePath`.
+- **Chat de WhatsApp en Propuestas** (`/dashboard/proposals`, mismo permiso que la
+  bandeja): `obtenerAccesoWhatsapp()` en `app/actions/sesion.ts` devuelve
+  `{ puedeVer, empresaId }` con `puedeVerWhatsapp`, así que el botón
+  `data-seccion-tour="chat-propuesta"` y el modal quedan ocultos al agente simple y a
+  tripulación. `ChatModal.tsx` usa las nuevas acciones de `whatsapp-inbox.ts`
+  `cargarHiloWhatsappPropuesta` y `enviarWhatsappPropuesta` (helpers
+  `telefonoDePropuesta` y `enviarEnConversacion`), y los no leídos por fila cruzan
+  `whatsapp_conversaciones.no_leidos` con el teléfono normalizado del cliente.
 - **Centro de Canales** (`/dashboard/canales`, solo Marc/admin): `puedeVerCanales`
   (guard con motivo `canales`, entrada en shell e i18n `nav.canales`) y acciones en
   `app/actions/canales.ts` (Zod): `crearApiKeyCanales` (devuelve la clave una vez),
@@ -3044,10 +3074,11 @@ conviene no contradecir sin motivo)_
   conviene un token efímero por cliente y pasar el límite a un almacén compartido.
 - **Chat interno del portal retirado (Bloque 1 de la Fase 7):** `/client/[id]` ya
   no envía mensajes; el contacto es **WhatsApp Directo**. `enviarMensajeCliente`
-  (`app/client/[id]/actions.ts`) y las tablas `conversaciones`/`mensajes` se
-  conservan porque el `ChatModal` de `/dashboard/proposals` sigue leyendo el
-  histórico; si el negocio confirma que no se usará nunca más, se pueden eliminar
-  en un bloque posterior junto con su rate limiting.
+  (`app/client/[id]/actions.ts`) y las tablas `conversaciones`/`mensajes` ya no
+  los usa ninguna pantalla: el `ChatModal` de `/dashboard/proposals` pasó a leer
+  y escribir en `whatsapp_conversaciones` / `whatsapp_mensajes` (Bloque E,
+  2026-12-16), así que se conservan solo como histórico y se pueden eliminar en
+  un bloque posterior junto con su rate limiting.
 - En el piloto los extras de la propuesta se agregan en una sola línea al armador
   (no hay detalle por extra en `propuestas`); el desglose por proveedor llegará
   cuando la UI permita elegir extras al crear la propuesta.

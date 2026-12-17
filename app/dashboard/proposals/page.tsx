@@ -15,7 +15,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
 import { crearPropuesta } from "@/app/actions/registros";
 import { consultarComisionAcuerdo } from "@/app/actions/empresa";
-import { obtenerAccesoFichaVip } from "@/app/actions/sesion";
+import { obtenerAccesoFichaVip, obtenerAccesoWhatsapp } from "@/app/actions/sesion";
+import { digitosWhatsapp } from "@/utils/whatsapp-comercial";
 import { crearTbc, liberarTbc, consultarBarcosDisponibles } from "@/app/actions/disponibilidad";
 import { consultarFranjasDisponibles } from "@/app/actions/franjas";
 import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@/utils/franjas";
@@ -25,7 +26,7 @@ type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tab
 type Client = Pick<Row<"clientes">, "id" | "nombre" | "apellidos">;
 type Boat = Pick<Row<"barcos">, "id" | "nombre"> & { imagenes?: string[] | null };
 type Proposal = Row<"propuestas"> & {
-  clientes: { nombre: string; apellidos: string } | null;
+  clientes: { nombre: string; apellidos: string; phone: string | null } | null;
   barcos: { nombre: string } | null;
 };
 
@@ -129,32 +130,46 @@ export default function ProposalsPage() {
   // admin como vista previa). El botón se pinta solo si el servidor lo confirma.
   const [puedeFichaVip, setPuedeFichaVip] = useState(false);
 
+  // Bloque E: chat de WhatsApp dentro de Propuestas. Mismo permiso que la
+  // bandeja (Joel VIP, Marc y admin); el agente simple no ve el botón.
+  const [puedeChatWhatsapp, setPuedeChatWhatsapp] = useState(false);
+  const [empresaWhatsappId, setEmpresaWhatsappId] = useState<string | null>(null);
+
   const supabase = useMemo(() => createClient(), []);
 
-  const fetchUnreadCounts = useCallback(async () => {
-    const { data: convs } = await supabase
-      .from("conversaciones")
-      .select("id, propuesta_id, agent_last_read_at");
-    
-    const { data: clientMsgs } = await supabase
-      .from("mensajes")
-      .select("id, conversacion_id, created_at")
-      .eq("sender_type", "client");
-
-    const map: Record<string, number> = {};
-    convs?.forEach(conv => {
-      const count = clientMsgs?.filter(m => 
-        m.conversacion_id === conv.id &&
-        (!conv.agent_last_read_at || (m.created_at !== null && new Date(m.created_at) > new Date(conv.agent_last_read_at)))
-      ).length || 0;
-      if (count > 0 && conv.propuesta_id) map[conv.propuesta_id] = count;
-    });
-    setUnreadCounts(map);
-  }, [supabase]);
+  // No leídos por propuesta: se cruza el teléfono (normalizado a dígitos
+  // internacionales) del cliente con `whatsapp_conversaciones` de la empresa
+  // activa.
+  const fetchUnreadCounts = useCallback(
+    async (empresaId: string | null, lista: Proposal[]) => {
+      if (!empresaId) {
+        setUnreadCounts({});
+        return;
+      }
+      const { data: convs } = await supabase
+        .from("whatsapp_conversaciones")
+        .select("telefono_cliente, no_leidos")
+        .eq("empresa_id", empresaId);
+      const porTelefono = new Map<string, number>();
+      (convs ?? []).forEach((conv) => {
+        const pendientes = conv.no_leidos ?? 0;
+        if (pendientes > 0) porTelefono.set(conv.telefono_cliente, pendientes);
+      });
+      const map: Record<string, number> = {};
+      lista.forEach((p) => {
+        const telefono = digitosWhatsapp(p.clientes?.phone ?? null);
+        if (!telefono) return;
+        const pendientes = porTelefono.get(telefono);
+        if (pendientes) map[p.id] = pendientes;
+      });
+      setUnreadCounts(map);
+    },
+    [supabase]
+  );
 
   const fetchData = useCallback(async () => {
-    const [propRes, cliRes, boatRes, ratesRes, tbcRes] = await Promise.all([
-      supabase.from("propuestas").select(`*, clientes (nombre, apellidos), barcos (nombre)`).order("created_at", { ascending: false }),
+    const [propRes, cliRes, boatRes, ratesRes, tbcRes, accesoWhatsapp] = await Promise.all([
+      supabase.from("propuestas").select(`*, clientes (nombre, apellidos, phone), barcos (nombre)`).order("created_at", { ascending: false }),
       supabase.from("clientes").select("id, nombre, apellidos"),
       supabase.from("barcos").select("id, nombre, imagenes"),
       supabase.from("tarifas").select(`*, temporadas (name, start_date, end_date)`),
@@ -162,7 +177,8 @@ export default function ProposalsPage() {
         .from("disponibilidad")
         .select("id, barco_id, fecha, clave_franja, expires_at")
         .eq("estado", "tbc")
-        .gte("fecha", new Date().toISOString().split("T")[0])
+        .gte("fecha", new Date().toISOString().split("T")[0]),
+      obtenerAccesoWhatsapp()
     ]);
 
     if (propRes.error) setError(propRes.error.message);
@@ -178,7 +194,9 @@ export default function ProposalsPage() {
     });
     setTbcPorFranja(tbcMap);
 
-    await fetchUnreadCounts();
+    setPuedeChatWhatsapp(accesoWhatsapp.puedeVer);
+    setEmpresaWhatsappId(accesoWhatsapp.empresaId);
+    await fetchUnreadCounts(accesoWhatsapp.empresaId, propRes.data || []);
     setLoading(false);
   }, [supabase, fetchUnreadCounts]);
 
@@ -186,18 +204,16 @@ export default function ProposalsPage() {
     let isMounted = true;
     const load = async () => { if (isMounted) await fetchData(); };
     const timer = setTimeout(load, 0);
-    const channel = supabase
-      .channel('proposals-unread')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensajes' }, () => {
-        if (isMounted) fetchUnreadCounts();
-      })
-      .subscribe();
     return () => {
       isMounted = false;
       clearTimeout(timer);
-      supabase.removeChannel(channel);
     };
-  }, [fetchData, fetchUnreadCounts, supabase]);
+  }, [fetchData]);
+
+  const refrescarNoLeidos = useCallback(() => {
+    if (!puedeChatWhatsapp) return;
+    void fetchUnreadCounts(empresaWhatsappId, proposals);
+  }, [empresaWhatsappId, fetchUnreadCounts, puedeChatWhatsapp, proposals]);
 
   // Brief v1.0: acceso a la ficha PDF white-label VIP (agencia vip o admin).
   useEffect(() => {
@@ -610,10 +626,17 @@ export default function ProposalsPage() {
                               <FileText size={16} />
                             </Link>
                           )}
-                          <button onClick={() => { setChatProposal({ id: p.id, name: p.clientes?.nombre || '' }); setIsChatOpen(true); }} className={`relative text-white p-2 rounded-md transition-colors ${unread > 0 ? 'bg-orange-600 hover:bg-orange-500' : 'bg-white/5 hover:bg-white/10'}`} title={t("propuestas.abrir-chat")}>
-                            <MessageSquare size={16} />
-                            {unread > 0 && <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center border-2 border-[#0f172a]">{unread}</span>}
-                          </button>
+                          {puedeChatWhatsapp && (
+                            <button
+                              data-seccion-tour="chat-propuesta"
+                              onClick={() => { setChatProposal({ id: p.id, name: p.clientes?.nombre || '' }); setIsChatOpen(true); }}
+                              className={`relative text-white p-2 rounded-md transition-colors ${unread > 0 ? 'bg-orange-600 hover:bg-orange-500' : 'bg-white/5 hover:bg-white/10'}`}
+                              title={t("propuestas.abrir-chat")}
+                            >
+                              <MessageSquare size={16} />
+                              {unread > 0 && <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center border-2 border-[#0f172a]">{unread}</span>}
+                            </button>
+                          )}
                           {tbc && (
                             <button onClick={() => handleReleaseTbc(p)} className="text-orange-400 hover:text-orange-300 bg-orange-500/10 hover:bg-orange-500/20 p-2 rounded-md transition-colors" title={t("propuestas.liberar-tbc")}>
                               <Unlock size={16} />
@@ -860,10 +883,10 @@ export default function ProposalsPage() {
       {chatProposal && (
         <ChatModal 
           isOpen={isChatOpen} 
-          onClose={() => { setIsChatOpen(false); fetchUnreadCounts(); }} 
+          onClose={() => { setIsChatOpen(false); refrescarNoLeidos(); }} 
           proposalId={chatProposal.id} 
           clientName={chatProposal.name} 
-          onRead={fetchUnreadCounts}
+          onRead={refrescarNoLeidos}
         />
       )}
 

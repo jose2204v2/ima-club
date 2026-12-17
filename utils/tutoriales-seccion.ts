@@ -245,8 +245,15 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "tabla-propuestas",
       "Listado, TBC y chat",
       "List, TBC & chat",
-      "La tabla muestra cliente, barco, fecha, franja, total y estado, con el aviso «TBC hasta HH:MM» y el candado para liberarlo a mano. El chat por propuesta lleva el contador de mensajes sin leer.",
-      "The table shows client, boat, date, slot, total and status, with the «TBC until HH:MM» notice and the unlock to release it manually. The per-proposal chat carries the unread counter.",
+      "La tabla muestra cliente, barco, fecha, franja, total y estado, con el aviso «TBC hasta HH:MM» y el candado para liberarlo a mano. El botón de chat por propuesta lleva el contador de mensajes de WhatsApp sin leer.",
+      "The table shows client, boat, date, slot, total and status, with the «TBC until HH:MM» notice and the unlock to release it manually. The per-proposal chat button carries the unread WhatsApp counter.",
+    ),
+    paso(
+      "chat-propuesta",
+      "Chat de WhatsApp de la propuesta",
+      "Proposal WhatsApp chat",
+      "El botón de chat de cada propuesta abre el hilo real de WhatsApp del teléfono del cliente: muestra los mensajes entrantes y salientes del número Meta de la empresa activa, pone a cero los no leídos, permite responder sin salir de Propuestas y enlaza a la bandeja completa. Si el cliente no tiene teléfono, avisa en lugar de abrir un chat vacío. Solo lo ven Joel VIP, Marc y el administrador; el agente simple no ve el botón.",
+      "The chat button on each proposal opens the client phone's real WhatsApp thread: it shows incoming and outgoing messages from the active company's Meta number, clears the unread badge, lets you reply without leaving Proposals and links to the full inbox. If the client has no phone it shows a notice instead of an empty chat. Only Joel VIP, Marc and the administrator see it; simple agents don't get the button.",
     ),
     paso(
       "ficha-vip",
@@ -621,8 +628,8 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "responder-whatsapp",
       "Responder por WhatsApp",
       "Reply over WhatsApp",
-      "Escribe y pulsa «Enviar»: el mensaje sale por la API de Meta y queda guardado en el hilo como saliente. Responde siempre desde aquí para que quede registro.",
-      "Type and press «Send»: the message goes out through the Meta API and is stored in the thread as outgoing. Always reply from here so there is a record.",
+      "Escribe y pulsa «Enviar»: el mensaje sale por la API de Meta y queda guardado en el hilo como saliente. Puedes responder desde aquí o desde el chat de la propuesta en Propuestas: es el mismo hilo y queda el mismo registro.",
+      "Type and press «Send»: the message goes out through the Meta API and is stored in the thread as outgoing. You can reply from here or from the proposal chat in Proposals: it is the same thread and the same record.",
     ),
   ],
   "/dashboard/canales": [

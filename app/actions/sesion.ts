@@ -10,6 +10,7 @@ import {
   COOKIE_EMPRESA_ACTIVA,
   ordenarMembresias,
   puedeVerFichaVip,
+  puedeVerWhatsapp,
   resolverAccesoRuta,
   type ContextoSesion,
   type MembresiaEmpresa,
@@ -211,4 +212,22 @@ export async function obtenerAccesoFichaVip(): Promise<{
     nivelAgente: contexto.nivelAgente,
     esAdmin: contexto.esAdminPlataforma,
   };
+}
+
+/**
+ * Acceso al chat de WhatsApp dentro de Propuestas (Joel VIP, Marc y admin).
+ *
+ * Mismo permiso que la bandeja (`puedeVerWhatsapp`). La pantalla de Propuestas
+ * lo usa para ocultar el botón de chat al agente simple; las Server Actions de
+ * `whatsapp-inbox.ts` vuelven a validarlo del lado servidor.
+ */
+export async function obtenerAccesoWhatsapp(): Promise<{
+  puedeVer: boolean;
+  empresaId: string | null;
+}> {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto || !puedeVerWhatsapp(contexto)) {
+    return { puedeVer: false, empresaId: null };
+  }
+  return { puedeVer: true, empresaId: contexto.empresaActivaId };
 }

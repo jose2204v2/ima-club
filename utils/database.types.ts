@@ -71,6 +71,48 @@ export type Database = {
           },
         ]
       }
+      agencia_barco_media: {
+        Row: {
+          id: string
+          agencia_id: string
+          barco_id: string
+          fotos_propias: string[]
+          seleccion_ordenada: string[]
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          agencia_id: string
+          barco_id: string
+          fotos_propias?: string[]
+          seleccion_ordenada?: string[]
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          agencia_id?: string
+          barco_id?: string
+          fotos_propias?: string[]
+          seleccion_ordenada?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agencia_barco_media_agencia_id_fkey"
+            columns: ["agencia_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agencia_barco_media_barco_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       asignaciones: {
         Row: {
           id: string

@@ -475,8 +475,9 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
 
-- **54 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
-  `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing`,
+- **55 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+  `mensajes` cuentan como dos) más `agencia_barco_media` (`0046`),
+  `temporadas`, `publicaciones_marketing`,
   `automatizaciones_log`, `barco_media_agencia`, `comision_abonos`,
   `movimientos_historial`, `reserva_tripulacion` (THE TRIBE `0033`),
   `barco_incluidos` y `reserva_checklist_items` (THE TRIBE Bloque B `0036`),
@@ -2695,6 +2696,47 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
   - Solo panel del agente: la nota nunca se envía ni se pinta en `/client/[id]`.
   - **Verificación** (2026-12-16): gate `tsc --noEmit` + `eslint app utils` con
     `GATE_OK` y `npm run build` limpio (`BUILD_OK`).
+- **Galería propia del agente VIP y botón `wa.me` para todas las agencias
+  (2026-12-16, migración `0046`)**:
+  - **Migración `0046_galeria_vip_y_boton_whatsapp_agente.sql`** (aplicada vía
+    MCP): tabla `public.agencia_barco_media` (`id`, `agencia_id`→`empresas`,
+    `barco_id`→`barcos`, `fotos_propias text[]`, `seleccion_ordenada text[]`,
+    `updated_at`), `UNIQUE (agencia_id, barco_id)`, RLS activo con 4 políticas
+    (`es_admin_plataforma() OR es_miembro(agencia_id)`). No toca
+    `barcos.imagenes` (galería base del armador). `scripts/schema-snapshot.txt`
+    y `utils/database.types.ts` actualizados.
+  - **`app/actions/galeria-vip.ts`**: Server Action `guardarGaleriaVipBarco`
+    (Zod: `barcoId` uuid y listas de hasta 40 URLs) con `resolverAgenciaVip`
+    (`empresas.nivel_agente = 'vip'`; el admin opera sobre la primera agencia
+    VIP), autorización por RLS sobre `barcos` (acuerdos de flota) y upsert en
+    `agencia_barco_media`; revalida ficha VIP, flota y propuestas.
+  - **Ficha A4 VIP** (`app/dashboard/boats/[id]/ficha-vip/page.tsx`): lee
+    `agencia_barco_media` y pinta hasta 9 fotos con la convención «si
+    `seleccion_ordenada` está vacía se usan las fotos base del armador».
+    Nuevos `PanelFotosVip.tsx` (panel colapsable: subir fotos a bucket
+    `barcos-media` en `<auth.uid()>/<barcoId>/vip-…` con Magic Bytes y 25 MB
+    por archivo, incluir/quitar/reordenar/borrar, «Usar fotos base del
+    armador») y `BotonTutorialFicha.tsx`. Anclas `fotos-vip`,
+    `fotos-vip-toggle`, `fotos-vip-subir`, `fotos-vip-seleccion`,
+    `ficha-vip-tutorial`.
+  - **Portal del cliente** (`app/client/[id]/page.tsx`): si la agencia VIP
+    guardó `seleccion_ordenada` para ese barco, esa es la galería; si está
+    vacía se mantiene la lógica anterior (presentación de la agencia + fotos
+    base del armador según `incluir_fotos_armador`).
+  - **`utils/whatsapp-comercial.ts`** (nuevo módulo puro): `digitosWhatsapp`,
+    `digitosWhatsappAgencia` (`whatsapp_comercial` con respaldo en
+    `cliente_contacto_telefono`), `enlaceWhatsapp` y `enlaceWhatsappAgencia`;
+    normaliza con `utils/telefonos`. Lo usan `/client/[id]` (botón «Abrir
+    WhatsApp» + flotante) y `/inquire/[agenciaId]` (`whatsappNumero` →
+    «Contactar por WhatsApp directo» y confirmación), así el botón sale para
+    agencias `vip` y `simple`; `/inquire` selecciona ahora también
+    `cliente_contacto_telefono`.
+  - **Tutoriales** (`utils/tutoriales-seccion.ts`): guía ES/EN nueva para
+    `/dashboard/boats/<barcoId>/ficha-vip` (resuelta por
+    `RUTAS_CON_GUIA_PROPIA` antes del emparejamiento por prefijo, para que no
+    herede la guía de Flota).
+  - **Verificación** (2026-12-16): gate `tsc --noEmit` + `eslint app utils` con
+    `GATE_OK`; `npm run build` limpio.
 
 ### 6.3 Módulos en progreso (WIP)
 

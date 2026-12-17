@@ -1,7 +1,11 @@
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import { createAdminClient } from '@/utils/supabase-admin';
-import { normalizarTelefono } from '@/utils/telefonos';
+import {
+  digitosWhatsappAgencia,
+  enlaceWhatsapp,
+  type ContactoWhatsappAgencia,
+} from '@/utils/whatsapp-comercial';
 import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
 import { resolverDisenoPropuesta } from '@/utils/captacion-visual';
 import {
@@ -137,16 +141,22 @@ export default async function ClientPortalPage({
   const fotosArmador = soloUrls(barco?.imagenes);
   const mediaAgencia = await cargarMediaAgencia(admin, propuesta.agencia_id, propuesta.barco_id);
   const fotosAgencia = soloUrls(mediaAgencia?.imagenes);
+  // Galería propia del agente VIP (0046): si la agencia VIP guardó una
+  // selección ordenada para este barco, manda ella. Vacía ⇒ lógica de siempre
+  // (presentación de la agencia + fotos base del armador).
+  const seleccionVip = await cargarSeleccionVipPortal(admin, propuesta.agencia_id, propuesta.barco_id);
 
   // Bloque 1: si la agencia subió fotos propias se muestran primero y, solo si
   // `incluir_fotos_armador`, se suman las del armador. Sin fotos propias se usa
   // la galería del armador.
   const galeria: PortalGaleria =
-    fotosAgencia.length > 0
-      ? mediaAgencia?.incluir_fotos_armador === false
-        ? fotosAgencia
-        : [...fotosAgencia, ...fotosArmador]
-      : fotosArmador;
+    seleccionVip.length > 0
+      ? seleccionVip
+      : fotosAgencia.length > 0
+        ? mediaAgencia?.incluir_fotos_armador === false
+          ? fotosAgencia
+          : [...fotosAgencia, ...fotosArmador]
+        : fotosArmador;
 
   const experiencias: PortalExperiencia[] = leerExperienciasPortal(barco?.experiencias);
   const asesor: PortalAsesor = await cargarAsesorPropuesta(admin, propuesta.agencia_id);
@@ -168,7 +178,7 @@ export default async function ClientPortalPage({
 
   // WhatsApp Directo del agente: sustituye al chat interno del portal (Bloque 1).
   const whatsappUrl = construirWhatsappPortal({
-    telefono: agencia?.whatsapp_comercial ?? agencia?.cliente_contacto_telefono,
+    empresa: agencia,
     cliente,
     barcoNombre: barco?.nombre ?? 'tu embarcación',
     fecha: propuesta.fecha,
@@ -498,23 +508,45 @@ async function cargarMediaAgencia(
 }
 
 /**
+ * Selección de galería del agente VIP para este barco (`agencia_barco_media`,
+ * 0046). Vacía cuando la agencia no es VIP o aún no ha personalizado nada.
+ * Se lee con service role: el portal es público y solo expone URLs de fotos.
+ */
+async function cargarSeleccionVipPortal(
+  admin: ReturnType<typeof createAdminClient>,
+  agenciaId: string | null,
+  barcoId: string | null
+): Promise<string[]> {
+  if (!agenciaId || !barcoId) return [];
+
+  const { data } = await admin
+    .from('agencia_barco_media')
+    .select('seleccion_ordenada')
+    .eq('agencia_id', agenciaId)
+    .eq('barco_id', barcoId)
+    .maybeSingle();
+
+  return data ? soloUrls(data.seleccion_ordenada) : [];
+}
+
+/**
  * Enlace `https://wa.me/<numero>?text=…` del agente/agencia (Bloque 1).
  *
  * El mensaje se pre-rellena con el nombre del cliente, el barco, la fecha y la
- * referencia de la propuesta. `wa.me` exige el número en dígitos, sin `+` ni
- * espacios, así que se normaliza con `normalizarTelefono` y se limpia.
+ * referencia de la propuesta. El número sale de `empresas.whatsapp_comercial`
+ * con respaldo en `cliente_contacto_telefono` (0046: botón visible también
+ * para agencias `simple`) y se normaliza a dígitos internacionales.
  */
 function construirWhatsappPortal(datos: {
-  telefono: string | null | undefined;
+  empresa: ContactoWhatsappAgencia | null;
   cliente: { nombre?: string; apellidos?: string } | null;
   barcoNombre: string;
   fecha: string;
   claveFranja: string;
   propuestaId: string;
 }): string | null {
-  const limpio = normalizarTelefono(datos.telefono ?? '');
-  const digitos = limpio.replace(/\D/g, '');
-  if (digitos.length < 7) return null;
+  const digitos = digitosWhatsappAgencia(datos.empresa);
+  if (!digitos) return null;
 
   const nombreCliente = [datos.cliente?.nombre, datos.cliente?.apellidos]
     .filter((parte): parte is string => Boolean(parte && parte.trim()))
@@ -528,6 +560,6 @@ function construirWhatsappPortal(datos: {
     `Referencia: ${datos.propuestaId}`,
   ].join(' ');
 
-  return `https://wa.me/${digitos}?text=${encodeURIComponent(mensaje)}`;
+  return enlaceWhatsapp(digitos, mensaje);
 }
 

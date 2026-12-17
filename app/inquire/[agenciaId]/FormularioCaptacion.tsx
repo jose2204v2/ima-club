@@ -16,6 +16,7 @@ import {
   componerTelefono,
   type PrefijoTelefono,
 } from '@/utils/telefonos';
+import { enlaceWhatsapp } from '@/utils/whatsapp-comercial';
 
 /**
  * Formulario público de captación (v3 §5.2 paso 1).
@@ -44,14 +45,15 @@ export default function FormularioCaptacion({
   color,
   colorAcento,
   estiloTarjeta = 'cristal',
-  whatsappComercial = null,
+  whatsappNumero = null,
 }: {
   agenciaId: string;
   agenciaNombre: string;
   color: string;
   colorAcento?: string;
   estiloTarjeta?: 'cristal' | 'solido' | 'editorial';
-  whatsappComercial?: string | null;
+  /** Solo dígitos internacionales (resueltos en servidor, 0046). */
+  whatsappNumero?: string | null;
 }) {
   const claseTarjeta = `animate-fade-in-up p-6 md:p-8 ${estiloTarjeta === 'solido' ? 'rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/10' : estiloTarjeta === 'editorial' ? 'card-luxury border-t-4 p-6 md:p-8' : 'card-luxury'}`;
   const [nombre, setNombre] = useState('');
@@ -76,12 +78,15 @@ export default function FormularioCaptacion({
   const [error, setError] = useState<string | null>(null);
   const [confirmacion, setConfirmacion] = useState<string | null>(null);
 
-  // Fase 10: enlace de WhatsApp directo (número comercial de la agencia).
-  const whatsappDigitos = whatsappComercial ? whatsappComercial.replace(/\D/g, '') : '';
-  const whatsappUrl = whatsappDigitos
-    ? `https://wa.me/${whatsappDigitos}?text=${encodeURIComponent(
+  // Fase 10 + 0046: enlace de WhatsApp directo de la agencia. El número llega
+  // ya resuelto y en dígitos desde el servidor (`whatsapp_comercial` con
+  // respaldo en `cliente_contacto_telefono`), así el botón sale para agencias
+  // `vip` y `simple`.
+  const whatsappUrl = whatsappNumero
+    ? enlaceWhatsapp(
+        whatsappNumero,
         `Hola ${agenciaNombre}, quiero un charter privado en Ibiza. Mi nombre es ${nombre || '…'} y busco ${personas || '…'} personas${fecha ? ` el ${fecha}` : ''}. ¿Podéis ayudarme?`
-      )}`
+      )
     : null;
 
   // El mínimo del calendario solo vale en el navegador (en el servidor ""):

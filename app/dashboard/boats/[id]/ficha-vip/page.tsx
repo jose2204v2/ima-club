@@ -6,6 +6,8 @@ import { puedeVerFichaVip, tieneTipo, type ContextoSesion } from "@/utils/sesion
 import { createAdminClient } from "@/utils/supabase-admin";
 import { leerUuidDeRuta } from "@/utils/validacion";
 import BotonImprimirFicha from "./BotonImprimirFicha";
+import BotonTutorialFicha from "./BotonTutorialFicha";
+import PanelFotosVip from "./PanelFotosVip";
 
 /**
  * Ficha PDF white-label exclusiva del agente VIP (Brief v1.0, opción b).
@@ -23,6 +25,7 @@ import BotonImprimirFicha from "./BotonImprimirFicha";
  */
 
 type AgenciaVip = {
+  id: string;
   nombre: string;
   brand_logo_url: string | null;
   brand_color: string | null;
@@ -77,7 +80,7 @@ async function cargarAgenciaVip(
     const { data } = await admin
       .from("empresas")
       .select(
-        "nombre, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono, whatsapp_comercial"
+        "id, nombre, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono, whatsapp_comercial"
       )
       .eq("id", activa.empresaId)
       .maybeSingle();
@@ -87,7 +90,7 @@ async function cargarAgenciaVip(
   const { data } = await admin
     .from("empresas")
     .select(
-      "nombre, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono, whatsapp_comercial"
+      "id, nombre, brand_logo_url, brand_color, cliente_contacto_nombre, cliente_contacto_email, cliente_contacto_telefono, whatsapp_comercial"
     )
     .eq("nivel_agente", "vip")
     .contains("tipos", ["agencia"])
@@ -132,9 +135,28 @@ export default async function FichaVipPage({ params }: { params: Promise<{ id: s
     return nombre ? [nombre] : [];
   });
 
-  const fotos = (barco.imagenes ?? [])
-    .filter((url): url is string => typeof url === "string" && url.trim() !== "")
-    .slice(0, 9);
+  // Galería VIP propia (0046): si el agente VIP ha guardado una selección, se
+  // pinta esa (propias + base en el orden elegido); si está vacía, las fotos
+  // base del armador tal cual. `barcos.imagenes` nunca se modifica.
+  const { data: mediaVip } = agencia
+    ? await admin
+        .from("agencia_barco_media")
+        .select("fotos_propias, seleccion_ordenada")
+        .eq("agencia_id", agencia.id)
+        .eq("barco_id", barcoId)
+        .maybeSingle()
+    : { data: null };
+
+  const fotosBase = (barco.imagenes ?? []).filter(
+    (url): url is string => typeof url === "string" && url.trim() !== ""
+  );
+  const fotosPropias = (mediaVip?.fotos_propias ?? []).filter(
+    (url): url is string => typeof url === "string" && url.trim() !== ""
+  );
+  const seleccionVip = (mediaVip?.seleccion_ordenada ?? []).filter(
+    (url): url is string => typeof url === "string" && url.trim() !== ""
+  );
+  const fotos = (seleccionVip.length > 0 ? seleccionVip : fotosBase).slice(0, 9);
 
   const color = colorSeguro(agencia?.brand_color);
   const marca = marcaVisible(agencia?.nombre);
@@ -177,6 +199,7 @@ export default async function FichaVipPage({ params }: { params: Promise<{ id: s
           <p className="text-[11px] text-slate-500">
             Formato A4 vertical · en el diálogo elige «Guardar como PDF».
           </p>
+          <BotonTutorialFicha />
           <BotonImprimirFicha />
         </div>
       </div>
@@ -310,6 +333,15 @@ export default async function FichaVipPage({ params }: { params: Promise<{ id: s
           </footer>
         ) : null}
       </article>
+
+      {/* Galería propia del agente VIP (0046): panel no imprimible. */}
+      <PanelFotosVip
+        barcoId={barco.id}
+        nombreBarco={barco.nombre}
+        fotosBase={fotosBase}
+        fotosPropias={fotosPropias}
+        seleccionOrdenada={seleccionVip}
+      />
     </div>
   );
 }

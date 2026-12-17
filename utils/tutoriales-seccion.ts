@@ -971,12 +971,74 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       '[data-tour-tab="admin-auditoria"]',
     ),
   ],
+  "/dashboard/boats/ficha-vip": [
+    paso(
+      "ficha-vip-hoja",
+      "Ficha A4 white-label (agente VIP)",
+      "A4 white-label fact sheet (VIP agent)",
+      "Esta hoja vertical es la ficha del barco pintada solo con tu logo, tu color y tu contacto comercial, sin marca de la plataforma. La galería de arriba muestra hasta 9 fotos: tu selección VIP si la has guardado o, si no, las fotos base del armador. «Imprimir / Guardar PDF» abre el diálogo del navegador para guardarla como PDF.",
+      "This portrait sheet is the boat fact sheet branded only with your logo, your colour and your commercial contact details, with no platform branding. The gallery above shows up to 9 photos: your VIP selection when saved or, otherwise, the owner's base photos. «Print / Save PDF» opens the browser dialog to save it as PDF.",
+    ),
+    paso(
+      "ficha-vip-tutorial",
+      "Repetir esta guía",
+      "Replay this guide",
+      "La ficha no tiene cabecera de sección, así que este botón reabre el tutorial cuando lo necesites. Mientras dura el recorrido el resto de la pantalla queda bloqueado para que sigas cada paso sin perderte.",
+      "The fact sheet has no section header, so this button reopens the guide whenever you need it. While the tour runs the rest of the screen stays locked so you can follow each step without getting lost.",
+    ),
+    paso(
+      "fotos-vip",
+      "Galería propia del agente VIP (0046)",
+      "VIP agent's own gallery (0046)",
+      "Este panel guarda tus fotos particulares de este barco y el orden en que quieres mostrarlas. Son tuyas: la galería base del armador (la de la pestaña Flota) no se toca. Lo que guardes aquí sale en la ficha A4 y en el portal del cliente para tus propuestas, y si lo dejas vacío se usan las fotos base.",
+      "This panel stores your own photos of this boat and the order you want them shown in. They are yours: the owner's base gallery (the one in the Fleet tab) is never touched. Whatever you save here appears on the A4 sheet and in the client portal for your proposals, and if you leave it empty the base photos are used.",
+    ),
+    paso(
+      "fotos-vip-toggle",
+      "Abrir «Personalizar fotos»",
+      "Open «Personalize photos»",
+      "El botón despliega el panel de trabajo. El contador que aparece a su lado indica cuántas fotos tiene ahora tu selección VIP; en cero significa que la ficha y el portal van con las fotos base del armador.",
+      "The button unfolds the working panel. The counter next to it shows how many photos your VIP selection holds right now; at zero the sheet and the portal run on the owner's base photos.",
+    ),
+    paso(
+      "fotos-vip-subir",
+      "Subir tus propias fotos",
+      "Upload your own photos",
+      "«Subir mis fotos» acepta JPG, PNG, WEBP o AVIF hasta 25 MB por archivo y hasta 40 fotos propias por barco; cada archivo se valida por su contenido real, no solo por la extensión. Se guardan en el almacén del barco bajo tu usuario y solo tú (o un administrador) puedes verlas o borrarlas. «Usar fotos base del armador» vacía tu selección sin borrar tus fotos.",
+      "«Subir mis fotos» accepts JPG, PNG, WEBP or AVIF up to 25 MB per file and up to 40 own photos per boat; every file is validated by its real content, not just its extension. They are stored in the boat storage under your user and only you (or an administrator) can see or delete them. «Usar fotos base del armador» clears your selection without deleting your photos.",
+      '[data-seccion-tour="fotos-vip-toggle"]',
+    ),
+    paso(
+      "fotos-vip-seleccion",
+      "Tu selección y su orden",
+      "Your selection and its order",
+      "Esta rejilla es la galería tal como la verán la ficha A4 (las 9 primeras) y el portal del cliente (todas). Cada foto trae flechas para subirla o bajarla de puesto, «Quitar» para sacarla de la selección y papelera para borrar tu foto propia; debajo puedes «Incluir» fotos base del armador o tus propias fotos sin incluir. Si la selección está vacía verás un aviso: incluye cualquier foto para crearla.",
+      "This grid is the gallery exactly as the A4 sheet (first 9) and the client portal (all of them) will show it. Each photo carries arrows to move it up or down, «Quitar» to take it out of the selection and a bin to delete your own photo; below you can «Incluir» the owner's base photos or your own photos not yet included. If the selection is empty you will see a notice: include any photo to create it.",
+    ),
+  ],
 };
+
+/**
+ * Rutas con segmento dinámico que tienen guía propia: no coinciden por prefijo
+ * con su sección madre, así que se resuelven antes del emparejamiento normal.
+ * `/dashboard/boats/<barcoId>/ficha-vip` (ficha white-label VIP, 0046).
+ */
+const RUTAS_CON_GUIA_PROPIA: Array<{ prefijo: string; sufijo: string; clave: string }> = [
+  {
+    prefijo: "/dashboard/boats/",
+    sufijo: "/ficha-vip",
+    clave: "/dashboard/boats/ficha-vip",
+  },
+];
 
 /** Ruta normalizada de la guía para un `pathname` (coincidencia exacta o prefijo). */
 export function rutaTutorialDe(pathname: string | null | undefined): string | null {
   if (!pathname) return null;
   if (GUIAS_SECCION[pathname]) return pathname;
+  const propia = RUTAS_CON_GUIA_PROPIA.find(
+    (regla) => pathname.startsWith(regla.prefijo) && pathname.endsWith(regla.sufijo),
+  );
+  if (propia) return propia.clave;
   const rutas = Object.keys(GUIAS_SECCION).filter((ruta) => ruta !== "/dashboard");
   const coincidencia = rutas
     .filter((ruta) => pathname.startsWith(`${ruta}/`))

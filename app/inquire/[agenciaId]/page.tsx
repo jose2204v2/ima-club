@@ -3,6 +3,7 @@ import { Anchor, Clock3, Compass, ShieldCheck } from 'lucide-react';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { ERROR_CONSULTA_PUBLICA, leerUuidDeRuta } from '@/utils/validacion';
 import { parsearCaptacionVisual, resolverHeroMediaTipo } from '@/utils/captacion-visual';
+import { digitosWhatsappAgencia } from '@/utils/whatsapp-comercial';
 import FormularioCaptacion from './FormularioCaptacion';
 import FooterLegal from '@/app/components/FooterLegal';
 
@@ -72,7 +73,9 @@ export default async function InquirePage({
 
   const { data: empresa, error: empresaError } = await admin
     .from('empresas')
-    .select('id, nombre, tipos, brand_logo_url, brand_color, captacion_visual, whatsapp_comercial')
+    .select(
+      'id, nombre, tipos, brand_logo_url, brand_color, captacion_visual, whatsapp_comercial, cliente_contacto_telefono'
+    )
     .eq('id', empresaId)
     .maybeSingle();
 
@@ -97,6 +100,9 @@ export default async function InquirePage({
     visual.paleta === 'personalizada' && visual.color_primario ? visual.color_primario : color;
   const acento = visual.color_acento;
   const heroEsVideo = resolverHeroMediaTipo(visual.hero_media_tipo, visual.hero_imagen_url) === 'video';
+  // 0046: botón de WhatsApp para todas las agencias (`vip` y `simple`), con
+  // respaldo en el teléfono de contacto público si no hay número comercial.
+  const whatsappNumero = digitosWhatsappAgencia(empresa);
 
   return (
     <div className="relative min-h-screen overflow-hidden px-4 py-12 text-lux-ink md:px-8">
@@ -185,7 +191,7 @@ export default async function InquirePage({
             color={colorEfectivo}
             colorAcento={acento}
             estiloTarjeta={visual.estilo_tarjeta}
-            whatsappComercial={empresa.whatsapp_comercial ?? null}
+            whatsappNumero={whatsappNumero}
           />
         </section>
       </div>

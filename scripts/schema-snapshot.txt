@@ -16,6 +16,7 @@
 
 [TABLES]
 acuerdos_agencia|id:uuid:=,armador_id:uuid:!,agencia_id:uuid:!,barcos:arr:uuid:?,flota_completa:bool:=,pct_comision:numeric:?,base_comisionable:text:?,conceptos_excluidos:arr:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
+agencia_barco_media|id:uuid:=,agencia_id:uuid:!,barco_id:uuid:!,fotos_propias:arr:text:=,seleccion_ordenada:arr:text:=,updated_at:timestamptz:=
 asignaciones|id:uuid:=,reserva_id:uuid:!,usuario_id:uuid:!,puesto:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
 automatizaciones_log|id:uuid:=,tipo_evento:text:!,entidad_tipo:text:!,entidad_id:uuid:!,destinatario_email:text:?,estado:text:=,detalle:Json:=,ejecutado_el:timestamptz:=
 barco_incluidos|id:uuid:=,barco_id:uuid:!,extra_id:uuid:!,created_at:timestamptz:=
@@ -105,6 +106,8 @@ saldo_pendiente_reserva|p_reserva_id:uuid|scalar:numeric
 [FKS]
 acuerdos_agencia>agencia_id>empresas>acuerdos_agencia_agencia_id_fkey
 acuerdos_agencia>armador_id>empresas>acuerdos_agencia_armador_id_fkey
+agencia_barco_media>agencia_id>empresas>agencia_barco_media_agencia_id_fkey
+agencia_barco_media>barco_id>barcos>agencia_barco_media_barco_id_fkey
 asignaciones>reserva_id>reservas>asignaciones_reserva_id_fkey
 asignaciones>usuario_id>usuarios>asignaciones_usuario_id_fkey
 barco_historial_mecanico>barco_id>barcos>barco_historial_mecanico_barco_id_fkey

@@ -177,6 +177,28 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "This is where the owner and each agency seal their agreements: authorised fleet, commission, calculation base and permission to collect the deposit. An agreement only takes effect once both parties sign it; the header button reopens this guide.",
     ),
     paso(
+      "nueva-agencia-colaboradora",
+      "Alta de agencia colaboradora (0049)",
+      "Create a partner agency (0049)",
+      "Botón de la cabecera, visible solo para el armador y el admin de plataforma: abre el alta conjunta de agencia + acuerdo. Si ya existe una agencia con ese nombre, la reutiliza y solo crea el acuerdo.",
+      "Header button, shown only to owners and platform admins: opens the joint agency + agreement form. If an agency with that name already exists it is reused and only the agreement is created.",
+    ),
+    paso(
+      "form-nueva-agencia",
+      "Formulario de alta",
+      "Creation form",
+      "Eliges nombre de la agencia, comisión, base comisionable, permiso de depósito, condiciones y la flota autorizada (toda la flota o barcos concretos de tu empresa). Opcionalmente indicas el responsable: con su email se le crea el acceso como coordinador de la agencia. El acuerdo nace en borrador pendiente de firma.",
+      "You choose the agency name, commission, commissionable base, deposit permission, terms and the authorised fleet (whole fleet or specific boats of your company). Optionally you set the contact: with their email an account is created as coordinator of the agency. The agreement is born as a draft awaiting signature.",
+    ),
+    paso(
+      "guardar-nueva-agencia",
+      "Crear agencia y acuerdo",
+      "Create agency and agreement",
+      "El botón deja creados la agencia y su acuerdo en un solo paso (o solo el acuerdo si la agencia ya existía). Si no marcas «Autorizar toda mi flota» debes elegir al menos un barco; el botón queda bloqueado hasta entonces.",
+      "The button creates the agency and its agreement in one step (or only the agreement if the agency already existed). If you do not tick «Authorise my whole fleet» you must pick at least one boat; the button stays disabled until then.",
+      '[data-seccion-tour="form-nueva-agencia"]',
+    ),
+    paso(
       "lista-acuerdos",
       "Un acuerdo por cada pareja armador ↔ agencia (0048)",
       "One agreement per owner ↔ agency pair (0048)",
@@ -189,6 +211,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Agreement card",
       "Cada tarjeta resume el acuerdo entre tu empresa y la otra parte: de qué flota a qué agencia, si autoriza la flota completa o barcos concretos y el estado global. Solo ves los acuerdos en los que participa tu empresa activa.",
       "Each card summarises the agreement between your company and the other party: which fleet goes to which agency, whether it authorises the full fleet or specific boats, and the overall status. You only see agreements your active company takes part in.",
+    ),
+    paso(
+      "vista-bilateral-acuerdo",
+      "Vista bilateral armador | agencia (0049)",
+      "Two-sided view owner | agency (0049)",
+      "Cada acuerdo se lee de las dos partes a la vez: a la izquierda el armador y a la derecha la agencia, con el nombre real de cada empresa. El bloque de tu empresa activa se resalta en turquesa y lleva la marca «· Tú», así sabes siempre en qué lado estás firmando o leyendo.",
+      "Each agreement is read from both sides at once: owner on the left, agency on the right, with the real name of each company. Your active company's block is highlighted in turquoise and carries the «· You» tag, so you always know which side you are reading or signing on.",
     ),
     paso(
       "firmas-acuerdo",
@@ -242,6 +271,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Availability calendar",
       "Aquí ves y bloqueas franjas por barco y día. El botón «Liberar TBC caducados» de la cabecera limpia las retenciones temporales de 15 minutos que ya expiraron y deja libres esas franjas.",
       "Here you view and block time slots per boat and day. The «Release expired TBC» button in the header clears 15-minute temporary holds that already expired and frees those slots.",
+    ),
+    paso(
+      "tramo-horario-activo",
+      "Tramo horario de temporada (0049)",
+      "Season time block (0049)",
+      "La pastilla dorada muestra el tramo de temporada que cubre el día activo (por ejemplo «Temporada alta · 16 may – 10 ago»). Mientras hay tramo vigente, las franjas de la rejilla son las suyas (media jornada y jornada completa) en lugar del catálogo general; si cambias a una fecha sin tramo, vuelven las franjas por defecto.",
+      "The gold pill shows the season time block covering the active day (e.g. «High season · 16 May – 10 Aug»). While a block is in force, the grid slots are its own (half day and full day) instead of the general catalogue; if you move to a date with no block, the default slots come back.",
     ),
     paso(
       "selector-disponibilidad",

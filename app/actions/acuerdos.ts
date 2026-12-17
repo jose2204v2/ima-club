@@ -12,6 +12,7 @@ import {
   tieneTipo,
 } from '@/utils/sesion';
 import type { ResultadoAccion } from '@/utils/operacion';
+import { asegurarMembresia, crearOEncontrarUsuario } from '@/utils/altas';
 import {
   COLUMNAS_ACUERDO_FIRMA,
   acuerdoCubreBarco,
@@ -335,4 +336,247 @@ export async function consultarPermisoDepositoBroker(): Promise<
   // 0048: una sola fila por par (armador, agencia) antes de evaluar el permiso.
   const motivo = motivoBloqueoDeposito(agruparAcuerdosPorPar((data ?? []) as AcuerdoParaFirma[]));
   return { ok: true, data: { esAgencia: true, permitido: motivo === null, motivo } };
+}
+
+/* =============================================================================
+ * AGENCIAS COLABORADORAS (alta desde el armador) Y VISTA BILATERAL
+ * ============================================================================= */
+
+const agenciaColaboradoraSchema = z
+  .object({
+    nombre: z
+      .string()
+      .trim()
+      .min(2, 'Pon un nombre a la agencia colaboradora')
+      .max(120, 'El nombre de la agencia es demasiado largo'),
+    email: z
+      .string()
+      .trim()
+      .max(160, 'El email es demasiado largo')
+      .optional()
+      .default(''),
+    password: z.string().max(72, 'La contraseña es demasiado larga').optional().default(''),
+    nombreResponsable: z.string().trim().max(120).optional().default(''),
+    pctComision: z.number().min(0, 'El porcentaje no puede ser negativo').max(100),
+    baseComisionable: z.enum(['solo_barco', 'barco_capitan_combustible_iva']),
+    puedeCobrarDeposito: z.boolean().default(false),
+    condicionesTexto: z.string().trim().max(8000, 'Las condiciones son demasiado largas').optional(),
+    flotaCompleta: z.boolean().default(true),
+    barcos: z.array(uuidSchema).optional().default([]),
+  })
+  .refine((datos) => datos.email === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.email), {
+    message: 'El email del responsable no es válido',
+    path: ['email'],
+  })
+  .refine((datos) => datos.email === '' || datos.password.length >= 10, {
+    message: 'La contraseña del responsable debe tener al menos 10 caracteres',
+    path: ['password'],
+  })
+  .refine((datos) => datos.flotaCompleta || datos.barcos.length > 0, {
+    message: 'Elige al menos un barco o marca «flota completa»',
+    path: ['barcos'],
+  });
+
+export type AgenciaColaboradoraInput = z.input<typeof agenciaColaboradoraSchema>;
+
+/**
+ * Alta de una **agencia colaboradora** por parte del armador: crea la empresa
+ * (tipo `agencia`) si aún no existe con ese nombre, invita a su responsable
+ * (opcional) y deja el acuerdo armador ↔ agencia listo para condiciones y firma.
+ *
+ * `empresas` solo se puede insertar con `private.es_admin_plataforma()` (RLS),
+ * y la membresía de la nueva agencia tampoco es del armador; por eso este alta
+ * se hace con el cliente de service role, igual que las firmas (0047), tras
+ * validar la sesión y que la empresa activa sea `armador`.
+ */
+export async function crearAgenciaColaboradora(
+  input: AgenciaColaboradoraInput
+): Promise<
+  ResultadoAccion<{
+    acuerdoId: string;
+    agenciaId: string;
+    agenciaCreada: boolean;
+    usuarioId: string | null;
+  }>
+> {
+  const parsed = agenciaColaboradoraSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const empresa = contexto.empresaActiva;
+  const esArmadorActivo = Boolean(empresa && tieneTipo(empresa, 'armador'));
+  if (!esArmadorActivo || !empresa) {
+    return {
+      ok: false,
+      error:
+        'Solo el armador (o el administrador de plataforma) puede crear agencias colaboradoras.',
+    };
+  }
+  if (esTripulacion(empresa.puesto) || !contextoPuedeMutarFinanzas(contexto)) {
+    return { ok: false, error: ERROR_PUESTO_SIN_PERMISO };
+  }
+
+  const datos = parsed.data;
+  const admin = createAdminClient();
+
+  // 1. ¿Existe ya una agencia con ese nombre? Se reutiliza para no duplicar.
+  const { data: agencias, error: errorAgencias } = await admin
+    .from('empresas')
+    .select('id, nombre')
+    .contains('tipos', ['agencia']);
+
+  if (errorAgencias) return { ok: false, error: errorAgencias.message };
+
+  const objetivo = datos.nombre.trim().toLowerCase();
+  const existente = (agencias ?? []).find(
+    (agencia) => (agencia.nombre ?? '').trim().toLowerCase() === objetivo
+  );
+
+  let agenciaId: string;
+  let agenciaCreada = false;
+
+  if (existente) {
+    agenciaId = existente.id;
+  } else {
+    const { data: nueva, error: errorAlta } = await admin
+      .from('empresas')
+      .insert({
+        nombre: datos.nombre,
+        tipos: ['agencia'],
+        nivel_agente: 'simple',
+      })
+      .select('id')
+      .single();
+
+    if (errorAlta || !nueva) {
+      return { ok: false, error: errorAlta?.message ?? 'No se pudo crear la agencia.' };
+    }
+    agenciaId = nueva.id;
+    agenciaCreada = true;
+  }
+
+  // 2. Un solo acuerdo por par armador ↔ agencia.
+  const { data: acuerdoExistente, error: errorBusqueda } = await admin
+    .from('acuerdos_agencia')
+    .select('id')
+    .eq('armador_id', empresa.empresaId)
+    .eq('agencia_id', agenciaId)
+    .maybeSingle();
+
+  if (errorBusqueda) return { ok: false, error: errorBusqueda.message };
+  if (acuerdoExistente) {
+    return {
+      ok: false,
+      error: 'Ya tienes un acuerdo con esa agencia: edítalo directamente en la lista.',
+    };
+  }
+  // 3. Responsable de la agencia (opcional): se crea o reutiliza el usuario y se
+  //    le vincula la membresía en la agencia recién creada.
+  let usuarioId: string | null = null;
+
+  if (datos.email !== '') {
+    const alta = await crearOEncontrarUsuario({
+      email: datos.email,
+      password: datos.password,
+      nombre: datos.nombreResponsable || datos.nombre,
+      rol: 'coordinador',
+    });
+
+    if (!alta.ok) return { ok: false, error: alta.error };
+
+    const membresia = await asegurarMembresia({
+      usuarioId: alta.data.usuarioId,
+      empresaId: agenciaId,
+      puesto: 'coordinador',
+      permisos: {},
+    });
+
+    if (!membresia.ok) return { ok: false, error: membresia.error };
+
+    usuarioId = alta.data.usuarioId;
+  }
+
+  // 4. Acuerdo en borrador con las condiciones iniciales (el armador lo firma
+  //    desde la misma pantalla y la agencia firma después).
+  const texto = (datos.condicionesTexto ?? '').trim();
+  const { data: acuerdo, error: errorAcuerdo } = await admin
+    .from('acuerdos_agencia')
+    .insert({
+      armador_id: empresa.empresaId,
+      agencia_id: agenciaId,
+      flota_completa: datos.flotaCompleta,
+      barcos: datos.flotaCompleta ? null : datos.barcos,
+      pct_comision: datos.pctComision,
+      base_comisionable: datos.baseComisionable,
+      puede_cobrar_deposito: datos.puedeCobrarDeposito,
+      condiciones_texto: texto === '' ? null : texto,
+    })
+    .select('id')
+    .single();
+
+  if (errorAcuerdo || !acuerdo) {
+    return {
+      ok: false,
+      error: errorAcuerdo?.message ?? 'No se pudo crear el acuerdo con la agencia.',
+    };
+  }
+
+  revalidarAcuerdos();
+
+  return {
+    ok: true,
+    data: { acuerdoId: acuerdo.id, agenciaId, agenciaCreada, usuarioId },
+  };
+}
+
+/**
+ * Nombres de las contrapartes y barcos que aparecen en los acuerdos visibles
+ * para la sesión (vista bilateral armador | agencia).
+ *
+ * `empresas_select` solo deja leer la empresa propia; para pintar el nombre de
+ * la contraparte se leen con service role **solo** los ids que ya devuelve la
+ * consulta RLS de `acuerdos_agencia`, así que nunca se exponen terceros ajenos.
+ */
+export async function consultarContrapartesAcuerdos(): Promise<
+  ResultadoAccion<{ empresas: Record<string, string>; barcos: Record<string, string> }>
+> {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('acuerdos_agencia')
+    .select('armador_id, agencia_id, barcos');
+
+  if (error) return { ok: false, error: error.message };
+
+  const empresaIds = new Set<string>();
+  const barcoIds = new Set<string>();
+
+  for (const fila of data ?? []) {
+    if (fila.armador_id) empresaIds.add(fila.armador_id);
+    if (fila.agencia_id) empresaIds.add(fila.agencia_id);
+    for (const barcoId of fila.barcos ?? []) barcoIds.add(barcoId);
+  }
+
+  const empresas: Record<string, string> = {};
+  const barcos: Record<string, string> = {};
+  const admin = createAdminClient();
+
+  if (empresaIds.size > 0) {
+    const { data: filas } = await admin
+      .from('empresas')
+      .select('id, nombre')
+      .in('id', [...empresaIds]);
+    for (const fila of filas ?? []) empresas[fila.id] = fila.nombre;
+  }
+
+  if (barcoIds.size > 0) {
+    const { data: filas } = await admin.from('barcos').select('id, nombre').in('id', [...barcoIds]);
+    for (const fila of filas ?? []) barcos[fila.id] = fila.nombre;
+  }
+
+  return { ok: true, data: { empresas, barcos } };
 }

@@ -2962,6 +2962,41 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
     `data-seccion-tour`/`data-tour-tab`.
   - **Verificación** (2026-12-17): `tsc --noEmit` con `TSC_EXIT=0`,
     `eslint app utils` y `next build` limpios.
+- **Bloque 0049 (i18n calendario, alta de agencias colaboradoras, vista
+  bilateral, contraste, branding y tramos 2027) — 2026-12-17**:
+  - **i18n del calendario** (`utils/i18n.ts`): ~35 claves `calendario.*`
+    (vistas, franjas, estados, leyenda, mini-calendario, modal de barco,
+    depósito, tramo de temporada) y `calendario.portada` en ES y EN; el
+    calendario (`app/dashboard/calendar/page.tsx`) ya no tiene literales.
+  - **Tramos de temporada**: `utils/franjas.ts` añade `ordenarFranjasPorHora`;
+    el calendario resuelve el tramo activo (`tramoVigente`) y cae a
+    `franjasTramoAFranjas` cuando existe, con la pastilla dorada
+    `data-seccion-tour="tramo-horario-activo"`. Los 5 tramos activos de 2027
+    (5 franjas cada uno) están cargados en `temporada_tramos` /
+    `temporada_tramos_franjas`. `listarFranjasCatalogo()` devuelve catálogo
+    vacío mientras haya tramos activos, de modo que las 6 franjas generales
+    quedan ocultas en Configuración y Tarifas (siguen siendo el respaldo de
+    `consultarFranjasDisponibles`).
+  - **Alta de agencia colaboradora + vista bilateral** (`app/actions/acuerdos.ts`,
+    `app/dashboard/acuerdos/AcuerdosClient.tsx`): `crearAgenciaColaboradora()`
+    crea agencia (reutilizándola si ya existe) + acuerdo borrador +
+    responsable opcional, y `consultarContrapartesAcuerdos()` alimenta el
+    bloque bilateral armador | agencia con el nombre real de cada empresa y la
+    marca «· Tú» en el lado de la empresa activa. Claves `acuerdos.*` nuevas
+    en ES/EN.
+  - **Contraste y branding**: `app/globals.css` remapea utilidades oscuras
+    heredadas dentro de `.lux-legacy`; `CAMPO`/`ETIQUETA` de Acuerdos pasan a
+    tema claro; `app/dashboard/layout.tsx` selecciona `brand_logo_url` y solo
+    lo pasa al shell cuando `nivel_agente === 'vip'` (white-label intacto),
+    `DashboardShell.tsx` lo pinta con `onError` que cae al ancla estática.
+  - **Tutoriales** (`utils/tutoriales-seccion.ts`, ES/EN): `cabecera-seccion` y
+    `tarjeta-acuerdo` actualizados a 0048; pasos nuevos
+    `nueva-agencia-colaboradora`, `form-nueva-agencia`, `guardar-nueva-agencia`
+    y `vista-bilateral-acuerdo`; entrada de tramo de temporada en Calendario.
+  - **Verificación** (2026-12-17): `tsc --noEmit` con `TSC_EXIT=0`,
+    `eslint app utils` con `ESLINT_EXIT=0` y `next build` limpio.
+
+
 
 ### 6.3 Módulos en progreso (WIP)
 

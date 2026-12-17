@@ -10,7 +10,7 @@ import {
   convertirLeadAPropuesta,
   sugerirPropuestaParaLead,
 } from '@/app/actions/leads';
-import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from '@/utils/franjas';
+import { FRANJAS_POR_DEFECTO, formatearClaveFranja, ordenarFranjasPorHora, type FranjaHoraria } from '@/utils/franjas';
 import { franjaDePreferencia, type ConversionLeadResultado } from '@/utils/leads';
 import { calculateFinalPrice, findApplicableRate, type Rate } from '@/utils/pricing';
 import type { Database } from '@/utils/database.types';
@@ -168,16 +168,19 @@ export default function ConvertirPropuestaDrawer({
     }
 
     const cargar = async () => {
-      const resultado = await consultarFranjasDisponibles({ barcoId });
+      // La fecha resuelve el tramo de temporada vigente (temporada_tramos 2027)
+      // en lugar del catálogo general de franjas.
+      const resultado = await consultarFranjasDisponibles({ barcoId, fecha });
       if (!activo) return;
-      setFranjas(resultado.ok && resultado.data.length > 0 ? resultado.data : FRANJAS_POR_DEFECTO);
+      const lista = resultado.ok && resultado.data.length > 0 ? resultado.data : FRANJAS_POR_DEFECTO;
+      setFranjas(ordenarFranjasPorHora(lista));
     };
 
     cargar();
     return () => {
       activo = false;
     };
-  }, [barcoId]);
+  }, [barcoId, fecha]);
 
   // Precio base sugerido desde la tarifa de temporada real del armador.
   const precioSugerido = useMemo(() => {

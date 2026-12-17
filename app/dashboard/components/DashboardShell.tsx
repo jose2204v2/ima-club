@@ -190,6 +190,8 @@ export default function DashboardShell(props: {
   children: React.ReactNode;
   /** Variables CSS del tema por empresa (Fase 10); ausente = tema por defecto. */
   variablesTema?: Record<string, string>;
+  /** 0049 · Logo propio de la agencia `vip` (white-label); `null` = ancla estática. */
+  marcaLogoUrl?: string | null;
 }) {
   return (
     <IdiomaProvider inicial={props.contexto.idioma}>
@@ -202,10 +204,12 @@ function DashboardShellInterno({
   contexto,
   children,
   variablesTema,
+  marcaLogoUrl,
 }: {
   contexto: ContextoSesion;
   children: React.ReactNode;
   variablesTema?: Record<string, string>;
+  marcaLogoUrl?: string | null;
 }) {
   const { t, tTexto } = useIdioma();
   const pathname = usePathname();
@@ -216,6 +220,8 @@ function DashboardShellInterno({
   const [showNotifications, setShowNotifications] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [cambiandoEmpresa, setCambiandoEmpresa] = useState(false);
+  // Si el logo VIP no carga se cae al ancla estática: nunca deja un hueco.
+  const [marcaLogoRoto, setMarcaLogoRoto] = useState(false);
   // Contador que abre la guía interactiva desde la cabecera en cualquier momento.
   const [solicitudTour, setSolicitudTour] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -327,9 +333,20 @@ function DashboardShellInterno({
       >
         <div className="flex items-start justify-between gap-2 border-b border-white/10 p-5">
           <div className="flex min-w-0 items-start gap-3">
-            <div className="shrink-0 rounded-xl bg-gradient-to-br from-lux-turquoise to-lux-sea p-2 text-white shadow-[0_12px_26px_-14px_rgba(14,165,233,0.95)] ring-1 ring-white/25">
-              <Anchor size={20} />
-            </div>
+            {marcaLogoUrl && !marcaLogoRoto ? (
+              // 0049 · White-label VIP: solo la agencia `vip` pinta su logo.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={marcaLogoUrl}
+                alt={empresaActiva?.empresaNombre ?? "THE TRIBE"}
+                onError={() => setMarcaLogoRoto(true)}
+                className="h-10 w-auto max-w-[160px] shrink-0 rounded-lg object-contain"
+              />
+            ) : (
+              <div className="shrink-0 rounded-xl bg-gradient-to-br from-lux-turquoise to-lux-sea p-2 text-white shadow-[0_12px_26px_-14px_rgba(14,165,233,0.95)] ring-1 ring-white/25">
+                <Anchor size={20} />
+              </div>
+            )}
             <div className="min-w-0">
               <h1 className="truncate font-display text-lg font-semibold leading-tight tracking-tight text-white">
                 THE TRIBE

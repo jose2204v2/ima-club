@@ -19,19 +19,24 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Fase 10: tema visual por empresa (variables CSS del shell). Se lee el
   // jsonb de la empresa activa; cualquier fallo degrada al tema por defecto.
   let variablesTema: Record<string, string> | undefined;
+  // 0049 · Marca blanca: solo una agencia de nivel `vip` (IMA Club / THE TRIBE)
+  // puede pintar su logo en el lateral. El resto de cuentas mantiene el ancla
+  // estática del shell para no romper el white-label ni la marca de la flota.
+  let marcaLogoUrl: string | null = null;
   const empresaId = contexto.empresaActiva?.empresaId ?? contexto.empresaActivaId;
   if (empresaId) {
     try {
       const supabase = await createClient();
       const { data } = await supabase
         .from('empresas')
-        .select('captacion_visual')
+        .select('captacion_visual, nivel_agente, brand_logo_url')
         .eq('id', empresaId)
         .maybeSingle();
       if (data) {
         variablesTema = variablesCssTemaDashboard(
           resolverTemaDashboard(data.captacion_visual ?? {})
         );
+        marcaLogoUrl = data.nivel_agente === 'vip' ? (data.brand_logo_url ?? null) : null;
       }
     } catch {
       variablesTema = undefined;
@@ -39,7 +44,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   return (
-    <DashboardShell contexto={contexto} variablesTema={variablesTema}>
+    <DashboardShell
+      contexto={contexto}
+      variablesTema={variablesTema}
+      marcaLogoUrl={marcaLogoUrl}
+    >
       {children}
     </DashboardShell>
   );

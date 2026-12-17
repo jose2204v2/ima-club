@@ -128,6 +128,20 @@ export function formatearClaveFranja(clave: string): {
   };
 }
 
+/**
+ * Ordena las franjas como se lee un día (hora de inicio y, a igualdad, de fin).
+ * Los tramos de temporada agrupan por `half` / `full`, así que la UI que pinta
+ * una rejilla horaria necesita este orden natural.
+ */
+export function ordenarFranjasPorHora(franjas: FranjaHoraria[]): FranjaHoraria[] {
+  return [...franjas].sort(
+    (a, b) =>
+      a.horaInicio.localeCompare(b.horaInicio) ||
+      a.horaFin.localeCompare(b.horaFin) ||
+      a.nombre.localeCompare(b.nombre)
+  );
+}
+
 /** Duración en horas entre dos horas `HH:MM` (0 si no es válida). */
 export function duracionHorasFranja(horaInicio: string, horaFin: string): number {
   const [h1, m1] = horaInicio.split(':').map(Number);

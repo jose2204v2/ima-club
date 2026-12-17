@@ -7,7 +7,14 @@ import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Search, Ship, X } from "lucide-react";
 import { liberarTbc, liberarTbcExpirados } from "@/app/actions/disponibilidad";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
-import { FRANJAS_POR_DEFECTO, formatearClaveFranja } from "@/utils/franjas";
+import { listarTramosTemporada } from "@/app/actions/franjas";
+import { FRANJAS_POR_DEFECTO, formatearClaveFranja, ordenarFranjasPorHora } from "@/utils/franjas";
+import {
+  franjasTramoAFranjas,
+  tramoVigente,
+  type TramoTemporada,
+} from "@/utils/horarios-temporada";
+import type { ClaveTraduccion } from "@/utils/i18n";
 import { normalizarFichaExtendida, resumenFichaTecnica } from "@/utils/ficha-barco";
 import { tieneTipo } from "@/utils/sesion";
 import {
@@ -70,15 +77,23 @@ type VistaCalendario = "barco" | "dia";
  * Utilidades de fecha (todo en ISO local `YYYY-MM-DD`, sin zonas horarias)
  * -------------------------------------------------------------------------- */
 
-const DIAS_SEMANA = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"];
+const DIAS_SEMANA: ClaveTraduccion[] = [
+  "calendario.dia.lun",
+  "calendario.dia.mar",
+  "calendario.dia.mie",
+  "calendario.dia.jue",
+  "calendario.dia.vie",
+  "calendario.dia.sab",
+  "calendario.dia.dom",
+];
 
 /** Leyenda de estados de una franja (mismos tonos que `estiloSlot`). */
-const LEYENDA_ESTADOS: { texto: string; clases: string }[] = [
-  { texto: "Disponible", clases: "border-emerald-500/40 bg-emerald-500/10" },
-  { texto: "Bloqueado", clases: "border-slate-400/40 bg-slate-500/15" },
-  { texto: "TBC", clases: "border-violet-400/50 bg-violet-500/10" },
-  { texto: "Reservado", clases: "border-rose-500/50 bg-rose-500/10" },
-  { texto: "Canal externo", clases: "border-amber-400/50 bg-amber-500/10" },
+const LEYENDA_ESTADOS: { texto: ClaveTraduccion; clases: string }[] = [
+  { texto: "calendario.estado-disponible", clases: "border-emerald-500/40 bg-emerald-500/10" },
+  { texto: "calendario.estado-bloqueado", clases: "border-slate-400/40 bg-slate-500/15" },
+  { texto: "calendario.estado-tbc", clases: "border-violet-400/50 bg-violet-500/10" },
+  { texto: "calendario.estado-reservado", clases: "border-rose-500/50 bg-rose-500/10" },
+  { texto: "calendario.estado-canal-externo", clases: "border-amber-400/50 bg-amber-500/10" },
 ];
 
 function aIso(valor: Date): string {
@@ -101,8 +116,8 @@ function ultimoDiaMes(anio: number, mes: number): string {
   return aIso(new Date(anio, mes + 1, 0));
 }
 
-function fechaLarga(iso: string): string {
-  const texto = desdeIso(iso).toLocaleDateString("es-ES", {
+function fechaLarga(iso: string, locale: string): string {
+  const texto = desdeIso(iso).toLocaleDateString(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -133,9 +148,30 @@ export default function CalendarPage() {
   /** Barco cuyo modal de detalle está abierto. */
   const [detalleBarco, setDetalleBarco] = useState<Boat | null>(null);
   const [tarifasBarco, setTarifasBarco] = useState<TarifaBarco[]>([]);
+  /**
+   * Tramos horarios de la temporada del día activo (`temporada_tramos`, 0043):
+   * sustituyen al catálogo por defecto cuando la fecha cae dentro de un tramo.
+   */
+  const [tramos, setTramos] = useState<TramoTemporada[]>([]);
 
   const supabase = useMemo(() => createClient(), []);
-  const { t } = useIdioma();
+  const { t, idioma } = useIdioma();
+  const locale = idioma === "en" ? "en-GB" : "es-ES";
+  const anioFecha = fecha.slice(0, 4);
+
+  // Horarios de temporada del año del día activo (se recargan al cambiar de año).
+  useEffect(() => {
+    let activo = true;
+    const cargarTramos = async () => {
+      const resultado = await listarTramosTemporada({ temporada: Number(anioFecha) });
+      if (!activo) return;
+      setTramos(resultado.ok ? resultado.data : []);
+    };
+    void cargarTramos();
+    return () => {
+      activo = false;
+    };
+  }, [anioFecha]);
 
   const fetchBoats = useCallback(async () => {
     const [contexto, barcosRes] = await Promise.all([
@@ -342,24 +378,32 @@ export default function CalendarPage() {
 
   /** Título del periodo: nombre del día en vista Por día, mes en Por barco. */
   const tituloPeriodo = useMemo(() => {
-    if (vista === "dia") return fechaLarga(fecha);
-    const texto = new Date(mesRef.anio, mesRef.mes, 1).toLocaleDateString("es-ES", {
+    if (vista === "dia") return fechaLarga(fecha, locale);
+    const texto = new Date(mesRef.anio, mesRef.mes, 1).toLocaleDateString(locale, {
       month: "long",
       year: "numeric",
     });
     return texto.charAt(0).toUpperCase() + texto.slice(1);
-  }, [vista, fecha, mesRef]);
+  }, [vista, fecha, mesRef, locale]);
 
-  /** Franjas del día seleccionado: catálogo por defecto + claves extra en BD. */
+  /** Tramo de temporada que cubre el día activo (manda sobre el catálogo). */
+  const tramoDelDia = useMemo(() => tramoVigente(tramos, fecha), [tramos, fecha]);
+
+  /**
+   * Franjas del día seleccionado: las del tramo de temporada vigente (o el
+   * catálogo por defecto si no hay tramo) más las claves extra que ya existan
+   * en `disponibilidad` para ese día.
+   */
   const clavesDia = useMemo(() => {
-    const claves = FRANJAS_POR_DEFECTO.map((franja) => franja.clave);
+    const base = tramoDelDia ? franjasTramoAFranjas(tramoDelDia) : FRANJAS_POR_DEFECTO;
+    const claves = ordenarFranjasPorHora(base).map((franja) => franja.clave);
     const extras = new Set<string>();
     for (const slot of slots) {
       if (slot.fecha !== fecha || !slot.clave_franja) continue;
       if (!claves.includes(slot.clave_franja)) extras.add(slot.clave_franja);
     }
     return [...claves, ...Array.from(extras).sort()];
-  }, [slots, fecha]);
+  }, [tramoDelDia, slots, fecha]);
 
   /** Índice rápido `barco|fecha|clave` → fila de `disponibilidad`. */
   const mapaSlots = useMemo(() => {
@@ -444,29 +488,46 @@ export default function CalendarPage() {
   const estiloSlot = (
     barcoId: string,
     clave: string,
-  ): { clases: string; etiqueta: string; canal?: CanalBloqueo; slot?: SlotFila } => {
+  ): { clases: string; etiqueta: string; disponible: boolean; canal?: CanalBloqueo; slot?: SlotFila } => {
     const slot = mapaSlots.get(`${barcoId}|${fecha}|${clave}`);
     const canal = slot?.reserva_externa_id ? canales[slot.reserva_externa_id] : undefined;
     if (canal) {
       return {
         clases: "border-amber-400/50 bg-amber-500/10 text-amber-200",
         etiqueta: canal.plataforma,
+        disponible: false,
         canal,
         slot,
       };
     }
     if (slot?.estado === "reservado") {
-      return { clases: "border-rose-500/50 bg-rose-500/10 text-rose-200", etiqueta: "Reservado", slot };
+      return {
+        clases: "border-rose-500/50 bg-rose-500/10 text-rose-200",
+        etiqueta: t("calendario.estado-reservado"),
+        disponible: false,
+        slot,
+      };
     }
     if (slot?.estado === "tbc") {
-      return { clases: "border-violet-400/50 bg-violet-500/10 text-violet-200", etiqueta: "TBC", slot };
+      return {
+        clases: "border-violet-400/50 bg-violet-500/10 text-violet-200",
+        etiqueta: t("calendario.estado-tbc"),
+        disponible: false,
+        slot,
+      };
     }
     if (slot) {
-      return { clases: "border-slate-400/40 bg-slate-500/15 text-slate-300", etiqueta: "Bloqueado", slot };
+      return {
+        clases: "border-slate-400/40 bg-slate-500/15 text-slate-300",
+        etiqueta: t("calendario.estado-bloqueado"),
+        disponible: false,
+        slot,
+      };
     }
     return {
       clases: "border-emerald-500/40 bg-emerald-500/10 text-emerald-200",
-      etiqueta: "Disponible",
+      etiqueta: t("calendario.estado-disponible"),
+      disponible: true,
     };
   };
 
@@ -516,7 +577,7 @@ export default function CalendarPage() {
           <button
             type="button"
             onClick={() => mover(-1)}
-            aria-label="Periodo anterior"
+            aria-label={t("calendario.periodo-anterior")}
             className="rounded-xl border border-white/15 bg-white/5 p-2 text-slate-200 transition hover:bg-white/10"
           >
             <ChevronLeft size={16} />
@@ -527,7 +588,7 @@ export default function CalendarPage() {
           <button
             type="button"
             onClick={() => mover(1)}
-            aria-label="Periodo siguiente"
+            aria-label={t("calendario.periodo-siguiente")}
             className="rounded-xl border border-white/15 bg-white/5 p-2 text-slate-200 transition hover:bg-white/10"
           >
             <ChevronRight size={16} />
@@ -538,8 +599,17 @@ export default function CalendarPage() {
             onClick={irHoy}
             className="rounded-xl border border-lux-turquoise/40 bg-lux-turquoise/10 px-3 py-2 text-xs font-bold uppercase tracking-wider text-lux-aqua transition hover:bg-lux-turquoise/20"
           >
-            HOY
+            {t("calendario.hoy")}
           </button>
+          {tramoDelDia && (
+            <span
+              data-seccion-tour="tramo-horario-activo"
+              title={tramoDelDia.nombre}
+              className="hidden max-w-[220px] truncate rounded-full border border-lux-gold/40 bg-lux-gold/10 px-3 py-1 text-[11px] font-semibold text-lux-gold xl:inline-block"
+            >
+              {t("calendario.tramo-activo")}: {tramoDelDia.nombre}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center lg:max-w-xl">
@@ -552,8 +622,8 @@ export default function CalendarPage() {
               type="search"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Buscar barco..."
-              aria-label="Buscar barco"
+              placeholder={t("calendario.buscar-barco-placeholder")}
+              aria-label={t("calendario.buscar-barco")}
               className="w-full bg-transparent py-2 text-sm text-white outline-none"
             />
           </div>
@@ -562,7 +632,7 @@ export default function CalendarPage() {
             data-seccion-tour="selector-fecha"
             value={fecha}
             onChange={(e) => setFecha(e.target.value)}
-            aria-label="Fecha"
+            aria-label={t("calendario.fecha")}
             className="rounded-xl border border-white/15 bg-[#0b1120] px-3 py-2 text-sm text-white outline-none focus:border-lux-turquoise"
           />
         </div>
@@ -577,7 +647,7 @@ export default function CalendarPage() {
               vista === "barco" ? "bg-lux-turquoise/20 text-lux-aqua" : "text-slate-300 hover:text-white"
             }`}
           >
-            Por barco
+            {t("calendario.vista-barco")}
           </button>
           <button
             type="button"
@@ -588,7 +658,7 @@ export default function CalendarPage() {
               vista === "dia" ? "bg-lux-turquoise/20 text-lux-aqua" : "text-slate-300 hover:text-white"
             }`}
           >
-            Por día
+            {t("calendario.vista-dia")}
           </button>
         </div>
       </div>
@@ -598,14 +668,14 @@ export default function CalendarPage() {
           {/* Mini-calendario del mes, semana de lunes a domingo */}
           <aside data-seccion-tour="mini-calendario" className="surface h-fit rounded-2xl p-4">
             <p className="mb-3 text-center text-sm font-semibold capitalize text-white">
-              {new Date(mesRef.anio, mesRef.mes, 1).toLocaleDateString("es-ES", {
+              {new Date(mesRef.anio, mesRef.mes, 1).toLocaleDateString(locale, {
                 month: "long",
                 year: "numeric",
               })}
             </p>
             <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-sky-200/60">
               {DIAS_SEMANA.map((dia) => (
-                <span key={dia}>{dia}</span>
+                <span key={dia}>{t(dia)}</span>
               ))}
             </div>
             <div className="mt-2 grid grid-cols-7 gap-1">
@@ -620,7 +690,7 @@ export default function CalendarPage() {
                     type="button"
                     data-seccion-tour="mini-calendario-dia"
                     onClick={() => setFecha(celda.fecha as string)}
-                    aria-label={`Seleccionar ${celda.fecha}`}
+                    aria-label={`${t("calendario.seleccionar-fecha")} ${celda.fecha}`}
                     aria-pressed={activo}
                     className={`flex h-9 flex-col items-center justify-center rounded-lg border text-xs transition ${
                       activo
@@ -641,7 +711,8 @@ export default function CalendarPage() {
               })}
             </div>
             <p className="mt-3 text-[11px] text-slate-400">
-              Día activo: <strong className="text-slate-200">{fechaLarga(fecha)}</strong>
+              {t("calendario.dia-activo")}{" "}
+              <strong className="text-slate-200">{fechaLarga(fecha, locale)}</strong>
             </p>
           </aside>
 
@@ -675,7 +746,7 @@ export default function CalendarPage() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={barco.imagenes[0]}
-                            alt={`Portada de ${barco.nombre}`}
+                            alt={`${t("calendario.portada")} ${barco.nombre}`}
                             className="h-full w-full object-cover"
                             loading="lazy"
                           />
@@ -688,7 +759,7 @@ export default function CalendarPage() {
                       <div className="min-w-0">
                         <h3 className="truncate text-sm font-bold text-white">{barco.nombre}</h3>
                         <p className="text-[11px] text-slate-400">
-                          {barco.capacidad ?? "—"} plazas
+                          {barco.capacidad ?? "—"} {t("calendario.plazas")}
                         </p>
                       </div>
                     </header>
@@ -723,7 +794,7 @@ export default function CalendarPage() {
                       onClick={() => void abrirDetalle(barco)}
                       className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
                     >
-                      Ver detalles
+                      {t("calendario.ver-detalles")}
                     </button>
                   </article>
                 ))}
@@ -740,7 +811,7 @@ export default function CalendarPage() {
                 className="grid items-center gap-1 border-b border-white/10 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400"
                 style={{ gridTemplateColumns: `200px repeat(${clavesDia.length}, minmax(0, 1fr))` }}
               >
-                <span>Flota</span>
+                <span>{t("calendario.flota")}</span>
                 {clavesDia.map((clave) => {
                   const { horas } = formatearClaveFranja(clave);
                   return (
@@ -772,7 +843,7 @@ export default function CalendarPage() {
                       <button
                         type="button"
                         onClick={() => void abrirDetalle(barco)}
-                        title={`Ver detalles de ${barco.nombre}`}
+                        title={`${t("calendario.ver-detalles-de")} ${barco.nombre}`}
                         className="truncate text-left text-xs font-semibold text-white transition hover:text-lux-aqua"
                       >
                         {barco.nombre}
@@ -786,7 +857,7 @@ export default function CalendarPage() {
                         ? "…"
                         : estilo.canal
                           ? estilo.canal.plataforma.slice(0, 9)
-                          : estilo.etiqueta === "Disponible"
+                          : estilo.disponible
                             ? "+"
                             : estilo.etiqueta;
                       return (
@@ -814,10 +885,10 @@ export default function CalendarPage() {
 
           {/* Reservas de canales externos que pisan el día seleccionado */}
           <div data-seccion-tour="externas-dia" className="surface rounded-2xl p-4">
-            <h3 className="mb-2 text-sm font-semibold text-white">Reservas externas del día</h3>
+            <h3 className="mb-2 text-sm font-semibold text-white">{t("calendario.externas-titulo")}</h3>
             {externasDelDia.length === 0 ? (
               <p className="text-xs text-slate-400">
-                Sin reservas de canales externos en esta fecha.
+                {t("calendario.externas-vacio")}
               </p>
             ) : (
               <ul className="space-y-2">
@@ -830,10 +901,10 @@ export default function CalendarPage() {
                       className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs"
                     >
                       <span className="font-semibold text-amber-200">
-                        {externa.plataforma} · {barco?.nombre ?? "Barco no disponible"}
+                        {externa.plataforma} · {barco?.nombre ?? t("calendario.barco-no-disponible")}
                       </span>
                       <span className="text-slate-300">
-                        {externa.cliente_nombre ?? externa.resumen ?? "Reserva de canal externo"}
+                        {externa.cliente_nombre ?? externa.resumen ?? t("calendario.externa-generica")}
                       </span>
                       <span className="text-[11px] text-slate-400">
                         {externa.fecha_inicio} → {externa.fecha_fin}
@@ -855,13 +926,11 @@ export default function CalendarPage() {
         {LEYENDA_ESTADOS.map((item) => (
           <span key={item.texto} className="inline-flex items-center gap-1.5">
             <span className={`h-2.5 w-2.5 rounded-full border ${item.clases}`} />
-            {item.texto}
+            {t(item.texto)}
           </span>
         ))}
         <span className="ml-auto hidden text-[11px] font-normal text-slate-400 sm:inline">
-          {modoConsulta
-            ? "Modo consulta: solo lectura"
-            : "Pulsa una franja para bloquear o liberar"}
+          {modoConsulta ? t("calendario.leyenda-consulta") : t("calendario.leyenda-pista")}
         </span>
       </div>
 
@@ -871,7 +940,7 @@ export default function CalendarPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-lux-navy/60 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
-          aria-label={`Detalles de ${detalleBarco.nombre}`}
+          aria-label={`${t("calendario.detalles-de")} ${detalleBarco.nombre}`}
           onClick={() => setDetalleBarco(null)}
         >
           <div
@@ -884,12 +953,14 @@ export default function CalendarPage() {
                 <h2 className="truncate font-display text-lg font-semibold text-white">
                   {detalleBarco.nombre}
                 </h2>
-                <p className="text-xs text-slate-400">{detalleBarco.capacidad ?? "—"} plazas</p>
+                <p className="text-xs text-slate-400">
+                  {detalleBarco.capacidad ?? "—"} {t("calendario.plazas")}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setDetalleBarco(null)}
-                aria-label="Cerrar detalle"
+                aria-label={t("calendario.cerrar-detalle")}
                 className="rounded-lg border border-white/15 bg-white/5 p-2 text-slate-300 transition hover:bg-white/10"
               >
                 <X size={16} />
@@ -918,10 +989,10 @@ export default function CalendarPage() {
                 className="rounded-xl border border-white/10 bg-white/5 p-3"
               >
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-sky-200/70">
-                  Ficha técnica
+                  {t("calendario.ficha-tecnica")}
                 </p>
                 {filasFicha.length === 0 && fichaDetalle.amenidades.length === 0 ? (
-                  <p className="text-xs text-slate-400">Sin ficha técnica registrada.</p>
+                  <p className="text-xs text-slate-400">{t("calendario.sin-ficha")}</p>
                 ) : (
                   <>
                     {filasFicha.length > 0 && (
@@ -954,7 +1025,7 @@ export default function CalendarPage() {
                 {fichaDetalle.rutas_combustible.length > 0 && (
                   <div className="mt-3">
                     <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-200/70">
-                      Rutas y combustible
+                      {t("calendario.rutas-combustible")}
                     </p>
                     <ul className="space-y-1 text-xs">
                       {fichaDetalle.rutas_combustible.map((ruta) => (
@@ -980,7 +1051,7 @@ export default function CalendarPage() {
                   {fichaDetalle.incluye.length > 0 && (
                     <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3">
                       <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-emerald-600">
-                        Incluye
+                        {t("calendario.incluye")}
                       </p>
                       <ul className="list-inside list-disc space-y-0.5 text-xs text-slate-200">
                         {fichaDetalle.incluye.map((item) => (
@@ -992,7 +1063,7 @@ export default function CalendarPage() {
                   {fichaDetalle.no_incluye.length > 0 && (
                     <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 p-3">
                       <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-rose-600">
-                        No incluye
+                        {t("calendario.no-incluye")}
                       </p>
                       <ul className="list-inside list-disc space-y-0.5 text-xs text-slate-200">
                         {fichaDetalle.no_incluye.map((item) => (
@@ -1010,10 +1081,10 @@ export default function CalendarPage() {
                 className="rounded-xl border border-white/10 bg-white/5 p-3"
               >
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-sky-200/70">
-                  Tarifas del barco
+                  {t("calendario.tarifas-barco")}
                 </p>
                 {tarifasBarco.length === 0 ? (
-                  <p className="text-xs text-slate-400">Sin tarifas registradas.</p>
+                  <p className="text-xs text-slate-400">{t("calendario.sin-tarifas")}</p>
                 ) : (
                   <ul className="space-y-1.5 text-xs">
                     {tarifasBarco.map((tarifa) => (
@@ -1037,7 +1108,7 @@ export default function CalendarPage() {
               {/* CTA: preparar propuesta para este barco en la fecha activa */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-lux-turquoise/30 bg-lux-turquoise/10 p-3">
                 <p className="text-xs text-slate-300">
-                  ¿Listo para cerrar el charter? Prepara una propuesta con este barco para el{" "}
+                  {t("calendario.cta-propuesta-texto")}{" "}
                   <strong className="text-white">{fecha}</strong>.
                 </p>
                 <Link
@@ -1045,7 +1116,7 @@ export default function CalendarPage() {
                   data-seccion-tour="cta-propuesta-barco"
                   className="inline-flex items-center gap-2 rounded-xl border border-lux-turquoise/40 bg-lux-turquoise/15 px-3 py-2 text-xs font-semibold text-white transition hover:bg-lux-turquoise/25"
                 >
-                  Crear propuesta
+                  {t("calendario.crear-propuesta")}
                 </Link>
               </div>
             </div>

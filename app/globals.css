@@ -407,6 +407,40 @@ body {
 .lux-legacy .text-sky-400 {
   color: #1d4ed8;
 }
+/* Tintes claros heredados del tema oscuro (`text-emerald-200`, `text-amber-200`,
+   `text-sky-100/85`, `text-blue-300`, `text-lux-aqua`…) que sobre la tarjeta
+   blanca quedaban casi invisibles. Se llevan a su equivalente oscuro AA. */
+.lux-legacy .text-emerald-200,
+.lux-legacy .text-emerald-100 {
+  color: #047857;
+}
+.lux-legacy .text-amber-200,
+.lux-legacy .text-amber-100 {
+  color: #b45309;
+}
+.lux-legacy .text-rose-200,
+.lux-legacy .text-red-300 {
+  color: #be123c;
+}
+.lux-legacy .text-blue-200,
+.lux-legacy .text-blue-300 {
+  color: #1d4ed8;
+}
+.lux-legacy .text-lux-aqua {
+  color: #0369a1;
+}
+.lux-legacy .text-sky-50,
+.lux-legacy .text-sky-100,
+.lux-legacy .text-sky-100\/80,
+.lux-legacy .text-sky-100\/85 {
+  color: #1e293b;
+}
+.lux-legacy .text-sky-200,
+.lux-legacy .text-sky-200\/60,
+.lux-legacy .text-sky-200\/70,
+.lux-legacy .text-sky-300 {
+  color: #475569;
+}
 
 /* Superficies de cristal oscuro → tarjeta blanca con borde sutil */
 .lux-legacy .bg-white\/5 {
@@ -426,6 +460,13 @@ body {
 }
 .lux-legacy .border-white\/10 {
   border-color: rgba(15, 23, 42, 0.1);
+}
+.lux-legacy .border-white\/15,
+.lux-legacy .border-white\/20 {
+  border-color: rgba(15, 23, 42, 0.16);
+}
+.lux-legacy .hover\:bg-white\/20:hover {
+  background-color: #e2e8f0;
 }
 .lux-legacy .hover\:border-white\/10:hover,
 .lux-legacy .hover\:border-white\/20:hover {

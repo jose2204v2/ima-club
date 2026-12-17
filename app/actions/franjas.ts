@@ -137,6 +137,18 @@ export async function listarFranjasCatalogo(): Promise<ResultadoAccion<FranjaHor
   if (!contexto) return { ok: false, error: 'Sesión no válida.' };
 
   const supabase = await createClient();
+
+  // 0049 · Con tramos de temporada activos (2027: 5 tramos de 5 franjas cada uno)
+  // el catálogo general de 6 franjas queda obsoleto y se deja de mostrar en
+  // Configuración y Tarifas. Sigue siendo el respaldo de
+  // `consultarFranjasDisponibles` cuando la fecha cae fuera de todo tramo.
+  const { count: tramosActivos } = await supabase
+    .from('temporada_tramos')
+    .select('id', { count: 'exact', head: true })
+    .eq('activo', true);
+
+  if ((tramosActivos ?? 0) > 0) return { ok: true, data: [] };
+
   const { data, error } = await supabase
     .from('franjas_horarias')
     .select('id, empresa_id, puerto, nombre, clave, hora_inicio, hora_fin')

@@ -20,7 +20,7 @@ import { obtenerAccesoFichaVip, obtenerAccesoWhatsapp } from "@/app/actions/sesi
 import { digitosWhatsapp } from "@/utils/whatsapp-comercial";
 import { crearTbc, liberarTbc, consultarBarcosDisponibles } from "@/app/actions/disponibilidad";
 import { consultarFranjasDisponibles } from "@/app/actions/franjas";
-import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@/utils/franjas";
+import { FRANJAS_POR_DEFECTO, formatearClaveFranja, ordenarFranjasPorHora, type FranjaHoraria } from "@/utils/franjas";
 
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
@@ -240,18 +240,22 @@ export default function ProposalsPage() {
     let isMounted = true;
     if (!isModalOpen || !selectedBoat) {
       const timer = setTimeout(() => {
-        if (isMounted) setFranjas(FRANJAS_POR_DEFECTO);
+        if (isMounted) setFranjas(ordenarFranjasPorHora(FRANJAS_POR_DEFECTO));
       }, 0);
       return () => { isMounted = false; clearTimeout(timer); };
     }
     const cargarFranjas = async () => {
-      const resultado = await consultarFranjasDisponibles({ barcoId: selectedBoat });
+      // Con la fecha, el servidor resuelve el tramo de temporada vigente
+      // (temporada_tramos 2027): si hay tramo, sus franjas sustituyen al
+      // catálogo general de 6 franjas.
+      const resultado = await consultarFranjasDisponibles({ barcoId: selectedBoat, fecha: date });
       if (!isMounted) return;
-      setFranjas(resultado.ok && resultado.data.length > 0 ? resultado.data : FRANJAS_POR_DEFECTO);
+      const lista = resultado.ok && resultado.data.length > 0 ? resultado.data : FRANJAS_POR_DEFECTO;
+      setFranjas(ordenarFranjasPorHora(lista));
     };
     cargarFranjas();
     return () => { isMounted = false; };
-  }, [isModalOpen, selectedBoat]);
+  }, [isModalOpen, selectedBoat, date]);
 
   useEffect(() => {
     let isMounted = true;
@@ -847,7 +851,7 @@ export default function ProposalsPage() {
                             : "bg-white/5 text-slate-400 border-white/10 hover:border-slate-500"
                           }`}>
                           {horas}<br/>
-                          <span className="opacity-75">{etiqueta ?? franja.puerto ?? "Franja"}</span>
+                          <span className="opacity-75">{etiqueta ?? franja.puerto ?? t("calendario.franja")}</span>
                         </button>
                       );
                     })}

@@ -667,11 +667,22 @@ export default function CanalesPage() {
                         className={
                           reserva.estado === "confirmada"
                             ? "rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700"
-                            : "rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500"
+                            : reserva.estado === "tbc"
+                              ? "rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-violet-700"
+                              : "rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500"
                         }
                       >
-                        {reserva.estado === "confirmada" ? "Bloqueando" : "Cancelada"}
+                        {reserva.estado === "confirmada"
+                          ? "Bloqueando"
+                          : reserva.estado === "tbc"
+                            ? "TBC temporal"
+                            : "Cancelada"}
                       </span>
+                      {reserva.estado === "tbc" && reserva.expira_el && (
+                        <span className="mt-1 block text-[10px] text-slate-500">
+                          vence {new Date(reserva.expira_el).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2 text-slate-500">{reserva.origen === "webhook" ? "Webhook" : "iCal"}</td>
                   </tr>
@@ -683,6 +694,8 @@ export default function CanalesPage() {
         <p className="mt-3 text-[11px] text-slate-500">
           Las reservas confirmadas bloquean las franjas del barco en esas fechas (estado{" "}
           <code className="rounded bg-slate-100 px-1">reservado</code>) y también salen en tu URL iCal y en la API de flota.
+          Los bloqueos <code className="rounded bg-slate-100 px-1">tbc</code> retienen la franja como opción temporal
+          (se ven en ámbar en el calendario) y se liberan solos al vencer o al recibir la confirmación o cancelación.
         </p>
       </section>
 
@@ -733,6 +746,27 @@ export default function CanalesPage() {
               <code className="rounded bg-slate-100 px-1">uid_externo</code> libera las franjas.{" "}
               <code className="rounded bg-slate-100 px-1">clave_franja</code> es opcional: si se omite se bloquean todas las franjas de la empresa.
             </p>
+            <pre className="mt-2 overflow-x-auto rounded-xl bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-100">
+{`curl -X POST "${urlWebhook}" \\
+  -H "Authorization: Bearer $CLAVE" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "uid_externo": "IMA-7781",
+    "barco_id": "${barcos[0]?.id ?? "<uuid-del-barco>"}",
+    "plataforma": "IMA Club",
+    "fecha_inicio": "2026-07-12",
+    "fecha_fin": "2026-07-12",
+    "estado": "tbc",
+    "expira_el": "2026-07-09T18:00:00Z"
+  }'`}
+            </pre>
+            <p className="mt-2 text-[11px] text-slate-500">
+              <code className="rounded bg-slate-100 px-1">&quot;estado&quot;: &quot;tbc&quot;</code> retiene la franja como opción temporal
+              (se ve en ámbar en el calendario). Si se omite <code className="rounded bg-slate-100 px-1">expira_el</code> se suman los minutos TBC de
+              Configuración (4320 min = 72 h por defecto); al vencer se libera sola cada minuto. Reenviar el mismo{" "}
+              <code className="rounded bg-slate-100 px-1">uid_externo</code> con <code className="rounded bg-slate-100 px-1">&quot;estado&quot;: &quot;confirmada&quot;</code>{" "}
+              promueve el TBC a reserva confirmada y con <code className="rounded bg-slate-100 px-1">&quot;estado&quot;: &quot;cancelada&quot;</code> lo libera.
+            </p>
           </div>
           <div>
             <p className="font-bold text-lux-ink">2. Sincronización automática cada 5 minutos</p>
@@ -745,8 +779,9 @@ export default function CanalesPage() {
           <div>
             <p className="font-bold text-lux-ink">3. Códigos de respuesta</p>
             <p className="mt-1">
-              <code className="rounded bg-slate-100 px-1">201</code> reserva creada · <code className="rounded bg-slate-100 px-1">200</code> cancelación ·{" "}
+              <code className="rounded bg-slate-100 px-1">201</code> reserva o TBC creado · <code className="rounded bg-slate-100 px-1">200</code> cancelación ·{" "}
               <code className="rounded bg-slate-100 px-1">401</code> API key no válida · <code className="rounded bg-slate-100 px-1">404</code> barco ajeno ·{" "}
+              <code className="rounded bg-slate-100 px-1">409</code> franja ya ocupada por una reserva real o un TBC de agencia ·{" "}
               <code className="rounded bg-slate-100 px-1">422</code> datos incompletos · <code className="rounded bg-slate-100 px-1">429</code> demasiadas peticiones.
             </p>
           </div>

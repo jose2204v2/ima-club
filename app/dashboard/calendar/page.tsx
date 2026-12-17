@@ -61,6 +61,10 @@ type ExternaDia = {
   cliente_nombre: string | null;
   fecha_inicio: string;
   fecha_fin: string;
+  /** 0050: `tbc` (retención temporal del canal) o `confirmada`. */
+  estado: string | null;
+  /** 0050: vencimiento del TBC del canal. */
+  expira_el: string | null;
 };
 
 type TarifaBarco = {
@@ -232,8 +236,9 @@ export default function CalendarPage() {
         .lte("fecha", hasta),
       supabase
         .from("reservas_externas")
-        .select("id, barco_id, plataforma, resumen, cliente_nombre, fecha_inicio, fecha_fin")
+        .select("id, barco_id, plataforma, resumen, cliente_nombre, fecha_inicio, fecha_fin, estado, expira_el")
         .in("barco_id", ids)
+        .in("estado", ["confirmada", "tbc"])
         .lte("fecha_inicio", hasta)
         .gte("fecha_fin", desde),
     ]);
@@ -245,7 +250,12 @@ export default function CalendarPage() {
 
     setSlots((disponibilidadRes.data ?? []) as SlotFila[]);
 
-    const filasExternas = (externasRes.data ?? []) as ExternaDia[];
+    // 0050: las retenciones TBC del canal se ven en ámbar mientras estén vivas.
+    const ahoraMs = Date.now();
+    const filasExternas = ((externasRes.data ?? []) as ExternaDia[]).filter(
+      (fila) =>
+        fila.estado !== "tbc" || !fila.expira_el || new Date(fila.expira_el).getTime() > ahoraMs,
+    );
     setExternas(filasExternas);
 
     // Plataforma del canal que bloquea cada franja (reservas_externas, 0042).
@@ -494,7 +504,8 @@ export default function CalendarPage() {
     if (canal) {
       return {
         clases: "border-amber-400/50 bg-amber-500/10 text-amber-200",
-        etiqueta: canal.plataforma,
+        // 0050: retención TBC del canal (estado de disponibilidad `tbc`).
+        etiqueta: slot?.estado === "tbc" ? `${canal.plataforma} · TBC` : canal.plataforma,
         disponible: false,
         canal,
         slot,

@@ -4,10 +4,18 @@ import { aplicarReservaExternaWebhook, reservaExternaWebhookSchema } from '@/uti
 import { limitar, obtenerIp } from '@/utils/rate-limit';
 
 /**
- * POST /api/canales/reservas (THE TRIBE Bloque E, 0042).
+ * POST /api/canales/reservas (THE TRIBE Bloque E, 0042; TBC 0050).
  * Webhook autenticado por API key (Bearer o x-api-key) para que Click&Boat,
- * Viator o un tercero notifiquen una reserva o su cancelación sin esperar al
- * feed `.ics`. `estado: "cancelada"` libera las franjas bloqueadas.
+ * Viator, IMA Club o un tercero notifiquen una reserva, una retención temporal
+ * o su cancelación sin esperar al feed `.ics`:
+ * - `estado: "tbc"` bloquea las franjas como TBC con `expira_el` (ISO opcional;
+ *   por defecto `config_armador.minutos_tbc` o 4320 min = 72 h).
+ * - `estado: "confirmada"` promueve el TBC a reserva confirmada (sin expiración).
+ * - `estado: "cancelada"` libera las franjas bloqueadas.
+ * Un TBC vencido se libera solo (job pg_cron `liberar-tbc-externas-cada-minuto`).
+ * Respuestas: 201 alta/confirmación/TBC, 200 cancelación, 400 datos inválidos
+ * (fechas, clave_franja, expira_el en pasado), 409 franja ocupada por una
+ * reserva real o TBC de agencia, 422 esquema, 401 API key, 429 rate limit.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

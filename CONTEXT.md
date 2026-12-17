@@ -3064,6 +3064,47 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
     errores (`GATE_OK`) y `next build` con `EXIT=0` (`BUILD_OK`);
     `scripts/schema-snapshot.txt` anotado (solo cubre `public`, sin cambios de
     columnas → `utils/database.types.ts` no se regenera).
+- **Bloque 0050 — TBC por API de canales para IMA Club y terceros (migración
+  `0050`) — 2026-12-17**:
+  - **Migración `0050_reservas_externas_tbc_expira_el.sql`** (aplicada en BD vía
+    MCP): `reservas_externas.expira_el timestamptz` (nullable), CHECK de
+    `estado` ampliado a `confirmada | cancelada | tbc`, índice parcial
+    `idx_reservas_externas_tbc_expira`, función
+    `public.liberar_tbc_externas_expiradas()` (SECURITY DEFINER: borra las
+    franjas `tbc` de `disponibilidad` del TBC vencido, marca la reserva
+    `cancelada` y deja movimiento en `movimientos_historial`) y job `pg_cron`
+    `liberar-tbc-externas-cada-minuto` (`* * * * *`). Verificado en vivo
+    (columna, CHECK, job y función presentes; la función devuelve 0 con la BD
+    al día). `scripts/schema-snapshot.txt` anotado y
+    `utils/database.types.ts` regenerado (59 tablas, 9 enums, 113 relaciones,
+    16 funciones).
+  - **Webhook `POST /api/canales/reservas`** (`utils/canales-sincronizacion.ts`):
+    `reservaExternaWebhookSchema` acepta `estado: 'tbc' | 'confirmada' |
+    'cancelada'` (por defecto `confirmada`) y `expira_el` ISO opcional; sin
+    `expira_el` se suman `config_armador.minutos_tbc` (4320 = 72 h por defecto)
+    vía `minutosTbcDeEmpresa`. `aplicarBloqueos` escribe `disponibilidad` con
+    `estado = 'tbc'` y `expires_at`, o `reservado` sin expiración al confirmar;
+    `liberarBloqueosDeReserva` limpia antes de reaplicar (TBC → confirmada,
+    cambios de fechas) y `registrarHistorialCanal` anota `reserva`/`cancelacion`
+    en `movimientos_historial`. `expira_el` en pasado → 400; la nueva
+    `buscarChoqueDeFranjas` impide pisar una reserva real (`reservado`) o un
+    TBC de agencia (`tbc` + `agencia_reservada_id`) → 409. iCal e importación
+    manual limpian `expira_el` (`null`).
+  - **Lectura y UI**: `obtenerOcupaciones` (`utils/canales-externos.ts`) suma
+    los TBC de canal como `tipo: 'tbc'`, `estado: 'canal:<plataforma>'` y
+    `expira_el` (alimenta `GET /api/canales/flota` y
+    `GET /api/canales/ical/[token]`, que titula `TBC · <barco>`). El calendario
+    (`app/dashboard/calendar/page.tsx`) consulta `reservas_externas` en
+    `confirmada | tbc`, descarta TBC vencidas y rotula la franja
+    `<plataforma> · TBC` en ámbar. `/dashboard/canales` muestra el estado «TBC
+    temporal» con su vencimiento y la guía del webhook documenta `tbc`,
+    `expira_el`, la promoción y el 409.
+  - **Tutoriales** (`utils/tutoriales-seccion.ts`, ES/EN): pasos `guia-webhook`
+    y `reservas-externas` actualizados con TBC, vencimiento automático y job
+    `liberar-tbc-externas-cada-minuto`.
+  - **Verificación** (2026-12-17): `tsc --noEmit` + `eslint app utils` sin
+    errores ni avisos (`GATE_OK`) y `next build` con `EXIT=0` (`BUILD_OK`);
+    cierre publicado con commit y push.
 
 
 

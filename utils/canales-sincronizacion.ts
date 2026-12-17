@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { Database, Json } from '@/utils/database.types';
 import { descargarIcal, diasCubiertosPorEvento, parsearEventosIcs } from '@/utils/ical-entrante';
+import { TBC_MINUTOS_DEFECTO } from '@/utils/brief-v1';
 
 /**
  * Sincronización ENTRANTE de canales (THE TRIBE Bloque E, 0042).
@@ -13,10 +14,15 @@ import { descargarIcal, diasCubiertosPorEvento, parsearEventosIcs } from '@/util
  *   `webhook`). Cada bloqueo de `disponibilidad` apunta a su fila con
  *   `reserva_externa_id`, así al cancelar se liberan solo esas franjas.
  * - El webhook (`POST /api/canales/reservas`) se autentica con `canales_api_keys`.
+ *   Desde 0050 acepta `estado: 'tbc' | 'confirmada' | 'cancelada'` y
+ *   `expira_el`: un TBC (`reservas_externas.expira_el`, por defecto
+ *   `config_armador.minutos_tbc` o 4320 min) retiene las franjas en
+ *   `disponibilidad` con `estado = 'tbc'` y `expires_at`; confirmar lo promueve
+ *   a `reservado` sin expiración y cancelar (o vencer) lo libera.
  *
- * Los bloqueos externos se guardan con `estado = 'reservado'` y `franja_id`
- * NULL: el índice único `(barco_id, fecha, franja_id)` no choca con las
- * reservas reales, que sí rellenan `franja_id`.
+ * Los bloqueos externos confirmados se guardan con `estado = 'reservado'` y
+ * `franja_id` NULL: el índice único `(barco_id, fecha, franja_id)` no choca con
+ * las reservas reales, que sí rellenan `franja_id`.
  */
 
 type Admin = SupabaseClient<Database>;
@@ -89,22 +95,69 @@ async function clavesDeBloqueo(admin: Admin, empresaId: string): Promise<string[
   return [...(propias.size > 0 ? propias : globales)].sort();
 }
 
+type ChoqueFranja = { fecha: string; clave_franja: string };
+
+const mensajeChoque = (choque: ChoqueFranja) =>
+  `La franja ${choque.fecha} · ${choque.clave_franja} del barco ya está ocupada por una reserva real o un TBC de agencia en THE TRIBE.`;
+
+/**
+ * Busca la primera franja del rango ocupada por una reserva real (`reservado`)
+ * o por un TBC de agencia (`tbc` con `agencia_reservada_id`). Los TBC de canal
+ * y los bloqueos manuales sí se pueden reescribir.
+ */
+async function buscarChoqueDeFranjas(
+  admin: Admin,
+  datos: { barcoId: string; dias: string[]; claves: string[]; reservaExternaId?: string }
+): Promise<{ ok: true; choque: ChoqueFranja | null } | { ok: false; error: string }> {
+  if (datos.dias.length === 0 || datos.claves.length === 0) return { ok: true, choque: null };
+  const { data, error } = await admin
+    .from('disponibilidad')
+    .select('fecha, clave_franja, estado, agencia_reservada_id, reserva_externa_id')
+    .eq('barco_id', datos.barcoId)
+    .in('fecha', datos.dias)
+    .in('clave_franja', datos.claves);
+  if (error) return { ok: false, error: error.message };
+  const fila = (data ?? []).find(
+    (f) =>
+      f.reserva_externa_id !== (datos.reservaExternaId ?? null) &&
+      (f.estado === 'reservado' || (f.estado === 'tbc' && f.agencia_reservada_id !== null))
+  );
+  return { ok: true, choque: fila ? { fecha: fila.fecha, clave_franja: fila.clave_franja } : null };
+}
+
 /** Marca las franjas de un rango de días como ocupadas por una reserva externa. */
 async function aplicarBloqueos(
   admin: Admin,
-  datos: { barcoId: string; reservaExternaId: string; dias: string[]; claves: string[] }
+  datos: {
+    barcoId: string;
+    reservaExternaId: string;
+    dias: string[];
+    claves: string[];
+    /** `tbc` (0050): retención temporal con `expires_at`; `reservado`: confirmada. */
+    estadoBloqueo?: 'reservado' | 'tbc';
+    expiresAt?: string | null;
+  }
 ): Promise<{ ok: true; filas: number } | { ok: false; error: string }> {
   if (datos.claves.length === 0) {
     return { ok: false, error: 'La empresa no tiene franjas horarias configuradas para bloquear.' };
   }
+  const choque = await buscarChoqueDeFranjas(admin, {
+    barcoId: datos.barcoId,
+    dias: datos.dias,
+    claves: datos.claves,
+    reservaExternaId: datos.reservaExternaId,
+  });
+  if (!choque.ok) return choque;
+  if (choque.choque) return { ok: false, error: mensajeChoque(choque.choque) };
+  const estadoBloqueo = datos.estadoBloqueo ?? 'reservado';
   const filas = datos.dias.flatMap((fecha) =>
     datos.claves.map((clave_franja) => ({
       barco_id: datos.barcoId,
       fecha,
       clave_franja,
-      estado: 'reservado' as const,
+      estado: estadoBloqueo,
       reserva_externa_id: datos.reservaExternaId,
-      expires_at: null,
+      expires_at: estadoBloqueo === 'tbc' ? (datos.expiresAt ?? null) : null,
       agencia_reservada_id: null,
     }))
   );
@@ -172,6 +225,7 @@ async function sincronizarUnFeed(admin: Admin, feed: FeedEntrante): Promise<Resu
           estado: cancelada ? 'cancelada' : 'confirmada',
           origen: 'ical',
           datos_origen: { ...evento } as unknown as Json,
+          expira_el: null,
           updated_at: sello,
         },
         { onConflict: 'barco_id,plataforma,uid_externo' }
@@ -332,7 +386,15 @@ export const reservaExternaWebhookSchema = z.object({
   clave_franja: z.string().trim().min(1).max(120).optional(),
   importe: z.coerce.number().min(0, 'importe no puede ser negativo').max(999_999).optional(),
   moneda: z.string().trim().length(3, 'moneda debe ser un código de 3 letras').optional(),
-  estado: z.enum(['confirmada', 'cancelada']).optional(),
+  /** 0050: `tbc` retiene la franja temporalmente; `confirmada` la bloquea; `cancelada` la libera. */
+  estado: z.enum(['tbc', 'confirmada', 'cancelada']).optional(),
+  /** 0050: vencimiento del TBC en ISO 8601 (por defecto, `config_armador.minutos_tbc`). */
+  expira_el: z
+    .string()
+    .trim()
+    .min(1, 'expira_el no puede estar vacío')
+    .refine((valor) => !Number.isNaN(Date.parse(valor)), 'expira_el debe ser una fecha ISO 8601')
+    .optional(),
 });
 export type ReservaExternaWebhookInput = z.infer<typeof reservaExternaWebhookSchema>;
 
@@ -341,11 +403,13 @@ export type ReservaExternaAplicada = {
   barco_id: string;
   plataforma: string;
   uid_externo: string;
-  estado: 'confirmada' | 'cancelada';
+  estado: 'tbc' | 'confirmada' | 'cancelada';
   fecha_inicio: string;
   fecha_fin: string;
   franjas: string[];
   bloqueos: number;
+  /** 0050: vencimiento del TBC; `null` en confirmadas y canceladas. */
+  expira_el: string | null;
 };
 
 export type ResultadoWebhook =
@@ -353,8 +417,9 @@ export type ResultadoWebhook =
   | { ok: false; error: string; estadoHttp: number };
 
 /**
- * Alta o cancelación de una reserva externa desde el webhook del canal:
- * guarda `reservas_externas` y bloquea (o libera) la disponibilidad del barco.
+ * Alta, confirmación, retención TBC o cancelación de una reserva externa desde
+ * el webhook del canal: guarda `reservas_externas`, bloquea (o libera) la
+ * disponibilidad del barco y deja el evento en `movimientos_historial`.
  */
 export async function aplicarReservaExternaWebhook(
   admin: Admin,
@@ -363,7 +428,7 @@ export async function aplicarReservaExternaWebhook(
 ): Promise<ResultadoWebhook> {
   const { data: barco } = await admin
     .from('barcos')
-    .select('id, empresa_id')
+    .select('id, empresa_id, nombre')
     .eq('id', entrada.barco_id)
     .maybeSingle();
   if (!barco || barco.empresa_id !== empresaId) {
@@ -384,6 +449,28 @@ export async function aplicarReservaExternaWebhook(
   const estado = entrada.estado ?? 'confirmada';
   const plataforma = entrada.plataforma?.trim() || 'Canal externo';
   const sello = new Date().toISOString();
+
+  // 0050: retención TBC. Vale `expira_el` si llega; si no, se suma
+  // `config_armador.minutos_tbc` (4320 min = 72 h por defecto, Brief v1.0).
+  let expiraEl: string | null = null;
+  if (estado === 'tbc') {
+    if (entrada.expira_el) {
+      expiraEl = new Date(entrada.expira_el).toISOString();
+    } else {
+      const minutos = await minutosTbcDeEmpresa(admin, empresaId);
+      expiraEl = new Date(Date.now() + minutos * 60_000).toISOString();
+    }
+    if (new Date(expiraEl).getTime() <= Date.now()) {
+      return { ok: false, error: 'expira_el debe ser una fecha futura cuando estado es tbc.', estadoHttp: 400 };
+    }
+  }
+
+  // 0050: no se pisa una reserva real ni un TBC de agencia; se responde 409.
+  if (estado !== 'cancelada') {
+    const choque = await buscarChoqueDeFranjas(admin, { barcoId: barco.id, dias, claves });
+    if (!choque.ok) return { ok: false, error: choque.error, estadoHttp: 500 };
+    if (choque.choque) return { ok: false, error: mensajeChoque(choque.choque), estadoHttp: 409 };
+  }
 
   const { data: fila, error } = await admin
     .from('reservas_externas')
@@ -407,6 +494,7 @@ export async function aplicarReservaExternaWebhook(
         estado,
         origen: 'webhook',
         datos_origen: entrada as unknown as Json,
+        expira_el: expiraEl,
         updated_at: sello,
       },
       { onConflict: 'barco_id,plataforma,uid_externo' }
@@ -426,16 +514,85 @@ export async function aplicarReservaExternaWebhook(
     fecha_inicio: dias[0],
     fecha_fin: dias[dias.length - 1],
     franjas: claves,
+    expira_el: expiraEl,
   };
+  const rango = dias[0] === dias[dias.length - 1] ? dias[0] : `${dias[0]} → ${dias[dias.length - 1]}`;
 
   if (estado === 'cancelada') {
     await liberarBloqueosDeReserva(admin, fila.id);
+    await registrarHistorialCanal(admin, {
+      empresaId,
+      categoria: 'cancelacion',
+      titulo: `Reserva de canal cancelada · ${plataforma}`,
+      detalle: `Barco ${barco.nombre} · ${rango} · uid ${entrada.uid_externo} · franjas liberadas.`,
+      actor: plataforma,
+    });
     return { ok: true, data: { ...base, bloqueos: 0 } };
   }
 
-  const bloqueo = await aplicarBloqueos(admin, { barcoId: barco.id, reservaExternaId: fila.id, dias, claves });
+  // Se recrean las franjas de la reserva: limpia retenciones previas y permite
+  // pasar de TBC a confirmada (o corregir fechas) sin dejar bloqueos huérfanos.
+  await liberarBloqueosDeReserva(admin, fila.id);
+  const bloqueo = await aplicarBloqueos(admin, {
+    barcoId: barco.id,
+    reservaExternaId: fila.id,
+    dias,
+    claves,
+    estadoBloqueo: estado === 'tbc' ? 'tbc' : 'reservado',
+    expiresAt: expiraEl,
+  });
   if (!bloqueo.ok) return { ok: false, error: bloqueo.error, estadoHttp: 400 };
+
+  await registrarHistorialCanal(admin, {
+    empresaId,
+    categoria: 'reserva',
+    titulo:
+      estado === 'tbc'
+        ? `Bloqueo TBC de canal · ${plataforma}`
+        : `Reserva de canal confirmada · ${plataforma}`,
+    detalle:
+      estado === 'tbc'
+        ? `Barco ${barco.nombre} · ${rango} · uid ${entrada.uid_externo} · retención hasta ${expiraEl} (${bloqueo.filas} franja(s)).`
+        : `Barco ${barco.nombre} · ${rango} · uid ${entrada.uid_externo} · ${bloqueo.filas} franja(s) bloqueada(s).`,
+    actor: plataforma,
+  });
+
   return { ok: true, data: { ...base, bloqueos: bloqueo.filas } };
+}
+
+/** Minutos de TBC configurados por el armador (cae a 4320 = 72 h del Brief v1.0). */
+async function minutosTbcDeEmpresa(admin: Admin, empresaId: string): Promise<number> {
+  const { data } = await admin
+    .from('config_armador')
+    .select('minutos_tbc')
+    .eq('empresa_id', empresaId)
+    .maybeSingle();
+  const minutos = Number(data?.minutos_tbc ?? 0);
+  return Number.isFinite(minutos) && minutos > 0 ? Math.trunc(minutos) : TBC_MINUTOS_DEFECTO;
+}
+
+/** Movimiento de historial del canal (auxiliar: nunca tumba la reserva externa). */
+async function registrarHistorialCanal(
+  admin: Admin,
+  datos: {
+    empresaId: string;
+    categoria: 'reserva' | 'cancelacion';
+    titulo: string;
+    detalle: string;
+    actor: string;
+  }
+): Promise<void> {
+  try {
+    await admin.from('movimientos_historial').insert({
+      armador_id: datos.empresaId,
+      categoria: datos.categoria,
+      titulo: datos.titulo.slice(0, 200),
+      detalle: datos.detalle.slice(0, 800),
+      actor_nombre: datos.actor.slice(0, 120),
+    });
+  } catch {
+    // El historial es auxiliar: nunca debe tumbar la reserva externa.
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -505,6 +662,7 @@ export async function importarIcsManual(
           estado: cancelada ? 'cancelada' : 'confirmada',
           origen: 'ical',
           datos_origen: { ...evento } as unknown as Json,
+          expira_el: null,
           updated_at: sello,
         },
         { onConflict: 'barco_id,plataforma,uid_externo' }

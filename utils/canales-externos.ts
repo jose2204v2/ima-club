@@ -22,6 +22,8 @@ export type OcupacionCanales = {
   hora_inicio: string | null;
   hora_fin: string | null;
   estado: string;
+  /** 0050: vencimiento de una retención TBC; `null` en reservas y bloqueos. */
+  expira_el?: string | null;
 };
 
 export function hashClaveApi(clave: string): string {
@@ -72,6 +74,9 @@ function hoyISO(): string {
  * Ocupaciones en tiempo real por barco: reservas confirmadas/en curso y
  * bloqueos de disponibilidad `tbc` (vigentes) o `bloqueado`, desde hoy.
  * Las horas salen de `franjas_horarias` (empresa activa manda sobre globales).
+ * Desde 0050 los TBC recibidos por webhook (`reservas_externas.estado = 'tbc'`)
+ * salen como `tipo: 'tbc'` con `estado: 'canal:<plataforma>'`, igual que en el
+ * feed `.ics` y en `GET /api/canales/flota`.
  */
 export async function obtenerOcupaciones(
   admin: Admin,
@@ -103,7 +108,7 @@ export async function obtenerOcupaciones(
       .limit(1000),
     admin
       .from('disponibilidad')
-      .select('id, barco_id, fecha, clave_franja, estado, expires_at')
+      .select('id, barco_id, fecha, clave_franja, estado, expires_at, reserva_externa_id')
       .in('barco_id', barcoIds)
       .in('estado', ['tbc', 'bloqueado'])
       .gte('fecha', desde)
@@ -111,9 +116,11 @@ export async function obtenerOcupaciones(
       .limit(1000),
     admin
       .from('reservas_externas')
-      .select('id, barco_id, plataforma, fecha_inicio, fecha_fin, hora_inicio, hora_fin, clave_franja')
+      .select(
+        'id, barco_id, plataforma, fecha_inicio, fecha_fin, hora_inicio, hora_fin, clave_franja, estado, expira_el'
+      )
       .in('barco_id', barcoIds)
-      .eq('estado', 'confirmada')
+      .in('estado', ['confirmada', 'tbc'])
       .gte('fecha_fin', desde)
       .order('fecha_inicio', { ascending: true })
       .limit(1000),
@@ -144,39 +151,55 @@ export async function obtenerOcupaciones(
     });
   }
 
+  // 0050: plataforma de cada reserva externa para etiquetar sus bloqueos TBC.
+  const externaPorId = new Map<string, { plataforma: string }>();
+  for (const r of externas ?? []) externaPorId.set(r.id, { plataforma: r.plataforma });
+
   const ahora = Date.now();
+  const tbcExternosConBloqueo = new Set<string>();
   for (const d of disponibilidades ?? []) {
+    const esTbc = d.estado === 'tbc';
     const vigente =
       d.estado === 'bloqueado' ||
-      (d.estado === 'tbc' && (!d.expires_at || new Date(d.expires_at).getTime() > ahora));
+      (esTbc && (!d.expires_at || new Date(d.expires_at).getTime() > ahora));
     if (!vigente) continue;
+    const externa = d.reserva_externa_id ? externaPorId.get(d.reserva_externa_id) : undefined;
+    if (esTbc && d.reserva_externa_id && externa) tbcExternosConBloqueo.add(d.reserva_externa_id);
     const horas = horasDe(d.clave_franja);
     anadir(d.barco_id, {
-      tipo: d.estado === 'tbc' ? 'tbc' : 'bloqueo',
+      tipo: esTbc ? 'tbc' : 'bloqueo',
       id: d.id,
       fecha: d.fecha,
       clave_franja: d.clave_franja,
       hora_inicio: horas.inicio || null,
       hora_fin: horas.fin || null,
-      estado: String(d.estado),
+      estado: externa ? `canal:${externa.plataforma}` : String(d.estado),
+      expira_el: esTbc ? d.expires_at : null,
     });
   }
 
-  // Reservas entrantes de canales externos (0042): una ocupacion por dia.
+  // Reservas entrantes de canales externos (0042): una ocupacion por dia. Los
+  // TBC (0050) ya salen por `disponibilidad`; aquí solo si no tienen bloqueo.
   for (const r of externas ?? []) {
+    const esTbc = r.estado === 'tbc';
+    if (esTbc) {
+      if (tbcExternosConBloqueo.has(r.id)) continue;
+      if (r.expira_el && new Date(r.expira_el).getTime() <= ahora) continue;
+    }
     const horas = r.clave_franja ? horasDe(r.clave_franja) : { inicio: '', fin: '' };
     const inicio = r.hora_inicio ? r.hora_inicio.slice(0, 5) : horas.inicio || null;
     const fin = r.hora_fin ? r.hora_fin.slice(0, 5) : horas.fin || null;
     for (const fecha of diasDelRango(r.fecha_inicio, r.fecha_fin, 90)) {
       if (fecha < desde) continue;
       anadir(r.barco_id, {
-        tipo: 'reserva',
+        tipo: esTbc ? 'tbc' : 'reserva',
         id: `${r.id}#${fecha}`,
         fecha,
         clave_franja: r.clave_franja ?? '',
         hora_inicio: inicio,
         hora_fin: fin,
         estado: `canal:${r.plataforma}`,
+        expira_el: esTbc ? r.expira_el : null,
       });
     }
   }

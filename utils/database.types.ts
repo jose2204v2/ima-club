@@ -2590,6 +2590,7 @@ export type Database = {
           datos_origen: Json
           created_at: string
           updated_at: string
+          expira_el: string | null
         }
         Insert: {
           id?: string
@@ -2613,6 +2614,7 @@ export type Database = {
           datos_origen?: Json
           created_at?: string
           updated_at?: string
+          expira_el?: string | null
         }
         Update: {
           id?: string
@@ -2636,6 +2638,7 @@ export type Database = {
           datos_origen?: Json
           created_at?: string
           updated_at?: string
+          expira_el?: string | null
         }
         Relationships: [
           {
@@ -3364,6 +3367,10 @@ export type Database = {
         Returns: boolean
       }
       liberar_tbc_expirados: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      liberar_tbc_externas_expiradas: {
         Args: Record<PropertyKey, never>
         Returns: number
       }

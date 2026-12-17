@@ -1,0 +1,6 @@
+Bloque 0050 completado: bloqueo temporal TBC por API de canales (IMA Club y terceros)
+
+- reservas_externas admite estado tbc + expira_el con liberacion automatica (pg_cron cada minuto)
+- POST /api/canales/reservas acepta tbc/confirmada/cancelada, expira_el y devuelve 409 en choques
+- Calendario, dashboard de canales, API de flota e iCal muestran los TBC temporales y su vencimiento
+- Tutoriales de canales actualizados (ES/EN)

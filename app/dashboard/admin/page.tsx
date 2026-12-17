@@ -44,7 +44,7 @@ export default async function AdminPage() {
       admin
         .from('config_plataforma')
         .select(
-          'tasa_reserva, pct_comision_extras, quien_asume_stripe, tipo_tasa_reserva, pct_tasa_reserva, exigir_stripe_agencia, razon_social, nif_cif, domicilio_fiscal, email_legal, texto_aviso_legal, texto_privacidad, texto_cookies, texto_condiciones_plataforma'
+          'tasa_reserva, pct_comision_extras, quien_asume_stripe, tipo_tasa_reserva, pct_tasa_reserva, exigir_stripe_agencia, stripe_cobro_directo, razon_social, nif_cif, domicilio_fiscal, email_legal, texto_aviso_legal, texto_privacidad, texto_cookies, texto_condiciones_plataforma'
         )
         .limit(1)
         .maybeSingle(),
@@ -123,6 +123,8 @@ export default async function AdminPage() {
     tipoTasaReserva: configRes.data?.tipo_tasa_reserva ?? 'fijo',
     pctTasaReserva: Number(configRes.data?.pct_tasa_reserva ?? 0),
     exigirStripeAgencia: Boolean(configRes.data?.exigir_stripe_agencia ?? false),
+    // Migración 0043: cobro en la cuenta maestra de la plataforma (sin Connect).
+    stripeCobroDirecto: Boolean(configRes.data?.stripe_cobro_directo ?? false),
     // Fase 15: identidad fiscal y textos legales (LSSI-CE art. 10 / RGPD).
     razonSocial: configRes.data?.razon_social ?? '',
     nifCif: configRes.data?.nif_cif ?? '',

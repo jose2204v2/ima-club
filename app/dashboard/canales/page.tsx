@@ -467,8 +467,9 @@ export default function CanalesPage() {
       </section>
 
       <section data-seccion-tour="feed-entrante-form" className="card-luxury rounded-2xl p-4 md:p-5">
-        <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+        <p className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
           <CalendarDays size={13} className="text-lux-sea" /> Calendarios entrantes (.ics) de Click&Boat / Viator
+          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">Auto cada 5 min</span>
         </p>
         <form onSubmit={agregarFeed} className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <label>
@@ -547,7 +548,8 @@ export default function CanalesPage() {
         </form>
         <p className="mt-2 text-[11px] text-slate-500">
           Solo se aceptan URLs <code className="rounded bg-slate-100 px-1">https</code> públicas. Cada evento del calendario bloquea las franjas del barco en la tabla de
-          disponibilidad y desaparece cuando el canal lo elimina del .ics.
+          disponibilidad y desaparece cuando el canal lo elimina del .ics. <strong className="text-slate-600">Sincronización automática cada 5 minutos</strong> en
+          segundo plano: el cron de la plataforma relee todos los calendarios activos y, si quieres forzarla, pulsa «Sincronizar todos ahora».
         </p>
       </section>
 
@@ -717,10 +719,11 @@ export default function CanalesPage() {
             </p>
           </div>
           <div>
-            <p className="font-bold text-lux-ink">2. Sincronización periódica de los .ics</p>
+            <p className="font-bold text-lux-ink">2. Sincronización automática cada 5 minutos</p>
             <p className="mt-1">
-              Programa un cron cada 15-30 minutos que llame a <code className="rounded bg-slate-100 px-1">POST {urlSincronizar}</code> con la misma API key. Descarga todos los
-              calendarios activos, actualiza las reservas externas y devuelve el resumen en JSON.
+              La plataforma ya ejecuta un cron interno cada 5 minutos que descarga tus calendarios activos, actualiza las reservas externas y libera lo cancelado: no tienes que
+              programar nada. Si además quieres lanzarla desde fuera, llama a <code className="rounded bg-slate-100 px-1">POST {urlSincronizar}</code> con la misma API key
+              (descarga todos los calendarios activos y devuelve el resumen en JSON).
             </p>
           </div>
           <div>

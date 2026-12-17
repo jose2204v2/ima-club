@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type Stripe from 'stripe';
 import { createAdminClient } from '@/utils/supabase-admin';
-import { getStripe } from '@/utils/stripe';
+import { CUENTA_PLATAFORMA, esCuentaPlataforma, getStripe } from '@/utils/stripe';
 import { finalizarReservaSiPagada } from '@/utils/stripe-pagos';
 import { limitar, obtenerIp } from '@/utils/rate-limit';
 import { versionTerminos } from '@/utils/terminos';
@@ -54,7 +54,10 @@ const bodySchema = z.object({
     .array(
       z.object({
         paymentIntentId: z.string().regex(/^pi_[A-Za-z0-9]+$/, 'PaymentIntent inválido'),
-        stripeAccount: z.string().regex(/^acct_[A-Za-z0-9]+$/, 'Cuenta conectada inválida'),
+        // Cuenta Connect (`acct_…`) o la marca del modo cobro directo (0043).
+        stripeAccount: z
+          .string()
+          .regex(new RegExp(`^(acct_[A-Za-z0-9]+|${CUENTA_PLATAFORMA})$`), 'Cuenta de cobro inválida'),
       })
     )
     .max(10)
@@ -137,7 +140,9 @@ async function reembolsarCobros(stripe: Stripe, cobros: Cobro[]) {
     try {
       await stripe.refunds.create(
         { payment_intent: cobro.pi.id },
-        { stripeAccount: cobro.grupo.cuenta, idempotencyKey: `reembolso-${cobro.pi.id}` }
+        esCuentaPlataforma(cobro.grupo.cuenta)
+          ? { idempotencyKey: `reembolso-${cobro.pi.id}` }
+          : { stripeAccount: cobro.grupo.cuenta, idempotencyKey: `reembolso-${cobro.pi.id}` }
       );
     } catch {
       // Si el reembolso falla queda para revisión manual; se deja rastro en `pagos`.
@@ -179,16 +184,20 @@ async function registrarIntentos(
 /**
  * Construye el array `p_pagos` (una entrada por línea) a partir de los cargos
  * realizados. La tasa de plataforma viaja como `application_fee` dentro del
- * cargo primario (v3 §6.2) y se registra en su propia línea.
+ * cargo primario (v3 §6.2) y se registra en su propia línea. En modo cobro
+ * directo (0043) no existe `application_fee`: el importe entra íntegro en la
+ * cuenta maestra y la tasa se registra con `application_fee = null`.
  */
 function construirPagos(
   cobros: Cobro[],
   lineasCobrables: LineaDesglose[],
   lineasTasa: LineaDesglose[],
-  tasaTotal: number
+  tasaTotal: number,
+  cobroDirecto: boolean
 ): PagoPropuesta[] {
   const pagos: PagoPropuesta[] = [];
   const primario = cobros.find((cobro) => cobro.grupo.esPrimario) ?? cobros[0];
+  const tasaRetenida = cobroDirecto ? 0 : tasaTotal;
 
   for (const cobro of cobros) {
     const tipoPrimario = cobro.grupo.tipos.includes('barco') ? 'barco' : cobro.grupo.tipos[0];
@@ -203,7 +212,7 @@ function construirPagos(
         tipo,
         amount: linea.importe,
         stripe_payment_intent_id: cobro.pi.id,
-        application_fee: esPrimaria && tasaTotal > 0 ? tasaTotal : null,
+        application_fee: esPrimaria && tasaRetenida > 0 ? tasaRetenida : null,
         comision_stripe: esPrimaria ? cobro.comisionStripe : null,
         stripe_ids: {
           account: cobro.grupo.cuenta,
@@ -220,12 +229,12 @@ function construirPagos(
       tipo: linea.tipo,
       amount: linea.importe,
       stripe_payment_intent_id: primario.pi.id,
-      application_fee: tasaTotal > 0 ? tasaTotal : null,
+      application_fee: tasaRetenida > 0 ? tasaRetenida : null,
       comision_stripe: null,
       stripe_ids: {
         account: primario.grupo.cuenta,
         payment_intent: primario.pi.id,
-        nota: 'application_fee',
+        nota: cobroDirecto ? 'cobro_directo' : 'application_fee',
       },
     });
   }
@@ -253,7 +262,7 @@ async function recuperarCobrosAutenticados(
     const pi = await stripe.paymentIntents.retrieve(
       intento.paymentIntentId,
       { expand: ['latest_charge.balance_transaction'] },
-      { stripeAccount: intento.stripeAccount }
+      esCuentaPlataforma(intento.stripeAccount) ? {} : { stripeAccount: intento.stripeAccount }
     );
 
     if (pi.metadata?.propuesta_id !== propuestaId) {
@@ -337,6 +346,17 @@ export async function POST(req: Request) {
     }
 
     const admin = createAdminClient();
+
+    // Modo de cobro vigente (0043): `stripe_cobro_directo = true` cobra en la
+    // cuenta maestra de la plataforma (sin Connect ni application fee). Se lee
+    // en cada cobro para que el cambio en /dashboard/admin surta efecto al
+    // instante, sin desplegar.
+    const { data: configCobro } = await admin
+      .from('config_plataforma')
+      .select('stripe_cobro_directo')
+      .eq('id', 1)
+      .maybeSingle();
+    const cobroDirecto = configCobro?.stripe_cobro_directo === true;
 
     let stripe: Stripe;
     try {
@@ -457,7 +477,7 @@ export async function POST(req: Request) {
       return errorJson('Hay líneas sin empresa cobradora.', 422);
     }
 
-    // ---- 3. Una cuenta Connect por empresa cobradora ------------------------
+    // ---- 3. Cobro: Connect por empresa o cuenta maestra (modo directo) ------
     const empresaIds = Array.from(
       new Set(
         lineasCobrables
@@ -466,46 +486,65 @@ export async function POST(req: Request) {
       )
     );
 
-    const { data: empresas } = await admin
-      .from('empresas')
-      .select('id, nombre, stripe_account_id')
-      .in('id', empresaIds);
-
     const grupos: Grupo[] = [];
 
-    for (const empresaId of empresaIds) {
-      const empresa = empresas?.find((candidata) => candidata.id === empresaId);
-
-      if (!empresa) {
-        return errorJson('Falta una empresa cobradora en el sistema.', 422);
-      }
-      if (!empresa.stripe_account_id) {
-        return errorJson(
-          `La empresa ${empresa.nombre} aún no tiene Stripe Connect configurado.`,
-          409
-        );
-      }
-
-      const account = await stripe.accounts.retrieve(empresa.stripe_account_id);
-      if (!account.charges_enabled) {
-        return errorJson(
-          `La cuenta de Stripe de ${empresa.nombre} no admite cobros todavía.`,
-          409
-        );
-      }
-
-      const lineasGrupo = lineasCobrables.filter(
-        (linea) => linea.empresa_cobradora_id === empresaId
-      );
+    if (cobroDirecto) {
+      // Modo «cobro directo» (0043): un único PaymentIntent en la cuenta
+      // maestra de la plataforma, con todo el desglose dentro. No se usa
+      // Stripe Connect: ni `stripeAccount`, ni `transfer_data`, ni
+      // `application_fee_amount`. La empresa cobradora de las líneas se
+      // conserva en `metadata.empresa_cobradora_id` (la del barco si existe).
+      const primaria =
+        lineasCobrables.find((linea) => linea.tipo === 'barco') ?? lineasCobrables[0];
 
       grupos.push({
-        cuenta: empresa.stripe_account_id,
-        empresaId,
-        empresaNombre: empresa.nombre,
-        tipos: lineasGrupo.map((linea) => linea.tipo),
-        importe: redondear(lineasGrupo.reduce((total, linea) => total + linea.importe, 0)),
-        esPrimario: lineasGrupo.some((linea) => linea.tipo === 'barco'),
+        cuenta: CUENTA_PLATAFORMA,
+        empresaId: primaria.empresa_cobradora_id ?? empresaIds[0],
+        empresaNombre: primaria.empresa_nombre,
+        tipos: lineasCobrables.map((linea) => linea.tipo),
+        importe: redondear(lineasCobrables.reduce((total, linea) => total + linea.importe, 0)),
+        esPrimario: true,
       });
+    } else {
+      const { data: empresas } = await admin
+        .from('empresas')
+        .select('id, nombre, stripe_account_id')
+        .in('id', empresaIds);
+
+      for (const empresaId of empresaIds) {
+        const empresa = empresas?.find((candidata) => candidata.id === empresaId);
+
+        if (!empresa) {
+          return errorJson('Falta una empresa cobradora en el sistema.', 422);
+        }
+        if (!empresa.stripe_account_id) {
+          return errorJson(
+            `La empresa ${empresa.nombre} aún no tiene Stripe Connect configurado.`,
+            409
+          );
+        }
+
+        const account = await stripe.accounts.retrieve(empresa.stripe_account_id);
+        if (!account.charges_enabled) {
+          return errorJson(
+            `La cuenta de Stripe de ${empresa.nombre} no admite cobros todavía.`,
+            409
+          );
+        }
+
+        const lineasGrupo = lineasCobrables.filter(
+          (linea) => linea.empresa_cobradora_id === empresaId
+        );
+
+        grupos.push({
+          cuenta: empresa.stripe_account_id,
+          empresaId,
+          empresaNombre: empresa.nombre,
+          tipos: lineasGrupo.map((linea) => linea.tipo),
+          importe: redondear(lineasGrupo.reduce((total, linea) => total + linea.importe, 0)),
+          esPrimario: lineasGrupo.some((linea) => linea.tipo === 'barco'),
+        });
+      }
     }
 
     if (grupos.length === 0) {
@@ -569,32 +608,45 @@ export async function POST(req: Request) {
         cobros.push(...autenticados);
       } else {
         for (const grupo of grupos) {
-          // Clonar el PaymentMethod del cliente en la cuenta conectada.
-          const clone = await stripe.paymentMethods.create(
-            { payment_method: paymentMethodId },
-            { stripeAccount: grupo.cuenta }
-          );
+          // En Connect la tarjeta se clona en la cuenta de la empresa cobradora;
+          // en modo cobro directo ya vive en la cuenta maestra (SetupIntent).
+          const cloneId = cobroDirecto
+            ? paymentMethodId
+            : (
+                await stripe.paymentMethods.create(
+                  { payment_method: paymentMethodId },
+                  { stripeAccount: grupo.cuenta }
+                )
+              ).id;
 
-          const fee = grupo.esPrimario && tasaTotal > 0 ? Math.round(tasaTotal * 100) : undefined;
+          const fee =
+            !cobroDirecto && grupo.esPrimario && tasaTotal > 0
+              ? Math.round(tasaTotal * 100)
+              : undefined;
 
           const pi = await stripe.paymentIntents.create(
             {
               amount: Math.round(grupo.importe * 100),
               currency: 'eur',
-              payment_method: clone.id,
+              payment_method: cloneId,
               confirm: true,
               // Métodos automáticos (tarjeta incluida) con confirmación en el
               // cliente: así el banco puede pedir 3D Secure (`requires_action`)
               // y el navegador completar `handleNextAction`.
               automatic_payment_methods: { enabled: true },
+              // Modo cobro directo (0043): sin application_fee_amount ni
+              // transfer_data; el importe íntegro entra en la cuenta maestra.
               application_fee_amount: fee,
               metadata: {
                 propuesta_id: propuestaId,
                 empresa_cobradora_id: grupo.empresaId,
+                ...(cobroDirecto ? { modo_cobro: 'directo' } : {}),
               },
               expand: ['latest_charge.balance_transaction'],
             },
-            { stripeAccount: grupo.cuenta, idempotencyKey: `cobro-${intentoId}-${grupo.empresaId}` }
+            cobroDirecto
+              ? { idempotencyKey: `cobro-${intentoId}-${grupo.empresaId}` }
+              : { stripeAccount: grupo.cuenta, idempotencyKey: `cobro-${intentoId}-${grupo.empresaId}` }
           );
 
           // El banco exige autenticación: esta línea aún no está cobrada. Se
@@ -634,7 +686,7 @@ export async function POST(req: Request) {
           cobros.push({
             grupo,
             pi,
-            cloneId: clone.id,
+            cloneId,
             comisionStripe: balance ? redondear(balance.fee / 100) : null,
             chargeId: charge?.id ?? null,
           });
@@ -708,7 +760,7 @@ export async function POST(req: Request) {
     }
 
     // ---- 5. Confirmación atómica SOLO con todos los cargos cobrados ---------
-    const pagos = construirPagos(cobros, lineasCobrables, lineasTasa, tasaTotal);
+    const pagos = construirPagos(cobros, lineasCobrables, lineasTasa, tasaTotal, cobroDirecto);
 
     const { data: confirmacion, error: confirmacionError } = await admin.rpc(
       'confirmar_pago_propuesta',

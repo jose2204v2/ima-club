@@ -385,6 +385,41 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       (2026-12-16): `tsc --noEmit` + `eslint app utils` sin errores ni avisos
       (`GATE_OK`) y `next build` con `EXIT=0` (`BUILD_OK`). Detalle en §6.2.
 
+- [x] **THE TRIBE — Cobro directo en cuenta maestra, cron de canales cada
+      5 minutos y horarios de temporada 2027 editables (`0043`)** —
+      **completada** (2026-12-16): migración
+      `0043_stripe_directo_cron_canales_y_horarios_2027.sql` aplicada en BD
+      (54 tablas públicas). Añade `config_plataforma.stripe_cobro_directo`
+      (interruptor global del modo de cobro), las tablas `temporada_tramos` y
+      `temporada_tramos_franjas` (lectura para `authenticated`, escritura solo
+      `private.es_admin_plataforma()`) sembradas con la **temporada 2027**
+      (5 tramos: 20 abr→15 may, 16 may→10 ago, 11→31 ago, 1→19 sep,
+      20 sep→31 oct; 25 franjas `half`/`full` con notas `sunset`/`varía`) y el
+      job de `pg_cron` `canales-sincronizar-cada-5m` (jobid 3) que llama cada
+      5 minutos a `/api/canales/sincronizar` con el secreto del vault
+      `cron_secret`. Código: modo directo en `utils/stripe.ts` y
+      `/api/stripe/cobrar` (los cargos con tarjeta van a la cuenta plataforma y
+      el webhook concilia igual, sin depender de `event.account`), toggle
+      «Cobro directo en cuenta maestra» en `/dashboard/admin` (ancla
+      `config-cobro-directo`), `utils/horarios-temporada.ts` (tipos, constantes
+      y helpers de horarios de temporada, seguro para cliente),
+      `app/actions/franjas.ts` con CRUD completo de tramos y franjas
+      (`listarTramosTemporada`, `guardarTramo`, `eliminarTramo`,
+      `guardarFranjaTramo`, `eliminarFranjaTramo`, Zod y
+      `revalidarFranjas()`) y `consultarFranjasDisponibles` con respaldo en el
+      tramo de temporada cuando el barco no tiene franjas propias, y
+      `HorariosTemporada.tsx` en `/dashboard/config` (selector de temporada,
+      alta/edición/borrado de tramos y franjas por tipo, ancla
+      `config-horarios-temporada`). Tipos regenerados. Tutoriales ES/EN nuevos:
+      `config-horarios-temporada` (Configuración) y `config-cobro-directo`
+      (Admin), con los pasos de Canales reescritos para el cron de Supabase.
+      **Verificado** (2026-12-16): `tsc --noEmit` + `eslint app utils` sin
+      errores ni avisos (`GATE_OK`) y `next build` con `EXIT=0`. Detalle en §6.2.
+      **Pendiente de acción del usuario**: crear en Supabase los secretos del
+      vault `cron_secret` (mismo valor que `CRON_SECRET` en Vercel) y `app_url`
+      (por defecto `https://boatingibiza.com` si se omite).
+
+
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
       detallados por sección** — **completada** (2026-12-11):
       `prepararSelector` en `utils/tutoriales-seccion.ts` y auto-clic +
@@ -440,7 +475,7 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
 
 **Base de datos** (Supabase cloud, proyecto `yxlciorjqvbsfzbhtrkm`)
 
-- **50 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
+- **54 tablas** en español snake_case: las 35 de v3 §4 (`conversaciones` y
   `mensajes` cuentan como dos) más `temporadas`, `publicaciones_marketing`,
   `automatizaciones_log`, `barco_media_agencia`, `comision_abonos`,
   `movimientos_historial`, `reserva_tripulacion` (THE TRIBE `0033`),
@@ -448,7 +483,9 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   `gastos_empresa` y `pagos_empleados` (THE TRIBE Bloque C `0037`),
   `reserva_contratos` (THE TRIBE Bloque D `0038`) y
   `whatsapp_conversaciones`, `whatsapp_mensajes` y `canales_api_keys`
-  (THE TRIBE Bloque E `0039`),
+  (THE TRIBE Bloque E `0039`), `canales_feeds_ical` y `reservas_externas`
+  (THE TRIBE Bloque E ampliación `0042`) y `temporada_tramos` y
+  `temporada_tramos_franjas` (`0043`),
   conservadas/añadidas a propósito (ver §6.2 y §6.6).
 - `membresias` (N:M usuario–empresa, v3 §4 #3) poblada: los 3 usuarios semilla
   están vinculados a **IMA Club** con `puesto` heredado de `usuarios.role` y
@@ -473,7 +510,7 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
   + ruta Ibiza city→Formentera).
 - Auditoría: `registro_auditoria` + `fn_registrar_auditoria` + triggers en
   tablas sensibles.
-- Tipos TypeScript en `utils/database.types.ts` (50 tablas; regenerables con
+- Tipos TypeScript en `utils/database.types.ts` (54 tablas; regenerables con
   `npm run db:types`).
 - Limpieza legada: `propinas_cerradas`, `extras_servicios`, `reservas_extras` y
   `acceso_barcos` eliminadas (vacías y sin equivalente en v3 §4).

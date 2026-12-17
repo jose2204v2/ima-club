@@ -658,8 +658,8 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "guia-webhook",
       "Webhook de reservas y sincronización programada",
       "Bookings webhook & scheduled sync",
-      "El webhook (POST /api/canales/reservas) acepta altas y cancelaciones con el uid_externo del canal: estado «confirmada» bloquea las franjas y «cancelada» las libera. Para los .ics, programa un cron que llame a POST /api/canales/sincronizar. Ambas llamadas se autentican con la misma API key en Authorization: Bearer o x-api-key.",
-      "The webhook (POST /api/canales/reservas) accepts creations and cancellations keyed by the channel's uid_externo: status «confirmada» blocks the slots and «cancelada» releases them. For .ics feeds, schedule a cron calling POST /api/canales/sincronizar. Both calls authenticate with the same API key in Authorization: Bearer or x-api-key.",
+      "El webhook (POST /api/canales/reservas) acepta altas y cancelaciones con el uid_externo del canal: estado «confirmada» bloquea las franjas y «cancelada» las libera. Para los .ics, el cron de Supabase (canales-sincronizar-cada-5m) ya llama a POST /api/canales/sincronizar cada 5 minutos, sin cron externo. Ambas llamadas se autentican con la misma API key en Authorization: Bearer o x-api-key.",
+      "The webhook (POST /api/canales/reservas) accepts creations and cancellations keyed by the channel's uid_externo: status «confirmada» blocks the slots and «cancelada» releases them. For .ics feeds, the Supabase cron (canales-sincronizar-cada-5m) already calls POST /api/canales/sincronizar every 5 minutes, no external cron needed. Both calls authenticate with the same API key in Authorization: Bearer or x-api-key.",
     ),
     paso(
       "guia-conexion",
@@ -764,6 +764,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "In «Booking Conditions & Deposit» edit the electronic contract text the client signs in the captain's name in their portal (holder, document, companions and signature). Without signing, no boarding QR is generated in the portal, emails or Reservations; the text is stored as a fixed snapshot with the signature. Leave it empty to keep the current template.",
       '[data-seccion-tour="config-armador"]',
     ),
+    paso(
+      "config-horarios-temporada",
+      "Horarios por tramos de temporada (2027)",
+      "Seasonal time-block schedules (2027)",
+      "Solo el admin de plataforma ve este editor: cada tramo cubre un rango de fechas (por ejemplo 16 may → 10 ago) y agrupa sus franjas en media jornada (half) y jornada completa (full), con notas como «sunset» o «varía». Puedes crear, editar y borrar tramos y franjas, y elegir la temporada con el selector numérico; la 2027 viene precargada con 5 tramos. Estas franjas son el horario de respaldo que se ofrece al reservar cuando el barco aún no tiene franjas propias cargadas.",
+      "Only the platform admin sees this editor: each block covers a date range (e.g. 16 May → 10 Aug) and groups its slots into half-day (half) and full-day (full), with notes such as «sunset» or «varies». You can create, edit and delete blocks and slots, and pick the season with the numeric selector; 2027 ships preloaded with 5 blocks. These slots are the fallback schedule offered when booking if the boat has no slots of its own yet.",
+      '[data-seccion-tour="config-horarios-temporada"]',
+    ),
   ],
   "/dashboard/extras": [
     paso(
@@ -827,6 +835,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "En Parámetros globales, «Exigir Stripe de agencia» decide si la agencia cobra su parte en su propia cuenta Connect. Desactivado (actual): el 100% del cobro —barco, tarifa de agencia y extras— va al armador, y el onboarding Stripe de la agencia pura se oculta en Configuración; con las tasas a 0 € no hay comisión de plataforma.",
       "In Global parameters, «Require agency Stripe» decides whether the agency collects its share into its own Connect account. Off (current): 100% of the charge —boat, agency fee and extras— goes to the owner, and pure-agency Stripe onboarding is hidden in Settings; with fees at 0 € there is no platform commission.",
       '[data-tour-tab="admin-parametros"]',
+    ),
+    paso(
+      "config-cobro-directo",
+      "Cobro directo en la cuenta maestra (0043)",
+      "Direct charge on the master account (0043)",
+      "En Parámetros globales, «Cobro directo en cuenta maestra» cambia el modo de cobro de toda la plataforma: activado, los cargos con tarjeta van a la cuenta Stripe de la plataforma (sin Stripe Connect), el onboarding Connect desaparece de Configuración para todas las empresas y los cobros se concilian igual por el webhook. Desactivado, se mantiene el flujo Connect por empresa. Además, el cron de Supabase (canales-sincronizar-cada-5m) llama a /api/canales/sincronizar cada 5 minutos para refrescar los .ics sin depender de un cron externo.",
+      "In Global parameters, «Direct charge on master account» switches collection for the whole platform: when on, card charges go to the platform Stripe account (no Stripe Connect), Connect onboarding disappears from Settings for every company and payments still reconcile through the webhook. When off, the per-company Connect flow stays. Additionally, the Supabase cron (canales-sincronizar-cada-5m) calls /api/canales/sincronizar every 5 minutes to refresh .ics feeds without an external cron.",
+      '[data-seccion-tour="config-cobro-directo"]',
     ),
     paso(
       "nivel-agente-admin",

@@ -268,6 +268,34 @@ export async function sincronizarFeedsEmpresa(
   };
 }
 
+/**
+ * Sincroniza TODOS los feeds activos de la plataforma (cron de plataforma 0043,
+ * `pg_cron` cada 5 minutos vía `POST /api/canales/sincronizar` con el secreto
+ * `CRON_SECRET`). Si no hay feeds activos devuelve resumen vacío en vez de error.
+ */
+export async function sincronizarTodosLosFeeds(admin: Admin): Promise<ResultadoSincronizacion> {
+  const { data, error } = await admin
+    .from('canales_feeds_ical')
+    .select('*')
+    .eq('activo', true)
+    .order('created_at', { ascending: true });
+  if (error) return { ok: false, error: error.message };
+  const feeds = data ?? [];
+  const detalles: ResumenFeed[] = [];
+  for (const feed of feeds) detalles.push(await sincronizarUnFeed(admin, feed));
+  return {
+    ok: true,
+    resumen: {
+      feeds: detalles.length,
+      eventos: detalles.reduce((total, d) => total + d.eventos, 0),
+      bloqueos: detalles.reduce((total, d) => total + d.bloqueos, 0),
+      cancelados: detalles.reduce((total, d) => total + d.cancelados, 0),
+      errores: detalles.filter((d) => !d.ok).length,
+      detalles,
+    },
+  };
+}
+
 /** Cancela las reservas externas vivas de un feed y libera sus bloqueos. */
 export async function cancelarReservasDeFeed(admin: Admin, feedId: string): Promise<number> {
   const sello = new Date().toISOString();

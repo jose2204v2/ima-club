@@ -85,6 +85,8 @@ export type ConfigAdmin = {
   pctTasaReserva: number;
   /** THE TRIBE 0036: false = cobro 100% al armador (Marc); true = exigir Stripe de agencia. */
   exigirStripeAgencia?: boolean;
+  /** Migración 0043: true = cobro en la cuenta maestra de la plataforma (sin Connect). */
+  stripeCobroDirecto?: boolean;
   razonSocial?: string;
   nifCif?: string;
   domicilioFiscal?: string;
@@ -267,6 +269,10 @@ export default function PanelAdmin({
   const [exigirStripeAgencia, setExigirStripeAgencia] = useState(
     config.exigirStripeAgencia ?? false
   );
+  // Migración 0043: modo «cobro directo» en la cuenta maestra de la plataforma.
+  const [stripeCobroDirecto, setStripeCobroDirecto] = useState(
+    config.stripeCobroDirecto ?? false
+  );
   const [legal, setLegal] = useState({
     razonSocial: config.razonSocial ?? '',
     nifCif: config.nifCif ?? '',
@@ -404,6 +410,7 @@ export default function PanelAdmin({
       tipoTasaReserva: tipoTasa as (typeof TIPOS_TASA_RESERVA)[number]['valor'],
       pctTasaReserva: Number(pctTasa),
       exigirStripeAgencia,
+      stripeCobroDirecto,
     });
 
     setGuardando(false);
@@ -1099,6 +1106,25 @@ export default function PanelAdmin({
                 Desactivado (actual): el 100% del cobro va al armador (Marc), impuestos incluidos, y
                 el onboarding Stripe de la agencia es opcional. Con las tasas a 0 € no hay comisión de
                 plataforma.
+              </p>
+            </div>
+
+            <div data-seccion-tour="config-cobro-directo">
+              <span className={LABEL}>Cobro directo en cuenta maestra (0043)</span>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-900/10 bg-white px-3 py-2.5 text-xs font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={stripeCobroDirecto}
+                  onChange={(e) => setStripeCobroDirecto(e.target.checked)}
+                  className="h-4 w-4 accent-sky-600"
+                />
+                Cobrar en la cuenta maestra de la plataforma
+              </label>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                Activado: todos los cargos con tarjeta entran en la cuenta Stripe de la plataforma
+                (cuenta maestra), sin Stripe Connect, sin application_fee y sin transferencias a las
+                empresas. El onboarding Connect de las empresas se oculta en Configuración.
+                Desactivado: se mantiene el cobro Connect por empresa.
               </p>
             </div>
 

@@ -21,6 +21,12 @@ import { formatearEuros } from './formato';
  * PaymentIntents autenticados para que el servidor confirme la propuesta.
  */
 
+/**
+ * Marca de cuenta del modo «cobro directo» (migración 0043). Replica
+ * `CUENTA_PLATAFORMA` de `utils/stripe.ts`, que es solo-servidor.
+ */
+const CUENTA_PLATAFORMA = 'plataforma';
+
 type Accion3DS = {
   paymentIntentId: string;
   clientSecret: string;
@@ -80,7 +86,14 @@ function FormularioPago({
       const existente = cache.get(stripeAccount);
       if (existente) return existente;
 
-      const instancia = loadStripe(publishableKey, { stripeAccount });
+      // Modo cobro directo (0043): `CUENTA_PLATAFORMA` no es una cuenta Connect
+      // real, el cargo vive en la cuenta maestra, así que se usa la instancia
+      // sin `stripeAccount`. Constante replicada de `utils/stripe.ts` (módulo
+      // solo-servidor, no importable desde un componente cliente).
+      const instancia =
+        stripeAccount === CUENTA_PLATAFORMA
+          ? loadStripe(publishableKey)
+          : loadStripe(publishableKey, { stripeAccount });
       cache.set(stripeAccount, instancia);
       return instancia;
     },

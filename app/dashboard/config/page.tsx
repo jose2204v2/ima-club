@@ -13,6 +13,7 @@ import {
 import { obtenerContextoSesion } from "@/app/actions/sesion";
 import PoliticaCancelacion from "./PoliticaCancelacion";
 import FranjasHorarias from "./FranjasHorarias";
+import HorariosTemporada from "./HorariosTemporada";
 import ContactoComercial from "./ContactoComercial";
 import DisenoCaptacion from "./DisenoCaptacion";
 import TemaDashboardConfig from "./TemaDashboardConfig";
@@ -36,6 +37,9 @@ export default function ConfigPage() {
   const [esAgenteSimple, setEsAgenteSimple] = useState(false);
   // THE TRIBE 0036: false = Stripe de agencia opcional (cobro 100% a Marc).
   const [exigirStripeAgencia, setExigirStripeAgencia] = useState<boolean | null>(null);
+  // Migración 0043: true = cobro en la cuenta maestra de la plataforma (sin
+  // Stripe Connect); el onboarding Connect se oculta a todas las empresas.
+  const [stripeCobroDirecto, setStripeCobroDirecto] = useState<boolean | null>(null);
   // THE TRIBE 0036: el armador cobra su Stripe siempre; solo se oculta el
   // onboarding a la agencia pura cuando exigir_stripe_agencia = false.
   const [esAgenciaPura, setEsAgenciaPura] = useState(false);
@@ -62,14 +66,16 @@ export default function ConfigPage() {
         );
         const { data: cfg } = await supabase
           .from("config_plataforma")
-          .select("exigir_stripe_agencia")
+          .select("exigir_stripe_agencia, stripe_cobro_directo")
           .eq("id", 1)
           .maybeSingle();
         setExigirStripeAgencia(Boolean(cfg?.exigir_stripe_agencia ?? false));
+        setStripeCobroDirecto(Boolean(cfg?.stripe_cobro_directo ?? false));
       } catch {
         setEsAgenteSimple(false);
         setEsAgenciaPura(false);
         setExigirStripeAgencia(false);
+        setStripeCobroDirecto(false);
       }
     };
     getUser();
@@ -261,8 +267,11 @@ export default function ConfigPage() {
       <ConfigArmador />
 
       {/* Stripe Connect: THE TRIBE 0036 — si no se exige el Stripe de la
-          agencia, su cobro va 100% al armador y se oculta el onboarding. */}
-      {exigirStripeAgencia !== false || !esAgenciaPura ? (
+          agencia, su cobro va 100% al armador y se oculta el onboarding.
+          Migración 0043: con `stripe_cobro_directo = true` los cobros entran
+          en la cuenta maestra de la plataforma, así que el onboarding Connect
+          de la empresa no hace falta y se oculta a todo el mundo. */}
+      {stripeCobroDirecto !== true && (exigirStripeAgencia !== false || !esAgenciaPura) ? (
       <div data-seccion-tour="stripe-config" className="surface lux-elevated min-w-0 overflow-x-clip rounded-2xl">
         <div className="p-5 md:p-6 border-b border-slate-900/8 flex items-start justify-between gap-4">
           <div>
@@ -361,6 +370,8 @@ export default function ConfigPage() {
       <PoliticaCancelacion />
 
       <FranjasHorarias />
+
+      <HorariosTemporada />
     </div>
   );
 }

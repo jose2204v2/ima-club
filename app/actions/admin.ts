@@ -129,6 +129,10 @@ const configPlataformaSchema = z.object({
     .default(0),
   // THE TRIBE 0036: si es false, la tarifa/extras van 100% al armador (Marc).
   exigirStripeAgencia: z.boolean().default(false),
+  // Migración 0043: true = modo «cobro directo». Los cargos se hacen en la
+  // cuenta maestra de la plataforma (sin Stripe Connect, sin application fee);
+  // el flag lo lee `/api/stripe/cobrar` en cada cobro.
+  stripeCobroDirecto: z.boolean().default(false),
 });
 
 export type NuevaEmpresaInput = z.input<typeof empresaSchema>;
@@ -399,6 +403,7 @@ export async function actualizarConfigPlataforma(
       tipo_tasa_reserva: parsed.data.tipoTasaReserva,
       pct_tasa_reserva: parsed.data.pctTasaReserva,
       exigir_stripe_agencia: parsed.data.exigirStripeAgencia,
+      stripe_cobro_directo: parsed.data.stripeCobroDirecto,
     },
     { onConflict: 'id' }
   );

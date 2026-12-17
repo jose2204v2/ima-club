@@ -643,6 +643,7 @@ export type Database = {
           texto_cookies: string | null
           texto_condiciones_plataforma: string | null
           exigir_stripe_agencia: boolean
+          stripe_cobro_directo: boolean
           created_at: string
           updated_at: string
         }
@@ -662,6 +663,7 @@ export type Database = {
           texto_cookies?: string | null
           texto_condiciones_plataforma?: string | null
           exigir_stripe_agencia?: boolean
+          stripe_cobro_directo?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -681,6 +683,7 @@ export type Database = {
           texto_cookies?: string | null
           texto_condiciones_plataforma?: string | null
           exigir_stripe_agencia?: boolean
+          stripe_cobro_directo?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -2611,6 +2614,89 @@ export type Database = {
             columns: ["empresa_emisora_id"]
             isOneToOne: false
             referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      temporada_tramos: {
+        Row: {
+          id: string
+          temporada: number
+          nombre: string
+          desde: string
+          hasta: string
+          orden: number
+          activo: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          temporada: number
+          nombre: string
+          desde: string
+          hasta: string
+          orden?: number
+          activo?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          temporada?: number
+          nombre?: string
+          desde?: string
+          hasta?: string
+          orden?: number
+          activo?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      temporada_tramos_franjas: {
+        Row: {
+          id: string
+          tramo_id: string
+          tipo: string
+          nombre: string
+          hora_inicio: string
+          hora_fin: string
+          nota: string | null
+          orden: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          tramo_id: string
+          tipo: string
+          nombre: string
+          hora_inicio: string
+          hora_fin: string
+          nota?: string | null
+          orden?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          tramo_id?: string
+          tipo?: string
+          nombre?: string
+          hora_inicio?: string
+          hora_fin?: string
+          nota?: string | null
+          orden?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "temporada_tramos_franjas_tramo_id_fkey"
+            columns: ["tramo_id"]
+            isOneToOne: false
+            referencedRelation: "temporada_tramos"
             referencedColumns: ["id"]
           },
         ]

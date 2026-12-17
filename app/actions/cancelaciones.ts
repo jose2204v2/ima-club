@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { ERROR_PUESTO_SIN_PERMISO, contextoPuedeMutarFinanzas } from '@/utils/sesion';
-import { getStripe } from '@/utils/stripe';
+import { esCuentaPlataforma, getStripe } from '@/utils/stripe';
 import type { ResultadoAccion } from '@/utils/operacion';
 
 /**
@@ -399,6 +399,9 @@ export async function cancelarReservaYReembolsar(input: CancelarReservaInput): P
       }
 
       const devolverTasa = motivo === 'armador' && Number(pago.application_fee ?? 0) > 0;
+      // Modo cobro directo (0043): el cargo vive en la cuenta maestra de la
+      // plataforma, así que el reembolso se crea sin `stripeAccount`.
+      const enPlataforma = esCuentaPlataforma(account);
 
       try {
         const refund = await stripe.refunds.create(
@@ -407,10 +410,12 @@ export async function cancelarReservaYReembolsar(input: CancelarReservaInput): P
             ...(porcentaje >= 100 ? {} : { amount: Math.round(importeReembolso * 100) }),
             ...(devolverTasa ? { refund_application_fee: true } : {}),
           },
-          {
-            stripeAccount: account,
-            idempotencyKey: `cancelacion-${reservaId}-${pago.id}`,
-          }
+          enPlataforma
+            ? { idempotencyKey: `cancelacion-${reservaId}-${pago.id}` }
+            : {
+                stripeAccount: account,
+                idempotencyKey: `cancelacion-${reservaId}-${pago.id}`,
+              }
         );
 
         importeReembolsado = redondear(importeReembolsado + importeReembolso);
@@ -421,7 +426,9 @@ export async function cancelarReservaYReembolsar(input: CancelarReservaInput): P
           motivo: motivoRegistro,
           incluye_tasa: porcentaje >= 100 && devolverTasa,
           stripe_refund_id: refund.id,
-          stripe_account_id: account,
+          // `reembolsos.stripe_account_id` es una cuenta Connect (`acct_…`);
+          // en cobro directo el reembolso se hizo en la cuenta maestra → null.
+          stripe_account_id: enPlataforma ? null : account,
           cancelado_por: contexto.usuarioId,
           porcentaje,
         });

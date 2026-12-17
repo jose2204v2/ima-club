@@ -286,7 +286,7 @@ function DashboardShellInterno({
 
   return (
     <div
-      className="flex h-screen overflow-hidden bg-lux-mist text-lux-ink"
+      className="flex h-screen overflow-hidden bg-lux-mist text-lux-ink print:block print:h-auto print:overflow-visible print:bg-white"
       data-lux-tema={variablesTema?.["--lux-tema-estilo"]}
       style={variablesTema as React.CSSProperties | undefined}
     >
@@ -307,7 +307,7 @@ function DashboardShellInterno({
 
       {/* SIDEBAR DE MARCA */}
       <aside
-        className={`sidebar-lux fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-white/10 text-white shadow-[0_34px_70px_-46px_rgba(7,26,47,0.9)] transition-transform duration-300 ease-out md:static md:translate-x-0 ${
+        className={`sidebar-lux fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-white/10 text-white shadow-[0_34px_70px_-46px_rgba(7,26,47,0.9)] transition-transform duration-300 ease-out md:static md:translate-x-0 print:hidden ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -430,8 +430,8 @@ function DashboardShellInterno({
       </aside>
 
       {/* CONTENIDO PRINCIPAL */}
-      <main className="relative flex w-full min-w-0 flex-1 flex-col overflow-x-clip overflow-y-visible">
-        <header className="glass-lux relative z-40 flex h-16 shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-slate-900/8 px-4 md:px-8">
+      <main className="relative flex w-full min-w-0 flex-1 flex-col overflow-x-clip overflow-y-visible print:overflow-visible">
+        <header className="glass-lux relative z-40 flex h-16 shrink-0 flex-wrap items-center justify-between gap-x-3 border-b border-slate-900/8 px-4 md:px-8 print:hidden">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(true)}
@@ -575,7 +575,7 @@ function DashboardShellInterno({
             (`PageTransition`), así que aquí no se duplica la animación. */}
         <div
           data-tour="contenido"
-          className="lux-legacy custom-scrollbar relative min-w-0 flex-1 overflow-x-clip overflow-y-auto p-4 md:p-8"
+          className="lux-legacy custom-scrollbar relative min-w-0 flex-1 overflow-x-clip overflow-y-auto p-4 md:p-8 print:overflow-visible print:p-0"
         >
           {children}
         </div>

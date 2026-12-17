@@ -2638,10 +2638,46 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
     `cierre-inventario` (capitán), `cobro-deposito-broker` (reservas) y
     `depositos-broker-admin` (admin).
   - **Verificación** (2026-12-16): `tsc --noEmit` con `TSC_EXIT=0`.
-- **Pendiente del Brief v1.0**: PDF white-label VIP (el proyecto no tiene
-  librería de PDF: decidir entre añadir una dependencia o imprimir en cliente).
-  Decisión abierta: `config_armador.minutos_tbc` sigue en 60 min frente a
-  `TBC_MINUTOS_DEFECTO = 4320` (72 h) del brief.
+- **Cierre del Brief v1.0 — TBC 72 h y ficha PDF white-label VIP (2026-12-16)**:
+  - **Migración `0045_tbc_4320_default.sql`** (aplicada vía MCP): recalca
+    `ALTER TABLE public.config_armador ALTER COLUMN minutos_tbc SET DEFAULT 4320`
+    y alinea a 72 h las filas heredadas que seguían en 30/60 min
+    (`UPDATE … SET minutos_tbc = 4320 WHERE minutos_tbc IN (30, 60)`; Marc y
+    `THE TRIBE (Prueba)` pasaron de 60 → 4320). El campo sigue editable en
+    `/dashboard/config` (`ConfigArmador.tsx` usa `TBC_MINUTOS_DEFECTO` como
+    valor por defecto si la fila no existe); ni `private.lineas_propuesta` ni
+    `public.reservar_tbc` fijan el valor en código. Sin cambios de columnas:
+    `scripts/schema-snapshot.txt` y `utils/database.types.ts` no cambian.
+  - **Ficha PDF white-label VIP (opción b, sin dependencias nuevas)**:
+    `app/dashboard/boats/[id]/ficha-vip/page.tsx` (Server Component) +
+    `BotonImprimirFicha.tsx` (`window.print()`). Hoja A4 vertical con
+    `@page { size: A4 portrait; margin: 12mm }` y `@media print` (oculta barra
+    de acciones, sombras y bordes; galería a 3 columnas). Pinta solo lo del
+    barco (nombre, descripción, capacidad, modalidad de tarifa, incluidos de
+    serie de `barco_incluidos` y galería de hasta 9 fotos) + logo
+    (`brand_logo_url`), color (`brand_color`, validado como hex) y contacto
+    comercial del agente VIP (`cliente_contacto_nombre/email/telefono`,
+    `whatsapp_comercial` → `wa.me`). Nunca pinta marca ni datos de THE TRIBE
+    (`marcaVisible()` descarta cualquier nombre que contenga «The Tribe»).
+    Acceso en servidor con `puedeVerFichaVip()` (agencia `nivel_agente = 'vip'`
+    o admin como vista previa) y `leerUuidDeRuta`; `resolverAccesoRuta` añade
+    el motivo `ficha_vip` y resuelve la ruta antes de las reglas por tipo de
+    empresa (bloquea a agente simple y tripulación aunque tenga permiso
+    financiero); `app/dashboard/boats/layout.tsx` exime esa ruta del guard de
+    flota usando `x-pathname`. Anclas `ficha-vip-hoja` y `ficha-vip-imprimir`.
+  - **Botón de acceso**: en `/dashboard/proposals`, icono de ficha en la fila
+    (`data-seccion-tour="ficha-vip"`, `Link` a `/dashboard/boats/<barcoId>/ficha-vip`
+    en pestaña nueva), visible solo si la nueva Server Action
+    `obtenerAccesoFichaVip()` (`app/actions/sesion.ts`) confirma `puedeVer`.
+  - **Impresión del shell**: `DashboardShell` gana utilidades `print:` (raíz
+    `print:block print:h-auto print:overflow-visible print:bg-white`, sidebar y
+    header `print:hidden`, `main` y contenedor `print:overflow-visible`,
+    contenedor `print:p-0`) para que solo se imprima la ficha.
+  - **Tutoriales** (`utils/tutoriales-seccion.ts`): paso ES/EN `ficha-vip` en
+    `/dashboard/proposals`.
+  - **Verificación** (2026-12-16): gate `tsc --noEmit` + `eslint app utils`
+    con `TSC_EXIT=0`, `ESLINT_EXIT=0` y `GATE_OK`; `npm run build` limpio.
+  - **Pendiente del Brief v1.0**: ninguno abierto.
 
 ### 6.3 Módulos en progreso (WIP)
 
@@ -2669,7 +2705,7 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
    `flota_completa = true`, `pct_comision = 20`, `base_comisionable =
    'solo_barco'` y `config_armador` de Marc (`pct_deposito = 30`,
    `minutos_tbc = 60`). Valores editables por SQL; ninguna función los lleva
-   fijos.
+   fijos. (Brief v1.0 · `0045`: `minutos_tbc` alineado a 4320 = 72 h.)
 2. ✅ **Motor TBC y Server Actions** (`0005`/`0006`): `reservar_tbc`,
    `liberar_tbc`, `liberar_tbc_expirados` y `barcos_disponibles`, más
    `app/actions/disponibilidad.ts` (Zod) y su uso en Propuestas y Calendario.

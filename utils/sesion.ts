@@ -207,7 +207,8 @@ export type MotivoBloqueoRuta =
   | 'finanzas'
   | 'whatsapp'
   | 'canales'
-  | 'mecanico';
+  | 'mecanico'
+  | 'ficha_vip';
 
 export type AccesoRuta =
   | { permitido: true }
@@ -232,6 +233,31 @@ export function esRutaVistaCapitan(ruta: string): boolean {
 export function esRutaVistaMecanico(ruta: string): boolean {
   const path = normalizarRuta(ruta);
   return path === RUTA_VISTA_MECANICO || path.startsWith(`${RUTA_VISTA_MECANICO}/`);
+}
+
+/**
+ * Ficha PDF white-label exclusiva del agente VIP (Brief v1.0).
+ *
+ * La ruta vive bajo `/dashboard/boats/<id>/ficha-vip` (para colgar del barco)
+ * pero **no** pertenece al armador: la usan solo las empresas `agencia` con
+ * `nivel_agente = 'vip'` (Joel / IMA Club) y el administrador de plataforma
+ * como vista previa. Quedan fuera el agente simple y toda la tripulación,
+ * aunque tenga permiso financiero.
+ */
+export function esRutaFichaVip(ruta: string): boolean {
+  return /^\/dashboard\/boats\/[^/]+\/ficha-vip$/.test(normalizarRuta(ruta));
+}
+
+/** ¿Puede abrir la ficha PDF white-label? Agencia VIP o admin de plataforma. */
+export function puedeVerFichaVip(contexto: ContextoSesion): boolean {
+  if (contexto.esAdminPlataforma) return true;
+  if (contexto.rol === 'capitan' || contexto.rol === 'mecanico') return false;
+
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return false;
+  if (esTripulacion(empresa.puesto) || esMecanico(empresa.puesto)) return false;
+
+  return tieneTipo(empresa, 'agencia') && empresa.nivelAgente === 'vip';
 }
 
 /**
@@ -331,9 +357,19 @@ export function resolverAccesoRuta(contexto: ContextoSesion, ruta: string): Acce
   if (contexto.esAdminPlataforma) return { permitido: true };
 
   const empresa = contexto.empresaActiva;
+  const path = normalizarRuta(ruta);
+
+  // Brief v1.0: la ficha PDF white-label cuelga de /dashboard/boats/<id>/ficha-vip
+  // pero es de la agencia VIP (o del admin como vista previa), no del armador.
+  // Se resuelve antes que las reglas por tipo de empresa y bloquea a
+  // tripulación, mecánico y agente simple.
+  if (esRutaFichaVip(path)) {
+    if (puedeVerFichaVip(contexto)) return { permitido: true };
+    return { permitido: false, destino: '/dashboard', motivo: 'ficha_vip' };
+  }
+
   if (!empresa) return { permitido: true };
 
-  const path = normalizarRuta(ruta);
   const enVistaCapitan = esRutaVistaCapitan(path);
   const tripulacion = esTripulacion(empresa.puesto) || contexto.rol === 'capitan';
 

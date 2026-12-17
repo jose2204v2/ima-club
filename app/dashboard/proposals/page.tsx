@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback } from "react";
+import Link from "next/link";
 import { createClient } from "@/utils/client";
 import type { Database } from "@/utils/database.types";
 import ChatModal from "./components/ChatModal";
@@ -13,6 +14,7 @@ import { useIdioma } from "../components/IdiomaProvider";
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
 import { crearPropuesta } from "@/app/actions/registros";
+import { obtenerAccesoFichaVip } from "@/app/actions/sesion";
 import { crearTbc, liberarTbc, consultarBarcosDisponibles } from "@/app/actions/disponibilidad";
 import { consultarFranjasDisponibles } from "@/app/actions/franjas";
 import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@/utils/franjas";
@@ -115,6 +117,10 @@ export default function ProposalsPage() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatProposal, setChatProposal] = useState<{id: string, name: string} | null>(null);
 
+  // Brief v1.0: la ficha PDF white-label solo existe para la agencia VIP (y el
+  // admin como vista previa). El botón se pinta solo si el servidor lo confirma.
+  const [puedeFichaVip, setPuedeFichaVip] = useState(false);
+
   const supabase = useMemo(() => createClient(), []);
 
   const fetchUnreadCounts = useCallback(async () => {
@@ -184,6 +190,17 @@ export default function ProposalsPage() {
       supabase.removeChannel(channel);
     };
   }, [fetchData, fetchUnreadCounts, supabase]);
+
+  // Brief v1.0: acceso a la ficha PDF white-label VIP (agencia vip o admin).
+  useEffect(() => {
+    let isMounted = true;
+    const cargarAccesoFicha = async () => {
+      const acceso = await obtenerAccesoFichaVip();
+      if (isMounted) setPuedeFichaVip(acceso.puedeVer);
+    };
+    cargarAccesoFicha();
+    return () => { isMounted = false; };
+  }, []);
 
   // Franjas reales del armador del barco (catálogo de plataforma como respaldo).
   useEffect(() => {
@@ -536,6 +553,18 @@ export default function ProposalsPage() {
                           <button onClick={() => copyClientLink(p.id)} className="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-md transition-colors" title={t("propuestas.copiar-enlace")}>
                             <Link2 size={16} />
                           </button>
+                          {puedeFichaVip && p.barco_id && (
+                            <Link
+                              data-seccion-tour="ficha-vip"
+                              href={`/dashboard/boats/${p.barco_id}/ficha-vip`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-lux-champagne hover:text-lux-navy bg-lux-champagne/10 hover:bg-lux-champagne/25 p-2 rounded-md transition-colors"
+                              title="Ficha PDF white-label (agente VIP)"
+                            >
+                              <FileText size={16} />
+                            </Link>
+                          )}
                           <button onClick={() => { setChatProposal({ id: p.id, name: p.clientes?.nombre || '' }); setIsChatOpen(true); }} className={`relative text-white p-2 rounded-md transition-colors ${unread > 0 ? 'bg-orange-600 hover:bg-orange-500' : 'bg-white/5 hover:bg-white/10'}`} title={t("propuestas.abrir-chat")}>
                             <MessageSquare size={16} />
                             {unread > 0 && <span className="absolute -top-1.5 -right-1.5 bg-red-600 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center border-2 border-[#0f172a]">{unread}</span>}

@@ -6,6 +6,7 @@ import { obtenerContextoSesion } from "@/app/actions/sesion";
 import { guardarConfigArmador } from "@/app/actions/empresa";
 import { tieneTipo } from "@/utils/sesion";
 import { formatearEuros } from "@/utils/operacion";
+import { TBC_MINUTOS_DEFECTO } from "@/utils/brief-v1";
 import { toast } from "sonner";
 import { Anchor, CheckCircle2, Clock, FileText, LoaderCircle, Save, Wallet } from "lucide-react";
 
@@ -64,7 +65,8 @@ export default function ConfigArmador() {
       .maybeSingle();
 
     setPctDeposito(String(Number(data?.pct_deposito ?? 30)));
-    setMinutosTbc(String(Number(data?.minutos_tbc ?? 30)));
+    // Brief v1.0 (0044/0045): 4320 min = 72 h es el valor por defecto del brief.
+    setMinutosTbc(String(Number(data?.minutos_tbc ?? TBC_MINUTOS_DEFECTO)));
     setPlantillaContrato(data?.plantilla_contrato ?? "");
     setCargando(false);
   }, [supabase]);

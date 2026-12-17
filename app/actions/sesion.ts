@@ -9,6 +9,7 @@ import {
   CABECERA_RUTA,
   COOKIE_EMPRESA_ACTIVA,
   ordenarMembresias,
+  puedeVerFichaVip,
   resolverAccesoRuta,
   type ContextoSesion,
   type MembresiaEmpresa,
@@ -187,4 +188,27 @@ export async function obtenerContextoConGuard(): Promise<ContextoSesion> {
   }
 
   return contexto;
+}
+
+/**
+ * Acceso a la ficha PDF white-label VIP (Brief v1.0): agencia `vip` o admin.
+ *
+ * La usa la pantalla de Propuestas para mostrar u ocultar el botón «Ficha PDF
+ * white-label». La barrera real está en la página `/dashboard/boats/[id]/ficha-vip`
+ * (servidor) y en `resolverAccesoRuta`; esto solo evita pintar un botón que
+ * llevaría a una redirección.
+ */
+export async function obtenerAccesoFichaVip(): Promise<{
+  puedeVer: boolean;
+  nivelAgente: NivelAgente;
+  esAdmin: boolean;
+}> {
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { puedeVer: false, nivelAgente: 'simple', esAdmin: false };
+
+  return {
+    puedeVer: puedeVerFichaVip(contexto),
+    nivelAgente: contexto.nivelAgente,
+    esAdmin: contexto.esAdminPlataforma,
+  };
 }

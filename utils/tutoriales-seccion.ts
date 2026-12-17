@@ -242,6 +242,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "The table shows client, boat, date, slot, total and status, with the «TBC until HH:MM» notice and the unlock to release it manually. The per-proposal chat carries the unread counter.",
     ),
     paso(
+      "ficha-vip",
+      "Ficha PDF white-label (solo agente VIP, Brief v1.0)",
+      "White-label PDF fact sheet (VIP agent only, Brief v1.0)",
+      "Si tu empresa es agencia con nivel VIP (o eres administrador), cada propuesta muestra el icono de ficha junto al enlace del cliente: abre una hoja A4 vertical con el barco (descripción, capacidad, modalidad de tarifa, incluidos de serie y galería) pintada solo con tu logo, tu color y tus datos de contacto comercial, sin marca de la plataforma. El botón «Imprimir / Guardar PDF» abre el diálogo del navegador para guardarla como PDF. El agente simple y la tripulación no ven este botón ni pueden abrir la ruta.",
+      "If your company is a VIP-level agency (or you are the administrator), every proposal shows the fact-sheet icon next to the client link: it opens a portrait A4 sheet with the boat (description, capacity, rate plan, standard inclusions and gallery) branded only with your logo, your colour and your commercial contact details, with no platform branding. The «Print / Save PDF» button opens the browser dialog to save it as PDF. Simple agents and crew never see this button and cannot open the route.",
+    ),
+    paso(
       "enviar-cliente",
       "Enviar enlace al cliente",
       "Send the link to the client",

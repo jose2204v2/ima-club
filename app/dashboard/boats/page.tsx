@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { Fragment, useEffect, useState, useMemo, useCallback } from "react";
 import { createClient } from "@/utils/client";
 import { crearBarco } from "@/app/actions/registros";
 import { guardarIncluidosBarco } from "@/app/actions/checklist";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Pencil, Trash2, Ship, X, ImagePlus, Images } from "lucide-react";
+import { Plus, Pencil, Trash2, Ship, X, ImagePlus, Images, ClipboardList } from "lucide-react";
 import GestorMultimedia, { leerExperiencias } from "./GestorMultimedia";
+import FichaBarcoPanel from "./FichaBarcoPanel";
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { useIdioma } from "../components/IdiomaProvider";
 
@@ -28,6 +29,9 @@ type Boat = {
   ficha_pdf_url: string | null;
   // La BD lo tipa como `string` (CHECK en BD); al abrir el modal se normaliza.
   modalidad_tarifa: string;
+  // 0048: ficha técnica extendida (pública) y seguro privado (solo armador).
+  ficha_extendida?: unknown;
+  seguro_privado?: unknown;
 };
 
 // VARIANTES PARA LA ANIMACIÓN EN CASCADA
@@ -57,6 +61,8 @@ export default function BoatsPage() {
   const [newModalidad, setNewModalidad] = useState<ModalidadTarifa>("pendiente_confirmar");
   const [saving, setSaving] = useState(false);
   const [gestorBarco, setGestorBarco] = useState<Boat | null>(null);
+  // 0048: barco cuya ficha técnica y seguro privado están desplegados en la tabla.
+  const [fichaAbiertaId, setFichaAbiertaId] = useState<string | null>(null);
 
   // THE TRIBE 0036: catálogo de gratuitos + incluidos por barco.
   const [extrasGratuitos, setExtrasGratuitos] = useState<ExtraGratuito[]>([]);
@@ -266,6 +272,7 @@ export default function BoatsPage() {
               ) : (
                 <AnimatePresence>
                   {boats.map((boat) => (
+                    <Fragment key={boat.id}>
                     <motion.tr 
                       key={boat.id} 
                       variants={item}
@@ -318,6 +325,15 @@ export default function BoatsPage() {
                         </span>
                       </td>
                       <td data-label={t("comunes.acciones")} className="px-3 py-3 text-right space-x-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                        <button
+                          data-seccion-tour="abrir-ficha-barco"
+                          onClick={() => setFichaAbiertaId((prev) => (prev === boat.id ? null : boat.id))}
+                          aria-expanded={fichaAbiertaId === boat.id}
+                          className={`p-2 rounded-md transition-colors ${fichaAbiertaId === boat.id ? "bg-lux-turquoise/20 text-lux-aqua" : "bg-lux-turquoise/10 text-lux-turquoise hover:bg-lux-turquoise/20 hover:text-lux-aqua"}`}
+                          title="Ficha técnica y seguro privado"
+                        >
+                          <ClipboardList size={16} />
+                        </button>
                         <button data-seccion-tour="fotos-experiencias" onClick={() => setGestorBarco(boat)} className="text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 p-2 rounded-md transition-colors" title={t("flota.fotos-experiencias")}>
                           <ImagePlus size={16} />
                         </button>
@@ -329,6 +345,23 @@ export default function BoatsPage() {
                         </button>
                       </td>
                     </motion.tr>
+                    {fichaAbiertaId === boat.id && (
+                      <tr className="bg-transparent">
+                        <td colSpan={6} className="px-3 pb-5 pt-1">
+                          {/* 0048: editor plegable de ficha técnica + seguro privado */}
+                          <FichaBarcoPanel
+                            barco={{
+                              id: boat.id,
+                              nombre: boat.nombre,
+                              ficha_extendida: boat.ficha_extendida,
+                              seguro_privado: boat.seguro_privado,
+                            }}
+                            onSaved={fetchBoats}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </AnimatePresence>
               )}

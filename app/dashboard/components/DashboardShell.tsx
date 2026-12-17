@@ -48,6 +48,9 @@ type NavItem = { key: string; name: string; path: string; icon: LucideIcon };
 
 const NAV: NavItem[] = [
   { key: "inicio", name: "Inicio", path: "/dashboard", icon: LayoutDashboard },
+  // 0048: el Calendario pasa a la 2ª posición del menú (doble vista Por barco /
+  // Por día) por ser la pantalla de operación diaria de cualquier cuenta.
+  { key: "calendar", name: "Calendario", path: "/dashboard/calendar", icon: Calendar },
   // Bloque CRM primero (0047): leads y clientes se sitúan por delante del menú
   // de armador (flota, tarifas, trabajadores) en todas las cuentas.
   { key: "leads", name: "Leads (CRM)", path: "/dashboard/leads", icon: Target },
@@ -55,7 +58,6 @@ const NAV: NavItem[] = [
   { key: "proposals", name: "Propuestas", path: "/dashboard/proposals", icon: FileText },
   { key: "boats", name: "Flota", path: "/dashboard/boats", icon: Ship },
   { key: "rates", name: "Tarifas y temporadas", path: "/dashboard/rates", icon: Tags },
-  { key: "calendar", name: "Calendario", path: "/dashboard/calendar", icon: Calendar },
   { key: "reservations", name: "Reservas", path: "/dashboard/reservations", icon: CheckSquare },
   { key: "productos", name: "Productos propios", path: "/dashboard/productos", icon: Gift },
   { key: "acuerdos", name: "Acuerdos con agencias", path: "/dashboard/acuerdos", icon: Handshake },

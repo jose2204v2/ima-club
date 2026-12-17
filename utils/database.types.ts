@@ -462,6 +462,8 @@ export type Database = {
           estado_flota: string
           estado_flota_notas: string | null
           estado_flota_desde: string
+          ficha_extendida: Json
+          seguro_privado: Json
         }
         Insert: {
           id?: string
@@ -480,6 +482,8 @@ export type Database = {
           estado_flota?: string
           estado_flota_notas?: string | null
           estado_flota_desde?: string
+          ficha_extendida?: Json
+          seguro_privado?: Json
         }
         Update: {
           id?: string
@@ -498,6 +502,8 @@ export type Database = {
           estado_flota?: string
           estado_flota_notas?: string | null
           estado_flota_desde?: string
+          ficha_extendida?: Json
+          seguro_privado?: Json
         }
         Relationships: [
           {

@@ -18,6 +18,7 @@ import {
   acuerdoFirmado,
   acuerdoFirmadoPorAgencia,
   acuerdoFirmadoPorArmador,
+  agruparAcuerdosPorPar,
   motivoBloqueoDeposito,
   type AcuerdoParaFirma,
 } from '@/utils/acuerdos';
@@ -279,7 +280,8 @@ export async function consultarAcuerdoBarco(input: {
 
   if (error) return { ok: false, error: error.message };
 
-  const queCubren = ((acuerdos ?? []) as AcuerdoParaFirma[]).filter((a) =>
+  // 0048: se evalúa una sola fila por par (armador, agencia) — la preferente.
+  const queCubren = agruparAcuerdosPorPar((acuerdos ?? []) as AcuerdoParaFirma[]).filter((a) =>
     acuerdoCubreBarco(a, parsed.data.barcoId)
   );
 
@@ -330,6 +332,7 @@ export async function consultarPermisoDepositoBroker(): Promise<
 
   if (error) return { ok: false, error: error.message };
 
-  const motivo = motivoBloqueoDeposito((data ?? []) as AcuerdoParaFirma[]);
+  // 0048: una sola fila por par (armador, agencia) antes de evaluar el permiso.
+  const motivo = motivoBloqueoDeposito(agruparAcuerdosPorPar((data ?? []) as AcuerdoParaFirma[]));
   return { ok: true, data: { esAgencia: true, permitido: motivo === null, motivo } };
 }

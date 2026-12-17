@@ -23,6 +23,7 @@ import {
   acuerdoFirmado,
   acuerdoFirmadoPorAgencia,
   acuerdoFirmadoPorArmador,
+  agruparAcuerdosPorPar,
   etiquetaBaseComisionable,
   type BaseComisionableAgencia,
 } from "@/utils/acuerdos";
@@ -99,11 +100,16 @@ export default function AcuerdosClient() {
   const empresaActiva = contexto?.empresaActiva ?? null;
   const esArmador = tieneTipo(empresaActiva, "armador");
   const esAgencia = tieneTipo(empresaActiva, "agencia");
-  const visibles = empresaActiva
-    ? acuerdos.filter(
-        (a) => a.armador_id === empresaActiva.empresaId || a.agencia_id === empresaActiva.empresaId
-      )
-    : acuerdos;
+  // 0048: un acuerdo por par (armador, agencia). Si la base de datos aún
+  // arrastra filas duplicadas heredadas, la pantalla muestra solo la preferente.
+  const visibles = useMemo(() => {
+    const deMiEmpresa = empresaActiva
+      ? acuerdos.filter(
+          (a) => a.armador_id === empresaActiva.empresaId || a.agencia_id === empresaActiva.empresaId
+        )
+      : acuerdos;
+    return agruparAcuerdosPorPar(deMiEmpresa);
+  }, [acuerdos, empresaActiva]);
 
   const abrirEdicion = (acuerdo: Acuerdo) => {
     setEditando(acuerdo.id);
@@ -193,7 +199,7 @@ export default function AcuerdosClient() {
           {t("acuerdos.vacio")}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div data-seccion-tour="lista-acuerdos" className="space-y-3">
           {visibles.map((acuerdo) => {
             const soyArmador = acuerdo.armador_id === empresaActiva?.empresaId;
             const soyAgencia = acuerdo.agencia_id === empresaActiva?.empresaId;

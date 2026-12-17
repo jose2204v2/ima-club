@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback } from "react";
+import Link from "next/link";
 import { createClient } from "@/utils/client";
 import { toast } from "sonner";
+import { ChevronLeft, ChevronRight, Search, Ship, X } from "lucide-react";
 import { liberarTbc, liberarTbcExpirados } from "@/app/actions/disponibilidad";
-import { consultarFranjasDisponibles } from "@/app/actions/franjas";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
-import { FRANJAS_POR_DEFECTO, formatearClaveFranja, type FranjaHoraria } from "@/utils/franjas";
+import { FRANJAS_POR_DEFECTO, formatearClaveFranja } from "@/utils/franjas";
+import { normalizarFichaExtendida, resumenFichaTecnica } from "@/utils/ficha-barco";
 import { tieneTipo } from "@/utils/sesion";
 import {
   COLUMNAS_ACUERDO_FIRMA,
@@ -17,29 +19,120 @@ import {
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { useIdioma } from "../components/IdiomaProvider";
 
-type Boat = { id: string; nombre: string; };
-type SlotStatus = {
+/* -----------------------------------------------------------------------------
+ * Tipos del calendario de flota (0048: doble vista Por barco / Por día)
+ * -------------------------------------------------------------------------- */
+
+type Boat = {
   id: string;
+  nombre: string;
+  capacidad: number | null;
+  imagenes: string[] | null;
+  ficha_extendida: unknown;
+};
+
+type SlotFila = {
+  id: string;
+  barco_id: string | null;
+  fecha: string;
   clave_franja: string;
   estado: string | null;
   expires_at: string | null;
   /** Bloqueo creado por un canal externo (feed .ics o webhook, 0042). */
-  reserva_externa_id?: string | null;
+  reserva_externa_id: string | null;
 };
+
 /** Reserva/bloqueo externo que origina una franja (plataforma del canal). */
 type CanalBloqueo = { id: string; plataforma: string; resumen: string | null };
 
+/** Reserva de canal externo que cae dentro del mes visible. */
+type ExternaDia = {
+  id: string;
+  barco_id: string;
+  plataforma: string;
+  resumen: string | null;
+  cliente_nombre: string | null;
+  fecha_inicio: string;
+  fecha_fin: string;
+};
+
+type TarifaBarco = {
+  id: string;
+  duracion_horas: number;
+  price: number;
+  route: string | null;
+  discount_pct: number | null;
+};
+
+type VistaCalendario = "barco" | "dia";
+
+/* -----------------------------------------------------------------------------
+ * Utilidades de fecha (todo en ISO local `YYYY-MM-DD`, sin zonas horarias)
+ * -------------------------------------------------------------------------- */
+
+const DIAS_SEMANA = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"];
+
+/** Leyenda de estados de una franja (mismos tonos que `estiloSlot`). */
+const LEYENDA_ESTADOS: { texto: string; clases: string }[] = [
+  { texto: "Disponible", clases: "border-emerald-500/40 bg-emerald-500/10" },
+  { texto: "Bloqueado", clases: "border-slate-400/40 bg-slate-500/15" },
+  { texto: "TBC", clases: "border-violet-400/50 bg-violet-500/10" },
+  { texto: "Reservado", clases: "border-rose-500/50 bg-rose-500/10" },
+  { texto: "Canal externo", clases: "border-amber-400/50 bg-amber-500/10" },
+];
+
+function aIso(valor: Date): string {
+  const y = valor.getFullYear();
+  const m = String(valor.getMonth() + 1).padStart(2, "0");
+  const d = String(valor.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function desdeIso(valor: string): Date {
+  const [y, m, d] = valor.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+function primerDiaMes(anio: number, mes: number): string {
+  return aIso(new Date(anio, mes, 1));
+}
+
+function ultimoDiaMes(anio: number, mes: number): string {
+  return aIso(new Date(anio, mes + 1, 0));
+}
+
+function fechaLarga(iso: string): string {
+  const texto = desdeIso(iso).toLocaleDateString("es-ES", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
+}
+
 export default function CalendarPage() {
   const [boats, setBoats] = useState<Boat[]>([]);
-  const [selectedBoat, setSelectedBoat] = useState<string>("");
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split("T")[0]);
-  const [dbSlots, setDbSlots] = useState<SlotStatus[]>([]);
+  const [cargando, setCargando] = useState(true);
+  /** Día seleccionado (vista Por día y tarjetas de la vista Por barco). */
+  const [fecha, setFecha] = useState<string>(() => aIso(new Date()));
+  /** Mes visible en el mini-calendario y rango de datos que se carga. */
+  const [mesRef, setMesRef] = useState(() => {
+    const hoy = new Date();
+    return { anio: hoy.getFullYear(), mes: hoy.getMonth() };
+  });
+  const [vista, setVista] = useState<VistaCalendario>("barco");
+  const [busqueda, setBusqueda] = useState("");
+  const [slots, setSlots] = useState<SlotFila[]>([]);
+  const [externas, setExternas] = useState<ExternaDia[]>([]);
   const [canales, setCanales] = useState<Record<string, CanalBloqueo>>({});
-  const [franjas, setFranjas] = useState<FranjaHoraria[]>(FRANJAS_POR_DEFECTO);
+  const [trabajando, setTrabajando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [liberando, setLiberando] = useState(false);
   /** Agencia sin rol de armador: calendario en modo consulta (0047). */
   const [modoConsulta, setModoConsulta] = useState(false);
+  /** Barco cuyo modal de detalle está abierto. */
+  const [detalleBarco, setDetalleBarco] = useState<Boat | null>(null);
+  const [tarifasBarco, setTarifasBarco] = useState<TarifaBarco[]>([]);
 
   const supabase = useMemo(() => createClient(), []);
   const { t } = useIdioma();
@@ -47,10 +140,13 @@ export default function CalendarPage() {
   const fetchBoats = useCallback(async () => {
     const [contexto, barcosRes] = await Promise.all([
       obtenerContextoSesion(),
-      supabase.from("barcos").select("id, nombre").order("nombre"),
+      supabase
+        .from("barcos")
+        .select("id, nombre, capacidad, imagenes, ficha_extendida")
+        .order("nombre"),
     ]);
 
-    let filas = barcosRes.data ?? [];
+    let filas = (barcosRes.data ?? []) as Boat[];
     const empresaActiva = contexto?.empresaActiva ?? null;
     const consulta =
       Boolean(empresaActiva) &&
@@ -66,124 +162,159 @@ export default function CalendarPage() {
         .select(COLUMNAS_ACUERDO_FIRMA)
         .eq("agencia_id", empresaActiva.empresaId);
       const vigentes = ((acuerdos ?? []) as AcuerdoParaFirma[]).filter(acuerdoFirmado);
-      filas = filas.filter((barco) => vigentes.some((acuerdo) => acuerdoCubreBarco(acuerdo, barco.id)));
+      filas = filas.filter((barco) =>
+        vigentes.some((acuerdo) => acuerdoCubreBarco(acuerdo, barco.id)),
+      );
     }
 
-    if (filas.length > 0) {
-      setBoats(filas);
-      setSelectedBoat((prev) => prev || filas[0].id);
-    }
+    setBoats(filas);
+    setCargando(false);
   }, [supabase]);
 
-  const fetchAvailability = useCallback(async () => {
-    if (!selectedBoat || !selectedDate) return;
-    
-    const { data, error } = await supabase
-      .from("disponibilidad")
-      .select("*")
-      .eq("barco_id", selectedBoat)
-      .eq("fecha", selectedDate);
-
-    if (error) {
-      setError(error.message);
-      return;
-    }
-    const filas = data || [];
-    setDbSlots(filas);
-
-    // Plataforma del canal que bloquea cada franja (reservas_externas, 0042).
-    const idsExternos = [
-      ...new Set(filas.map((f) => f.reserva_externa_id).filter((v): v is string => Boolean(v))),
-    ];
-    if (idsExternos.length === 0) {
+  /**
+   * Carga de todo el mes visible de una sola vez (0048): franjas ocupadas de
+   * toda la flota + reservas de canales externos que pisan cualquier día.
+   */
+  const fetchMes = useCallback(async () => {
+    if (boats.length === 0) {
+      setSlots([]);
+      setExternas([]);
       setCanales({});
       return;
     }
-    const { data: externas } = await supabase
-      .from("reservas_externas")
-      .select("id, plataforma, resumen")
-      .in("id", idsExternos);
+
+    const desde = primerDiaMes(mesRef.anio, mesRef.mes);
+    const hasta = ultimoDiaMes(mesRef.anio, mesRef.mes);
+    const ids = boats.map((barco) => barco.id);
+
+    const [disponibilidadRes, externasRes] = await Promise.all([
+      supabase
+        .from("disponibilidad")
+        .select("id, barco_id, fecha, clave_franja, estado, expires_at, reserva_externa_id")
+        .in("barco_id", ids)
+        .gte("fecha", desde)
+        .lte("fecha", hasta),
+      supabase
+        .from("reservas_externas")
+        .select("id, barco_id, plataforma, resumen, cliente_nombre, fecha_inicio, fecha_fin")
+        .in("barco_id", ids)
+        .lte("fecha_inicio", hasta)
+        .gte("fecha_fin", desde),
+    ]);
+
+    if (disponibilidadRes.error) {
+      setError(disponibilidadRes.error.message);
+      return;
+    }
+
+    setSlots((disponibilidadRes.data ?? []) as SlotFila[]);
+
+    const filasExternas = (externasRes.data ?? []) as ExternaDia[];
+    setExternas(filasExternas);
+
+    // Plataforma del canal que bloquea cada franja (reservas_externas, 0042).
     const mapa: Record<string, CanalBloqueo> = {};
-    for (const externa of externas ?? []) mapa[externa.id] = externa;
+    for (const externa of filasExternas) {
+      mapa[externa.id] = {
+        id: externa.id,
+        plataforma: externa.plataforma,
+        resumen: externa.resumen,
+      };
+    }
     setCanales(mapa);
-  }, [supabase, selectedBoat, selectedDate]);
+  }, [supabase, boats, mesRef]);
 
   useEffect(() => {
-    const loadBoats = async () => { await fetchBoats(); };
-    loadBoats();
+    const timer = setTimeout(() => {
+      void fetchBoats();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchBoats]);
 
   useEffect(() => {
-    const loadAvailability = async () => { await fetchAvailability(); };
-    loadAvailability();
-  }, [fetchAvailability]);
+    const timer = setTimeout(() => {
+      void fetchMes();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchMes]);
 
-  // Franjas configuradas por el armador del barco (catálogo como respaldo).
-  useEffect(() => {
-    let activo = true;
-    if (!selectedBoat) {
-      const timer = setTimeout(() => {
-        if (activo) setFranjas(FRANJAS_POR_DEFECTO);
-      }, 0);
-      return () => { activo = false; clearTimeout(timer); };
-    }
-    const cargarFranjas = async () => {
-      const resultado = await consultarFranjasDisponibles({ barcoId: selectedBoat });
-      if (!activo) return;
-      setFranjas(resultado.ok && resultado.data.length > 0 ? resultado.data : FRANJAS_POR_DEFECTO);
-    };
-    cargarFranjas();
-    return () => { activo = false; };
-  }, [selectedBoat]);
-
-  const toggleSlot = async (slotName: string) => {
+  /** Alterna una franja de un barco en un día (bloquear / liberar). */
+  const toggleSlot = async (barcoId: string, dia: string, clave: string) => {
     if (modoConsulta) {
       toast.info(t("calendario.consulta-toast"));
       return;
     }
 
-    const existingSlot = dbSlots.find((s) => s.clave_franja === slotName);
+    const llave = `${barcoId}|${dia}|${clave}`;
+    const existente = slots.find(
+      (slot) => slot.barco_id === barcoId && slot.fecha === dia && slot.clave_franja === clave,
+    );
 
-    if (existingSlot) {
-      // Bloqueo de canal externo (Click&Boat, Viator, webhook…): lo gestiona la
-      // sincronización, así que no se libera ni se borra a mano desde aquí.
-      if (existingSlot.reserva_externa_id) {
-        const canal = canales[existingSlot.reserva_externa_id];
-        toast.info(
-          `${t("calendario.canal-toast-inicio")} ${canal?.plataforma ?? t("calendario.canal-desconocido")}. ${t("calendario.canal-toast-nota")}`
-        );
-        return;
-      }
+    setTrabajando(llave);
+    try {
+      if (existente) {
+        // Bloqueo de canal externo (Click&Boat, Viator, webhook…): lo gestiona la
+        // sincronización, así que no se libera ni se borra a mano desde aquí.
+        if (existente.reserva_externa_id) {
+          const canal = canales[existente.reserva_externa_id];
+          toast.info(
+            `${t("calendario.canal-toast-inicio")} ${canal?.plataforma ?? t("calendario.canal-desconocido")}. ${t("calendario.canal-toast-nota")}`,
+          );
+          return;
+        }
 
-      // Un TBC se libera con la RPC (respeta permisos y avisa si procede).
-      if (existingSlot.estado === "tbc") {
-        const result = await liberarTbc({
-          barcoId: selectedBoat,
-          fecha: selectedDate,
-          claveFranja: slotName,
-        });
-        if (!result.ok) {
-          setError(t("calendario.error-liberar-tbc") + " " + result.error);
+        // Un TBC se libera con la RPC (respeta permisos y avisa si procede).
+        if (existente.estado === "tbc") {
+          const result = await liberarTbc({ barcoId, fecha: dia, claveFranja: clave });
+          if (!result.ok) {
+            setError(t("calendario.error-liberar-tbc") + " " + result.error);
+            return;
+          }
+          setError(null);
+          setSlots((prev) => prev.filter((slot) => slot.id !== existente.id));
+          toast.success(t("calendario.tbc-liberado"));
+          return;
+        }
+
+        const { error } = await supabase.from("disponibilidad").delete().eq("id", existente.id);
+        if (error) {
+          setError(error.message);
           return;
         }
         setError(null);
-        setDbSlots(dbSlots.filter((s) => s.id !== existingSlot.id));
-        toast.success(t("calendario.tbc-liberado"));
+        setSlots((prev) => prev.filter((slot) => slot.id !== existente.id));
         return;
       }
 
-      const { error } = await supabase.from("disponibilidad").delete().eq("id", existingSlot.id);
-      if (!error) setDbSlots(dbSlots.filter((s) => s.id !== existingSlot.id));
-      else setError(error.message);
-    } else {
       const { data, error } = await supabase
         .from("disponibilidad")
-        .insert([{ barco_id: selectedBoat, fecha: selectedDate, clave_franja: slotName, estado: "bloqueado" }])
-        .select().single();
+        .insert([{ barco_id: barcoId, fecha: dia, clave_franja: clave, estado: "bloqueado" }])
+        .select("id, barco_id, fecha, clave_franja, estado, expires_at, reserva_externa_id")
+        .single();
 
-      if (!error && data) setDbSlots([...dbSlots, data]);
-      else if (error) setError(error.message);
+      if (error) {
+        setError(error.message);
+        return;
+      }
+      if (data) {
+        setError(null);
+        setSlots((prev) => [...prev, data as SlotFila]);
+      }
+    } finally {
+      setTrabajando(null);
     }
+  };
+
+  /** Abre el modal de detalle del barco y carga sus tarifas. */
+  const abrirDetalle = async (barco: Boat) => {
+    setDetalleBarco(barco);
+    setTarifasBarco([]);
+    const { data } = await supabase
+      .from("tarifas")
+      .select("id, duracion_horas, price, route, discount_pct")
+      .eq("barco_id", barco.id)
+      .order("duracion_horas", { ascending: true });
+    setTarifasBarco((data ?? []) as TarifaBarco[]);
   };
 
   const handleLiberarExpirados = async () => {
@@ -198,7 +329,7 @@ export default function CalendarPage() {
     } else {
       setError(null);
       if (result.data.liberados > 0) {
-        await fetchAvailability();
+        await fetchMes();
         toast.success(`${result.data.liberados} ${t("calendario.tbc-expirados-liberados")}`);
       } else {
         toast.info(t("calendario.sin-tbc-caducados"));
@@ -206,6 +337,145 @@ export default function CalendarPage() {
     }
     setLiberando(false);
   };
+
+  /* ------------------------- Datos derivados de la vista ------------------------- */
+
+  /** Título del periodo: nombre del día en vista Por día, mes en Por barco. */
+  const tituloPeriodo = useMemo(() => {
+    if (vista === "dia") return fechaLarga(fecha);
+    const texto = new Date(mesRef.anio, mesRef.mes, 1).toLocaleDateString("es-ES", {
+      month: "long",
+      year: "numeric",
+    });
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+  }, [vista, fecha, mesRef]);
+
+  /** Franjas del día seleccionado: catálogo por defecto + claves extra en BD. */
+  const clavesDia = useMemo(() => {
+    const claves = FRANJAS_POR_DEFECTO.map((franja) => franja.clave);
+    const extras = new Set<string>();
+    for (const slot of slots) {
+      if (slot.fecha !== fecha || !slot.clave_franja) continue;
+      if (!claves.includes(slot.clave_franja)) extras.add(slot.clave_franja);
+    }
+    return [...claves, ...Array.from(extras).sort()];
+  }, [slots, fecha]);
+
+  /** Índice rápido `barco|fecha|clave` → fila de `disponibilidad`. */
+  const mapaSlots = useMemo(() => {
+    const mapa = new Map<string, SlotFila>();
+    for (const slot of slots) {
+      if (!slot.barco_id) continue;
+      mapa.set(`${slot.barco_id}|${slot.fecha}|${slot.clave_franja}`, slot);
+    }
+    return mapa;
+  }, [slots]);
+
+  /** Barcos visibles tras el buscador de flota. */
+  const flotaFiltrada = useMemo(() => {
+    const texto = busqueda.trim().toLowerCase();
+    if (!texto) return boats;
+    return boats.filter((barco) => barco.nombre.toLowerCase().includes(texto));
+  }, [boats, busqueda]);
+
+  /** Celdas del mini-calendario, con la semana empezando en lunes. */
+  const celdasMes = useMemo(() => {
+    const total = new Date(mesRef.anio, mesRef.mes + 1, 0).getDate();
+    const huecos = (new Date(mesRef.anio, mesRef.mes, 1).getDay() + 6) % 7;
+    const celdas: { clave: string; dia: number | null; fecha: string | null }[] = [];
+    for (let i = 0; i < huecos; i += 1) {
+      celdas.push({ clave: `hueco-${i}`, dia: null, fecha: null });
+    }
+    for (let dia = 1; dia <= total; dia += 1) {
+      const iso = aIso(new Date(mesRef.anio, mesRef.mes, dia));
+      celdas.push({ clave: iso, dia, fecha: iso });
+    }
+    return celdas;
+  }, [mesRef]);
+
+  /** Reservas de canales externos que pisan el día seleccionado. */
+  const externasDelDia = useMemo(
+    () => externas.filter((ext) => ext.fecha_inicio <= fecha && ext.fecha_fin >= fecha),
+    [externas, fecha],
+  );
+
+  /** Ocupación por día (punto de color en el mini-calendario). */
+  const ocupacionPorDia = useMemo(() => {
+    const conteo: Record<string, number> = {};
+    for (const slot of slots) conteo[slot.fecha] = (conteo[slot.fecha] ?? 0) + 1;
+    for (const ext of externas) {
+      let cursor = desdeIso(ext.fecha_inicio);
+      const fin = desdeIso(ext.fecha_fin);
+      let guardia = 0;
+      while (cursor <= fin && guardia < 400) {
+        const iso = aIso(cursor);
+        conteo[iso] = (conteo[iso] ?? 0) + 1;
+        cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+        guardia += 1;
+      }
+    }
+    return conteo;
+  }, [slots, externas]);
+
+  const hoyIso = aIso(new Date());
+
+  /** Mueve el periodo: un día en vista Por día, un mes en vista Por barco. */
+  const mover = (delta: number) => {
+    if (vista === "dia") {
+      const actual = desdeIso(fecha);
+      const nueva = new Date(actual.getFullYear(), actual.getMonth(), actual.getDate() + delta);
+      setFecha(aIso(nueva));
+      setMesRef({ anio: nueva.getFullYear(), mes: nueva.getMonth() });
+      return;
+    }
+    setMesRef((prev) => {
+      const nueva = new Date(prev.anio, prev.mes + delta, 1);
+      return { anio: nueva.getFullYear(), mes: nueva.getMonth() };
+    });
+  };
+
+  const irHoy = () => {
+    const hoy = new Date();
+    setFecha(aIso(hoy));
+    setMesRef({ anio: hoy.getFullYear(), mes: hoy.getMonth() });
+  };
+
+  /** Estado visual de una franja: colores `boat_status` + canal externo. */
+  const estiloSlot = (
+    barcoId: string,
+    clave: string,
+  ): { clases: string; etiqueta: string; canal?: CanalBloqueo; slot?: SlotFila } => {
+    const slot = mapaSlots.get(`${barcoId}|${fecha}|${clave}`);
+    const canal = slot?.reserva_externa_id ? canales[slot.reserva_externa_id] : undefined;
+    if (canal) {
+      return {
+        clases: "border-amber-400/50 bg-amber-500/10 text-amber-200",
+        etiqueta: canal.plataforma,
+        canal,
+        slot,
+      };
+    }
+    if (slot?.estado === "reservado") {
+      return { clases: "border-rose-500/50 bg-rose-500/10 text-rose-200", etiqueta: "Reservado", slot };
+    }
+    if (slot?.estado === "tbc") {
+      return { clases: "border-violet-400/50 bg-violet-500/10 text-violet-200", etiqueta: "TBC", slot };
+    }
+    if (slot) {
+      return { clases: "border-slate-400/40 bg-slate-500/15 text-slate-300", etiqueta: "Bloqueado", slot };
+    }
+    return {
+      clases: "border-emerald-500/40 bg-emerald-500/10 text-emerald-200",
+      etiqueta: "Disponible",
+    };
+  };
+
+  /** Ficha técnica normalizada y filas legibles del barco abierto en el modal. */
+  const fichaDetalle = useMemo(
+    () => normalizarFichaExtendida(detalleBarco?.ficha_extendida),
+    [detalleBarco],
+  );
+  const filasFicha = useMemo(() => resumenFichaTecnica(fichaDetalle), [fichaDetalle]);
 
   return (
     <div className="space-y-6">
@@ -237,79 +507,551 @@ export default function CalendarPage() {
         </div>
       )}
 
-      <div data-seccion-tour="selector-disponibilidad" className="bg-slate-800 p-6 rounded-xl border border-slate-900/8 flex flex-col md:flex-row gap-6">
-        <div className="flex-1">
-          <label className="block text-sm text-slate-300 mb-2">{t("calendario.seleccionar-barco")}</label>
-          <select value={selectedBoat} onChange={(e) => setSelectedBoat(e.target.value)} className="w-full bg-slate-900 text-white px-3 py-2.5 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500">
-            {boats.length === 0 && <option value="">{t("calendario.sin-barcos")}</option>}
-            {boats.map((b) => <option key={b.id} value={b.id}>{b.nombre}</option>)}
-          </select>
+      {/* TOOLBAR (0048): periodo, buscador de flota y conmutador Por barco / Por día */}
+      <div
+        data-seccion-tour="selector-disponibilidad"
+        className="surface flex flex-col gap-3 rounded-2xl p-4 lg:flex-row lg:items-center lg:justify-between"
+      >
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => mover(-1)}
+            aria-label="Periodo anterior"
+            className="rounded-xl border border-white/15 bg-white/5 p-2 text-slate-200 transition hover:bg-white/10"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <span className="min-w-[150px] text-center text-sm font-semibold capitalize text-white">
+            {tituloPeriodo}
+          </span>
+          <button
+            type="button"
+            onClick={() => mover(1)}
+            aria-label="Periodo siguiente"
+            className="rounded-xl border border-white/15 bg-white/5 p-2 text-slate-200 transition hover:bg-white/10"
+          >
+            <ChevronRight size={16} />
+          </button>
+          <button
+            type="button"
+            data-seccion-tour="boton-hoy"
+            onClick={irHoy}
+            className="rounded-xl border border-lux-turquoise/40 bg-lux-turquoise/10 px-3 py-2 text-xs font-bold uppercase tracking-wider text-lux-aqua transition hover:bg-lux-turquoise/20"
+          >
+            HOY
+          </button>
         </div>
-        <div className="flex-1">
-          <label className="block text-sm text-slate-300 mb-2">{t("calendario.seleccionar-fecha")}</label>
-          <input type="date" value={selectedDate} min={new Date().toISOString().split("T")[0]} onChange={(e) => setSelectedDate(e.target.value)} className="w-full bg-slate-900 text-white px-3 py-2.5 rounded-lg border border-slate-900/8 focus:outline-none focus:border-blue-500" />
+
+        <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center lg:max-w-xl">
+          <div
+            data-seccion-tour="buscador-flota"
+            className="flex flex-1 items-center gap-2 rounded-xl border border-white/15 bg-[#0b1120] px-3"
+          >
+            <Search size={15} className="shrink-0 text-slate-400" />
+            <input
+              type="search"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar barco..."
+              aria-label="Buscar barco"
+              className="w-full bg-transparent py-2 text-sm text-white outline-none"
+            />
+          </div>
+          <input
+            type="date"
+            data-seccion-tour="selector-fecha"
+            value={fecha}
+            onChange={(e) => setFecha(e.target.value)}
+            aria-label="Fecha"
+            className="rounded-xl border border-white/15 bg-[#0b1120] px-3 py-2 text-sm text-white outline-none focus:border-lux-turquoise"
+          />
+        </div>
+
+        <div data-seccion-tour="toggle-vista" className="inline-flex rounded-xl border border-white/15 bg-white/5 p-1">
+          <button
+            type="button"
+            data-tour-tab="calendario-barco"
+            onClick={() => setVista("barco")}
+            aria-pressed={vista === "barco"}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              vista === "barco" ? "bg-lux-turquoise/20 text-lux-aqua" : "text-slate-300 hover:text-white"
+            }`}
+          >
+            Por barco
+          </button>
+          <button
+            type="button"
+            data-tour-tab="calendario-dia"
+            onClick={() => setVista("dia")}
+            aria-pressed={vista === "dia"}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              vista === "dia" ? "bg-lux-turquoise/20 text-lux-aqua" : "text-slate-300 hover:text-white"
+            }`}
+          >
+            Por día
+          </button>
         </div>
       </div>
 
-      <div className="bg-slate-800 p-6 rounded-xl border border-slate-900/8">
-        <h2 className="text-xl font-bold text-white mb-4">{t("calendario.horarios-dia")}</h2>
-        {!selectedBoat ? (
-          <p className="text-slate-400">{t("calendario.selecciona-barco")}</p>
-        ) : (
-          <div data-seccion-tour="franjas-disponibilidad" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {franjas.map((franja) => {
-              const { horas, etiqueta } = formatearClaveFranja(franja.clave);
-              const isBlocked = dbSlots.find((s) => s.clave_franja === franja.clave);
-              // Bloqueo de un canal externo (feed .ics o webhook, 0042).
-              const canal = isBlocked?.reserva_externa_id ? canales[isBlocked.reserva_externa_id] : undefined;
-              const clases = canal
-                ? "bg-amber-500/10 border-amber-500/50 text-amber-300"
-                : isBlocked
-                  ? "bg-red-500/10 border-red-500/50 text-red-400"
-                  : `bg-green-500/10 border-green-500/50 text-green-400${modoConsulta ? "" : " hover:bg-green-500/20"}`;
-              return (
-                <div
-                  key={franja.id}
-                  data-seccion-tour={canal ? "franja-canal-externo" : undefined}
-                  onClick={modoConsulta ? undefined : () => toggleSlot(franja.clave)}
-                  className={`p-4 rounded-xl border-2 transition-all ${modoConsulta ? "cursor-default" : "cursor-pointer"} ${clases}`}
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="font-bold">{horas}</span>
-                    <span className="text-sm font-medium">
-                      {isBlocked
-                        ? canal
-                          ? `${t("calendario.estado-canal")} · ${canal.plataforma}`
-                          : isBlocked.estado === "tbc"
-                            ? "TBC"
-                            : t("calendario.estado-bloqueado")
-                        : t("calendario.estado-disponible")}
+      {vista === "barco" ? (
+        <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
+          {/* Mini-calendario del mes, semana de lunes a domingo */}
+          <aside data-seccion-tour="mini-calendario" className="surface h-fit rounded-2xl p-4">
+            <p className="mb-3 text-center text-sm font-semibold capitalize text-white">
+              {new Date(mesRef.anio, mesRef.mes, 1).toLocaleDateString("es-ES", {
+                month: "long",
+                year: "numeric",
+              })}
+            </p>
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider text-sky-200/60">
+              {DIAS_SEMANA.map((dia) => (
+                <span key={dia}>{dia}</span>
+              ))}
+            </div>
+            <div className="mt-2 grid grid-cols-7 gap-1">
+              {celdasMes.map((celda) => {
+                if (!celda.fecha) return <span key={celda.clave} />;
+                const ocupadas = ocupacionPorDia[celda.fecha] ?? 0;
+                const activo = celda.fecha === fecha;
+                const esHoy = celda.fecha === hoyIso;
+                return (
+                  <button
+                    key={celda.clave}
+                    type="button"
+                    data-seccion-tour="mini-calendario-dia"
+                    onClick={() => setFecha(celda.fecha as string)}
+                    aria-label={`Seleccionar ${celda.fecha}`}
+                    aria-pressed={activo}
+                    className={`flex h-9 flex-col items-center justify-center rounded-lg border text-xs transition ${
+                      activo
+                        ? "border-lux-turquoise bg-lux-turquoise/20 font-bold text-lux-aqua"
+                        : esHoy
+                          ? "border-white/30 bg-white/10 font-semibold text-white"
+                          : "border-white/10 bg-white/5 text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    {celda.dia}
+                    <span
+                      className={`mt-0.5 h-1 w-1 rounded-full ${
+                        ocupadas > 0 ? "bg-amber-400" : "bg-transparent"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-[11px] text-slate-400">
+              Día activo: <strong className="text-slate-200">{fechaLarga(fecha)}</strong>
+            </p>
+          </aside>
+
+          {/* Tarjetas de la flota con las franjas del día seleccionado */}
+          <section className="min-w-0 space-y-3">
+            {cargando ? (
+              <p className="surface rounded-2xl p-6 text-sm text-slate-400">
+                {t("flota.cargando-barcos")}
+              </p>
+            ) : flotaFiltrada.length === 0 ? (
+              <p
+                data-seccion-tour="calendario-vacio"
+                className="surface rounded-2xl p-6 text-center text-sm text-slate-400"
+              >
+                {t("calendario.sin-barcos")}
+              </p>
+            ) : (
+              <div
+                data-seccion-tour="flota-calendario"
+                className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+              >
+                {flotaFiltrada.map((barco) => (
+                  <article
+                    key={barco.id}
+                    data-seccion-tour="tarjeta-barco-calendario"
+                    className="surface card-luxury-hover flex flex-col gap-3 rounded-2xl p-4"
+                  >
+                    <header className="flex items-center gap-3">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-white/5">
+                        {barco.imagenes?.[0] ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={barco.imagenes[0]}
+                            alt={`Portada de ${barco.nombre}`}
+                            className="h-full w-full object-cover"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center text-slate-400">
+                            <Ship size={18} />
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-bold text-white">{barco.nombre}</h3>
+                        <p className="text-[11px] text-slate-400">
+                          {barco.capacidad ?? "—"} plazas
+                        </p>
+                      </div>
+                    </header>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {clavesDia.map((clave) => {
+                        const { horas, etiqueta } = formatearClaveFranja(clave);
+                        const estilo = estiloSlot(barco.id, clave);
+                        const llave = `${barco.id}|${fecha}|${clave}`;
+                        return (
+                          <button
+                            key={clave}
+                            type="button"
+                            data-seccion-tour={estilo.canal ? "franja-canal-externo" : "franja-dia"}
+                            onClick={() => void toggleSlot(barco.id, fecha, clave)}
+                            disabled={modoConsulta || trabajando === llave}
+                            title={`${horas}${etiqueta ? ` · ${etiqueta}` : ""} — ${estilo.etiqueta}`}
+                            aria-label={`${barco.nombre} · ${fecha} · ${horas} — ${estilo.etiqueta}`}
+                            className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition disabled:cursor-default ${
+                              trabajando === llave ? "animate-pulse" : ""
+                            } ${estilo.clases}`}
+                          >
+                            {trabajando === llave ? "…" : horas}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      data-seccion-tour="ver-detalles-barco"
+                      onClick={() => void abrirDetalle(barco)}
+                      className="mt-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
+                    >
+                      Ver detalles
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        <div data-seccion-tour="vista-por-dia" className="space-y-3">
+          {/* Rejilla flota × franjas del día (0048) */}
+          <div className="surface overflow-x-auto rounded-2xl p-4">
+            <div style={{ minWidth: `${200 + clavesDia.length * 104}px` }}>
+              <div
+                className="grid items-center gap-1 border-b border-white/10 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400"
+                style={{ gridTemplateColumns: `200px repeat(${clavesDia.length}, minmax(0, 1fr))` }}
+              >
+                <span>Flota</span>
+                {clavesDia.map((clave) => {
+                  const { horas } = formatearClaveFranja(clave);
+                  return (
+                    <span key={clave} className="text-center">
+                      {horas}
                     </span>
+                  );
+                })}
+              </div>
+
+              {cargando ? (
+                <p className="py-6 text-center text-sm text-slate-400">
+                  {t("flota.cargando-barcos")}
+                </p>
+              ) : flotaFiltrada.length === 0 ? (
+                <p className="py-6 text-center text-sm text-slate-400">
+                  {t("calendario.sin-barcos")}
+                </p>
+              ) : (
+                flotaFiltrada.map((barco) => (
+                  <div
+                    key={barco.id}
+                    data-seccion-tour="fila-barco-dia"
+                    className="grid items-center gap-1 border-b border-white/5 py-1.5 last:border-b-0"
+                    style={{ gridTemplateColumns: `200px repeat(${clavesDia.length}, minmax(0, 1fr))` }}
+                  >
+                    <div className="flex min-w-0 items-center gap-2 pr-2">
+                      <Ship size={14} className="shrink-0 text-slate-400" />
+                      <button
+                        type="button"
+                        onClick={() => void abrirDetalle(barco)}
+                        title={`Ver detalles de ${barco.nombre}`}
+                        className="truncate text-left text-xs font-semibold text-white transition hover:text-lux-aqua"
+                      >
+                        {barco.nombre}
+                      </button>
+                    </div>
+                    {clavesDia.map((clave) => {
+                      const estilo = estiloSlot(barco.id, clave);
+                      const llave = `${barco.id}|${fecha}|${clave}`;
+                      const ocupada = trabajando === llave;
+                      const texto = ocupada
+                        ? "…"
+                        : estilo.canal
+                          ? estilo.canal.plataforma.slice(0, 9)
+                          : estilo.etiqueta === "Disponible"
+                            ? "+"
+                            : estilo.etiqueta;
+                      return (
+                        <button
+                          key={clave}
+                          type="button"
+                          data-seccion-tour={estilo.canal ? "franja-canal-externo" : "franja-dia"}
+                          onClick={() => void toggleSlot(barco.id, fecha, clave)}
+                          disabled={modoConsulta || ocupada}
+                          title={`${barco.nombre} · ${clave} — ${estilo.etiqueta}`}
+                          aria-label={`${barco.nombre} · ${fecha} · ${clave} — ${estilo.etiqueta}`}
+                          className={`h-9 truncate rounded-lg border px-1 text-[10px] font-semibold transition disabled:cursor-default ${
+                            ocupada ? "animate-pulse" : ""
+                          } ${modoConsulta ? "" : "hover:brightness-110"} ${estilo.clases}`}
+                        >
+                          {texto}
+                        </button>
+                      );
+                    })}
                   </div>
-                  <p className="text-[11px] mt-1 opacity-80">
-                    {etiqueta ?? t("calendario.franja")}{franja.puerto ? ` · ${franja.puerto}` : ""}
-                  </p>
-                  {canal?.resumen && <p className="text-[11px] mt-1 opacity-80">{canal.resumen}</p>}
-                  {isBlocked?.estado === "tbc" && isBlocked.expires_at && (
-                    <p className="text-xs mt-1 font-bold">
-                      {t("calendario.tbc-hasta")} {new Date(isBlocked.expires_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Reservas de canales externos que pisan el día seleccionado */}
+          <div data-seccion-tour="externas-dia" className="surface rounded-2xl p-4">
+            <h3 className="mb-2 text-sm font-semibold text-white">Reservas externas del día</h3>
+            {externasDelDia.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                Sin reservas de canales externos en esta fecha.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {externasDelDia.map((externa) => {
+                  const barco = boats.find((item) => item.id === externa.barco_id);
+                  return (
+                    <li
+                      key={externa.id}
+                      data-seccion-tour="fila-externa-dia"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs"
+                    >
+                      <span className="font-semibold text-amber-200">
+                        {externa.plataforma} · {barco?.nombre ?? "Barco no disponible"}
+                      </span>
+                      <span className="text-slate-300">
+                        {externa.cliente_nombre ?? externa.resumen ?? "Reserva de canal externo"}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {externa.fecha_inicio} → {externa.fecha_fin}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Leyenda de estados de las franjas */}
+      <div
+        data-seccion-tour="leyenda-calendario"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-[11px] font-semibold text-slate-300"
+      >
+        {LEYENDA_ESTADOS.map((item) => (
+          <span key={item.texto} className="inline-flex items-center gap-1.5">
+            <span className={`h-2.5 w-2.5 rounded-full border ${item.clases}`} />
+            {item.texto}
+          </span>
+        ))}
+        <span className="ml-auto hidden text-[11px] font-normal text-slate-400 sm:inline">
+          {modoConsulta
+            ? "Modo consulta: solo lectura"
+            : "Pulsa una franja para bloquear o liberar"}
+        </span>
+      </div>
+
+      {/* Modal rápido de detalle del barco (0048) */}
+      {detalleBarco && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-lux-navy/60 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detalles de ${detalleBarco.nombre}`}
+          onClick={() => setDetalleBarco(null)}
+        >
+          <div
+            data-seccion-tour="modal-detalle-barco"
+            className="surface flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-2xl"
+            onClick={(evento) => evento.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-900/8 p-4">
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-lg font-semibold text-white">
+                  {detalleBarco.nombre}
+                </h2>
+                <p className="text-xs text-slate-400">{detalleBarco.capacidad ?? "—"} plazas</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetalleBarco(null)}
+                aria-label="Cerrar detalle"
+                className="rounded-lg border border-white/15 bg-white/5 p-2 text-slate-300 transition hover:bg-white/10"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="custom-scrollbar space-y-4 overflow-y-auto p-4">
+              {detalleBarco.imagenes && detalleBarco.imagenes.length > 0 && (
+                <div data-seccion-tour="fotos-barco-detalle" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {detalleBarco.imagenes.slice(0, 6).map((url, indice) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={`${url}-${indice}`}
+                      src={url}
+                      alt={`${detalleBarco.nombre} ${indice + 1}`}
+                      className="h-24 w-full rounded-xl border border-white/10 object-cover"
+                      loading="lazy"
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Ficha técnica de solo lectura (0048) */}
+              <div
+                data-seccion-tour="resumen-ficha-barco"
+                className="rounded-xl border border-white/10 bg-white/5 p-3"
+              >
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-sky-200/70">
+                  Ficha técnica
+                </p>
+                {filasFicha.length === 0 && fichaDetalle.amenidades.length === 0 ? (
+                  <p className="text-xs text-slate-400">Sin ficha técnica registrada.</p>
+                ) : (
+                  <>
+                    {filasFicha.length > 0 && (
+                      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
+                        {filasFicha.map((fila) => (
+                          <div key={fila.etiqueta} className="min-w-0">
+                            <dt className="text-[10px] uppercase tracking-wider text-slate-400">
+                              {fila.etiqueta}
+                            </dt>
+                            <dd className="truncate font-semibold text-slate-200">{fila.valor}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                    {fichaDetalle.amenidades.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {fichaDetalle.amenidades.map((amenidad) => (
+                          <span
+                            key={amenidad}
+                            className="rounded-full border border-lux-turquoise/30 bg-lux-turquoise/10 px-2 py-0.5 text-[10px] font-semibold text-lux-aqua"
+                          >
+                            {amenidad}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {fichaDetalle.rutas_combustible.length > 0 && (
+                  <div className="mt-3">
+                    <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-200/70">
+                      Rutas y combustible
                     </p>
+                    <ul className="space-y-1 text-xs">
+                      {fichaDetalle.rutas_combustible.map((ruta) => (
+                        <li
+                          key={ruta.ruta}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5"
+                        >
+                          <span className="font-semibold text-slate-200">{ruta.ruta}</span>
+                          <span className="text-[11px] text-slate-400">
+                            {ruta.millas !== null ? `${ruta.millas} mn` : ""}
+                            {ruta.millas !== null && ruta.litros !== null ? " · " : ""}
+                            {ruta.litros !== null ? `${ruta.litros} L` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              {(fichaDetalle.incluye.length > 0 || fichaDetalle.no_incluye.length > 0) && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {fichaDetalle.incluye.length > 0 && (
+                    <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3">
+                      <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-emerald-600">
+                        Incluye
+                      </p>
+                      <ul className="list-inside list-disc space-y-0.5 text-xs text-slate-200">
+                        {fichaDetalle.incluye.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
-                  {!modoConsulta && (
-                    <p className="text-xs mt-2 opacity-70">
-                      {canal
-                        ? t("calendario.pista-canal")
-                        : isBlocked
-                          ? t("calendario.pista-liberar")
-                          : t("calendario.pista-bloquear")}
-                    </p>
+                  {fichaDetalle.no_incluye.length > 0 && (
+                    <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 p-3">
+                      <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-rose-600">
+                        No incluye
+                      </p>
+                      <ul className="list-inside list-disc space-y-0.5 text-xs text-slate-200">
+                        {fichaDetalle.no_incluye.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                 </div>
-              );
-            })}
+              )}
+
+              {/* Tarifas por duración del barco */}
+              <div
+                data-seccion-tour="tarifas-barco-detalle"
+                className="rounded-xl border border-white/10 bg-white/5 p-3"
+              >
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-sky-200/70">
+                  Tarifas del barco
+                </p>
+                {tarifasBarco.length === 0 ? (
+                  <p className="text-xs text-slate-400">Sin tarifas registradas.</p>
+                ) : (
+                  <ul className="space-y-1.5 text-xs">
+                    {tarifasBarco.map((tarifa) => (
+                      <li
+                        key={tarifa.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5"
+                      >
+                        <span className="font-semibold text-slate-200">
+                          {tarifa.duracion_horas} h{tarifa.route ? ` · ${tarifa.route}` : ""}
+                        </span>
+                        <span className="text-slate-300">
+                          {tarifa.price} €
+                          {tarifa.discount_pct ? ` · -${tarifa.discount_pct} %` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {/* CTA: preparar propuesta para este barco en la fecha activa */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-lux-turquoise/30 bg-lux-turquoise/10 p-3">
+                <p className="text-xs text-slate-300">
+                  ¿Listo para cerrar el charter? Prepara una propuesta con este barco para el{" "}
+                  <strong className="text-white">{fecha}</strong>.
+                </p>
+                <Link
+                  href="/dashboard/proposals"
+                  data-seccion-tour="cta-propuesta-barco"
+                  className="inline-flex items-center gap-2 rounded-xl border border-lux-turquoise/40 bg-lux-turquoise/15 px-3 py-2 text-xs font-semibold text-white transition hover:bg-lux-turquoise/25"
+                >
+                  Crear propuesta
+                </Link>
+              </div>
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

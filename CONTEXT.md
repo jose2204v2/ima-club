@@ -474,6 +474,21 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       `deposito-bloqueado`, `editar-acuerdo` y `acuerdo-sin-firmar-propuesta`.
       **Verificado** (2026-12-17): `tsc --noEmit` + `eslint app utils` con
       `GATE_OK` y `next build` limpio (`BUILD_OK`). Detalle en §6.2.
+- [x] **Bloque 0048 — Ficha técnica extendida y seguro privado del barco,
+      calendario con doble vista (`Por barco` / `Por día`) + modal rápido de
+      detalle y acuerdos agrupados por par `(armador, agencia)`** — **completada**
+      (2026-12-17): migración `0048_ficha_barco_portbase_calendar_y_acuerdos.sql`
+      (aplicada en BD) con `barcos.ficha_extendida` / `barcos.seguro_privado` y la
+      consolidación de `acuerdos_agencia` a una sola fila por par (índice único
+      `(armador_id, agencia_id)`). `FichaBarcoPanel.tsx` edita la ficha técnica
+      extendida y el seguro privado desde Flota; `calendar/page.tsx` estrena
+      conmutador `Por barco` / `Por día`, rejilla flota × franjas, leyenda de
+      estados y modal de detalle del barco; `utils/acuerdos.ts` añade
+      `agruparAcuerdosPorPar` y `/dashboard/acuerdos` pinta un acuerdo por par.
+      Calendario sube a la 2.ª posición del menú lateral. Tutoriales ES/EN
+      actualizados (`ficha-tecnica`, `seguro-privado`, `lista-acuerdos`,
+      `toggle-vista`, `vista-por-dia`, `externas-dia`, `leyenda-calendario`,
+      `modal-detalle-barco`, etc.). Detalle en §6.2.
 
 
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
@@ -2898,6 +2913,55 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
     `data-seccion-tour`.
   - **Verificación** (2026-12-17): `tsc --noEmit` + `eslint app utils`
     (`GATE_OK`) y `next build` limpio (`BUILD_OK`).
+- **Ficha técnica extendida, seguro privado, calendario doble vista y acuerdos
+  agrupados (2026-12-17, migración `0048`)**:
+  - **Migración `0048_ficha_barco_portbase_calendar_y_acuerdos.sql`**
+    (aplicada en BD): `barcos.ficha_extendida` y `barcos.seguro_privado` (jsonb
+    `'{}'` por defecto, con `comment`), y consolidación de los acuerdos
+    duplicados por par `(armador_id, agencia_id)` con índice único para que solo
+    exista una fila por par. `scripts/schema-snapshot.txt` y
+    `utils/database.types.ts` regenerados.
+  - **`utils/ficha-barco.ts`** (nuevo, Zod + helpers puros):
+    `fichaBarcoSchema`, `seguroPrivadoSchema`, `FICHA_EXTENDIDA_VACIA`,
+    `SEGURO_PRIVADO_VACIO`, `normalizarFichaExtendida`, `normalizarSeguroPrivado`,
+    `fichaAJson`, `seguroAJson` y `resumenFichaTecnica`. Campos: eslora, manga,
+    calado, año, motor, potencia, velocidad crucero, puerto base, amenidades,
+    incluye, no incluye, rutas de combustible y camarotes; seguro con
+    aseguradora, póliza, vencimiento, cobertura, teléfono de asistencia y notas.
+  - **`app/actions/ficha-barco.ts`** (nuevo): `guardarFichaBarco` y
+    `guardarSeguroPrivado` con validación Zod y control de permisos (el seguro
+    solo lo edita el armador o el admin).
+  - **Flota** (`app/dashboard/boats/page.tsx` + `FichaBarcoPanel.tsx` nuevo):
+    desplegable «Ficha técnica» por barco con todos los campos ampliados y el
+    bloque «Seguro privado»; anclas `data-seccion-tour="ficha-tecnica"` y
+    `data-seccion-tour="seguro-privado"`.
+  - **Calendario** (`app/dashboard/calendar/page.tsx`): conmutador de vista
+    `Por barco` / `Por día` (`data-tour-tab="calendario-barco"` /
+    `data-tour-tab="calendario-dia"`, `data-seccion-tour="toggle-vista"`),
+    rejilla flota × franjas del día (`mini-calendario`,
+    `tarjeta-barco-calendario`, `vista-por-dia`, `fila-barco-dia`),
+    bloque de reservas externas (`externas-dia`) y leyenda de estados
+    (`leyenda-calendario`). Cada tarjeta abre el modal rápido de detalle
+    (`modal-detalle-barco`, botón `ver-detalles-barco`) con fotos
+    (`fotos-barco-detalle`), resumen de ficha (`resumen-ficha-barco`), tarifas
+    (`tarifas-barco-detalle`) y CTA de propuesta (`cta-propuesta-barco`).
+  - **Acuerdos agrupados**: `utils/acuerdos.ts` añade `AcuerdoPorPar`,
+    `claveParAcuerdo`, `compararAcuerdosDelPar` (prioriza `flota_completa`,
+    luego doble firma, luego más reciente) y `agruparAcuerdosPorPar<T>()`.
+    `app/actions/acuerdos.ts` lo usa en la comprobación de firma por barco
+    (`queCubren`) y en `motivoBloqueoDeposito`; `AcuerdosClient.tsx` deduplica
+    la lista visible por par con `useMemo` sobre la empresa activa
+    (`data-seccion-tour="lista-acuerdos"`).
+  - **Tutoriales** (`utils/tutoriales-seccion.ts`, ES/EN): pasos nuevos
+    `ficha-tecnica`, `seguro-privado`, `lista-acuerdos`, `toggle-vista`,
+    `mini-calendario`, `tarjeta-barco-calendario`, `vista-por-dia`,
+    `fila-barco-dia`, `externas-dia`, `leyenda-calendario`,
+    `ver-detalles-barco`, `modal-detalle-barco`, `fotos-barco-detalle`,
+    `resumen-ficha-barco`, `tarifas-barco-detalle`, `cta-propuesta-barco` y
+    reescritura de `selector-disponibilidad`, con sus anclas
+    `data-seccion-tour`/`data-tour-tab`.
+  - **Verificación** (2026-12-17): `tsc --noEmit` con `TSC_EXIT=0`,
+    `eslint app utils` y `next build` limpios.
 
 ### 6.3 Módulos en progreso (WIP)
 

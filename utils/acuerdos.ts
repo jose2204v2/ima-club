@@ -78,6 +78,69 @@ export function acuerdoPendienteFirmaAgencia(acuerdo: Pick<AcuerdoParaFirma, "fi
 }
 
 /* -----------------------------------------------------------------------------
+ * Agrupación por par (armador, agencia) — 0048
+ * -------------------------------------------------------------------------- */
+
+/** Columnas mínimas para agrupar filas de `acuerdos_agencia` por par. */
+export type AcuerdoPorPar = Pick<
+  AcuerdoParaFirma,
+  'armador_id' | 'agencia_id' | 'flota_completa' | 'firmado_armador_el' | 'firmado_agencia_el'
+> & {
+  id?: string;
+  updated_at?: string | null;
+  created_at?: string | null;
+};
+
+/** Clave estable del par armador ↔ agencia. */
+export function claveParAcuerdo(
+  acuerdo: Pick<AcuerdoParaFirma, 'armador_id' | 'agencia_id'>,
+): string {
+  return `${acuerdo.armador_id}::${acuerdo.agencia_id}`;
+}
+
+/** Peso del acuerdo dentro de su par: flota completa y doble firma primero. */
+function puntuacionAcuerdo(acuerdo: AcuerdoPorPar): number {
+  return (acuerdo.flota_completa ? 4 : 0) + (acuerdoFirmado(acuerdo) ? 2 : 0);
+}
+
+function instanteAcuerdo(acuerdo: AcuerdoPorPar, campo: 'updated_at' | 'created_at'): number {
+  const valor = acuerdo[campo];
+  if (!valor) return 0;
+  const ms = Date.parse(valor);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+/**
+ * Preferencia del acuerdo representante del par, la misma que usa la migración
+ * 0048 al consolidar duplicados: flota completa, doble firma y fila más reciente.
+ */
+export function compararAcuerdosDelPar(a: AcuerdoPorPar, b: AcuerdoPorPar): number {
+  const puntuacion = puntuacionAcuerdo(b) - puntuacionAcuerdo(a);
+  if (puntuacion !== 0) return puntuacion;
+  const actualizado = instanteAcuerdo(b, 'updated_at') - instanteAcuerdo(a, 'updated_at');
+  if (actualizado !== 0) return actualizado;
+  const creado = instanteAcuerdo(b, 'created_at') - instanteAcuerdo(a, 'created_at');
+  if (creado !== 0) return creado;
+  return (a.id ?? '').localeCompare(b.id ?? '');
+}
+
+/**
+ * Agrupa los acuerdos por par (armador, agencia) y devuelve **un acuerdo por
+ * par**: el que cubre la flota completa, después el de doble firma y, a
+ * igualdad, el más reciente. Así la pantalla nunca pinta dos tarjetas del mismo
+ * par aunque la base de datos aún arrastre filas heredadas sin consolidar.
+ */
+export function agruparAcuerdosPorPar<T extends AcuerdoPorPar>(acuerdos: T[]): T[] {
+  const porPar = new Map<string, T>();
+  for (const acuerdo of acuerdos) {
+    const clave = claveParAcuerdo(acuerdo);
+    const actual = porPar.get(clave);
+    if (!actual || compararAcuerdosDelPar(acuerdo, actual) < 0) porPar.set(clave, acuerdo);
+  }
+  return [...porPar.values()];
+}
+
+/* -----------------------------------------------------------------------------
  * Mensajes de bloqueo del depósito del broker (0047)
  * -------------------------------------------------------------------------- */
 

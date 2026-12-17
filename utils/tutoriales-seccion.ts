@@ -913,17 +913,17 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
   "/dashboard/canales": [
     paso(
       "cabecera-seccion",
-      "Centro de Canales Externos (solo Marc y admin)",
-      "External Channels Hub (Marc & admin only)",
-      "Conecta tu flota con Click&Boat y Viator sin tocar código: una API key por canal para leer la flota y una URL iCal por barco con tus reservas y TBC en tiempo real. Solo Marc (empresa armadora) y el administrador.",
-      "Connect your fleet to Click&Boat and Viator with no code: one API key per channel to read the fleet and one iCal URL per boat with your bookings and live TBC holds. Marc (owner company) and the administrator only.",
+      "Centro de Canales Externos (Marc, admin y agencias VIP)",
+      "External Channels Hub (Marc, admin & VIP agencies)",
+      "Conecta tu flota con Click&Boat y Viator sin tocar código: una API key por canal para leer la flota y una URL iCal por barco con tus reservas y TBC en tiempo real. Lo usan Marc (empresa armadora) y el administrador; las agencias VIP (Joel / IMA Club) ven una vista reducida con su API key de agencia y su widget white-label de disponibilidad.",
+      "Connect your fleet to Click&Boat and Viator with no code: one API key per channel to read the fleet and one iCal URL per boat with your bookings and live TBC holds. Marc (owner company) and the administrator use it; VIP agencies (Joel / IMA Club) get a reduced view with their agency API key and their white-label availability widget.",
     ),
     paso(
       "crear-api-key",
       "Crear una API key",
       "Create an API key",
-      "Ponle nombre al canal («Click&Boat», «Viator») y pulsa «Crear clave». La clave completa se muestra una sola vez: cópiala y guárdala; en la base de datos solo vive su huella SHA-256.",
-      "Name the channel («Click&Boat», «Viator») and press «Create key». The full key is shown only once: copy and keep it; only its SHA-256 hash lives in the database.",
+      "Ponle nombre al canal («Click&Boat», «Viator») y pulsa «Crear clave». La clave completa se muestra una sola vez: cópiala y guárdala; en la base de datos solo vive su huella SHA-256. Si eres agencia VIP, la clave identifica a tu agencia ante la API de THE TRIBE; el resto de bloques (URLs iCal, webhook y sincronización) son exclusivos del armador.",
+      "Name the channel («Click&Boat», «Viator») and press «Create key». The full key is shown only once: copy and keep it; only its SHA-256 hash lives in the database. If you are a VIP agency, the key identifies your agency to THE TRIBE API; the remaining blocks (iCal URLs, webhook and sync) are owner-only.",
     ),
     paso(
       "clave-nueva",
@@ -992,8 +992,8 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "embed-disponibilidad",
       "Widget de disponibilidad para tu web",
       "Availability widget for your website",
-      "Genera el código iframe del widget público /embed/disponibilidad: elige el barco y los días visibles (7, 14, 21 o 30), copia el código y pégalo en la web de tu agencia. Es white-label (tu logo y color), de solo lectura —muestra Libre, En proceso, Ocupado y No disponible, nunca datos de clientes— y solo se sirve a empresas con nivel de agente VIP.",
-      "Generates the iframe snippet for the public /embed/disponibilidad widget: choose the boat and how many days to show (7, 14, 21 or 30), copy the code and paste it into your agency website. It is white-label (your logo and colour), read-only —shows Free, In progress, Busy and Unavailable, never customer data— and it is only served to companies with VIP agent level.",
+      "Genera el código iframe del widget público /embed/disponibilidad: elige un barco o «Toda la flota», el idioma (castellano o inglés) y los días visibles (7, 14, 21 o 30), copia el código y pégalo en la web de tu agencia. Si eres agencia VIP, el widget es white-label (tu logo y color) y solo muestra los barcos con acuerdo firmado por ambas partes; es de solo lectura —Libre, En proceso, Ocupado y No disponible, nunca datos de clientes— y solo se sirve a empresas con nivel de agente VIP.",
+      "Generates the iframe snippet for the public /embed/disponibilidad widget: choose a single boat or «Whole fleet», the language (Spanish or English) and how many days to show (7, 14, 21 or 30), copy the code and paste it into your agency website. If you are a VIP agency, the widget is white-label (your logo and colour) and only shows boats with an agreement signed by both parties; it is read-only —Free, In progress, Busy and Unavailable, never customer data— and it is only served to companies with VIP agent level.",
     ),
   ],
   "/dashboard/mecanico": [

@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import {
+  esAgenciaVip,
+  esMecanico,
   esTripulacion,
   tieneTipo,
   type ContextoSesion,
@@ -22,8 +24,9 @@ import type { ResultadoAccion } from '@/utils/operacion';
 /**
  * Centro de Canales Externos (THE TRIBE Bloque E, 0039): API keys por empresa
  * armadora (Click&Boat/Viator) y tokens iCal por barco.
- * Solo Marc (armador) y el admin de plataforma; la RLS es la ultima barrera.
- * La clave completa se devuelve una sola vez, al crearla.
+ * El armador (Marc) y el admin de plataforma gestionan feeds, webhook e iCal;
+ * la agencia VIP (Joel / IMA Club) solo crea y revoca sus API keys de agencia.
+ * La RLS es la ultima barrera. La clave completa se devuelve una sola vez.
  */
 const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'Identificador invalido');
 
@@ -31,18 +34,28 @@ function zodMessage(error: z.ZodError): string {
   return error.issues.map((i) => i.message).join(' · ');
 }
 
-function guardCanales(contexto: ContextoSesion | null): { permitido: true; empresaId: string } | { permitido: false; error: string } {
+function guardCanales(
+  contexto: ContextoSesion | null,
+  opciones: { permitirAgenciaVip?: boolean } = {},
+): { permitido: true; empresaId: string } | { permitido: false; error: string } {
   if (!contexto) return { permitido: false, error: 'Sesion no valida.' };
   const empresa = contexto.empresaActiva;
   if (!empresa) return { permitido: false, error: 'Selecciona una empresa activa.' };
   if (contexto.esAdminPlataforma) return { permitido: true, empresaId: empresa.empresaId };
-  if (esTripulacion(empresa.puesto) || contexto.rol === 'capitan') {
+  if (
+    esTripulacion(empresa.puesto) ||
+    esMecanico(empresa.puesto) ||
+    contexto.rol === 'capitan' ||
+    contexto.rol === 'mecanico'
+  ) {
     return { permitido: false, error: 'La tripulacion no tiene acceso al Centro de Canales.' };
   }
-  if (!tieneTipo(empresa, 'armador')) {
-    return { permitido: false, error: 'El Centro de Canales es exclusivo de Marc (armador) y el administrador.' };
+  if (tieneTipo(empresa, 'armador')) return { permitido: true, empresaId: empresa.empresaId };
+  if (esAgenciaVip(empresa)) {
+    if (opciones.permitirAgenciaVip) return { permitido: true, empresaId: empresa.empresaId };
+    return { permitido: false, error: 'Las agencias VIP solo pueden gestionar sus API keys y el widget de disponibilidad.' };
   }
-  return { permitido: true, empresaId: empresa.empresaId };
+  return { permitido: false, error: 'El Centro de Canales es exclusivo del armador, el administrador y las agencias VIP.' };
 }
 
 const crearKeySchema = z.object({
@@ -61,7 +74,7 @@ export async function crearApiKeyCanales(input: CrearApiKeyCanalesInput): Promis
   const parsed = crearKeySchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
   const contexto = await obtenerContextoSesion();
-  const guard = guardCanales(contexto);
+  const guard = guardCanales(contexto, { permitirAgenciaVip: true });
   if (!guard.permitido) return { ok: false, error: guard.error };
   const generada = generarClaveApi();
   const supabase = await createClient();
@@ -85,7 +98,7 @@ export async function revocarApiKeyCanales(input: ApiKeyCanalesIdInput): Promise
   const parsed = keyIdSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
   const contexto = await obtenerContextoSesion();
-  const guard = guardCanales(contexto);
+  const guard = guardCanales(contexto, { permitirAgenciaVip: true });
   if (!guard.permitido) return { ok: false, error: guard.error };
   const supabase = await createClient();
   const { data: fila } = await supabase

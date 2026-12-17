@@ -3108,6 +3108,40 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
 
 
 
+- **Canales para agencia VIP + widget «Toda la flota» bilingüe — 2026-12-17**:
+  - **Permisos** (`utils/sesion.ts`, `app/actions/canales.ts`): nueva
+    `esAgenciaVip()` (empresa con tipo `agencia` y `nivel_agente = 'vip'`: Joel
+    VIP e IMA Club) y `puedeVerCanales()` ampliado a admin, armador o agencia VIP
+    (sigue cerrado a tripulación, mecánico y capitán); `RUTA_CANALES` abre
+    `/dashboard/canales` a la agencia VIP. `guardCanales(contexto,
+    { permitirAgenciaVip })` solo deja a la agencia VIP `crearApiKeyCanales` y
+    `revocarApiKeyCanales` (clave sobre su `empresa_id`); feeds iCal, tokens,
+    resync y webhook siguen siendo exclusivos del armador.
+  - **`/dashboard/canales` vista agencia VIP** (`app/dashboard/canales/page.tsx`):
+    `cargar()` detecta la vista y carga solo las API keys propias y los
+    `acuerdos_agencia` de la agencia; filtra con `acuerdoFirmado` (doble firma) y
+    `acuerdoCubreBarco` —la RLS `barcos_agencia_autorizada_select` no mira
+    `firmado`— para construir la flota autorizada (`flota_completa` por
+    `armador_id` o lista `barcos`). La pantalla oculta URLs iCal, calendarios
+    entrantes, reservas externas, importación .ics, guía del webhook y guía de
+    conexión; quedan la tarjeta «Crear API key» (copy adaptado a agencia), el
+    widget y la cabecera/mensaje de no autorizado actualizados.
+  - **Widget embebible** (`app/dashboard/canales/SnippetEmbed.tsx`,
+    `app/embed/disponibilidad/page.tsx`): selector de ámbito con «Toda la flota»
+    (`flota=1`), selector de idioma `es` / `en` (`lang`, textos y nombres de
+    franja traducidos), `agencia=<id>` / `empresa=<id>` y `barco`; 7/14/21/30
+    días. En modo agencia VIP el widget es white-label (logo y color de la
+    agencia) y solo sirve barcos con acuerdo firmado por ambas partes; render
+    multi-barco, franjas `tbc` con vencimiento y `no-img-element` desactivado en
+    el logo.
+  - **Tutoriales** (`utils/tutoriales-seccion.ts`, ES/EN): `cabecera-seccion`,
+    `crear-api-key` y `embed-disponibilidad` actualizados con la vista de agencia
+    VIP, «Toda la flota» y el selector de idioma.
+  - **Verificación** (2026-12-17): `tsc --noEmit` + `eslint app utils` sin
+    errores ni avisos (`GATE_OK`) y `next build` con `BUILD_OK`; cierre
+    publicado con commit y push.
+
+
 ### 6.3 Módulos en progreso (WIP)
 
 - Portal público del cliente (`/client/[id]`): ✅ server-side con service role
@@ -3190,6 +3224,11 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
     el portal y cabeceras HTTP. Detalle en §6.2 «Fase 3 — Hardening de seguridad».
     Queda para Fase 4: mover el rate limit a un almacén compartido
     (Redis/Upstash) y añadir CSP con nonces.
+15. ⏳ **Probar el widget y Canales con agencias VIP reales**: entrar como Joel
+    VIP (acuerdo con THE TRIBE firmado → widget con «Toda la flota») y como IMA
+    Club (acuerdo con Marc aún sin firma → widget vacío hasta que ambas partes
+    firmen), y revisar que `/embed/disponibilidad?agencia=<id>&flota=1&lang=en`
+    renderiza la flota autorizada en inglés con logo y color de marca.
 
 ### Fase 4 — Motor ARM e incidencias operativas (`0021`)
 

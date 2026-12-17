@@ -29,7 +29,8 @@ import {
   revocarApiKeyCanales,
   sincronizarCanalesIcal,
 } from "@/app/actions/canales";
-import { puedeVerCanales, type ContextoSesion } from "@/utils/sesion";
+import { esAgenciaVip, puedeVerCanales, type ContextoSesion } from "@/utils/sesion";
+import { acuerdoCubreBarco, acuerdoFirmado, type AcuerdoParaFirma } from "@/utils/acuerdos";
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { StaggerGrid, StaggerItem, InteractiveCard } from "../components/MotionPrimitives";
 import ImportarIcsManual from "./ImportarIcsManual";
@@ -37,8 +38,11 @@ import SnippetEmbed from "./SnippetEmbed";
 
 /**
  * Centro de Canales Externos (THE TRIBE Bloque E, 0039 + 0042).
- * Solo Marc (empresa armadora activa) y el admin de plataforma: lo cierran
- * la RLS, el guard de ruta y las Server Actions.
+ * Marc (empresa armadora activa) y el admin de plataforma gestionan API keys,
+ * feeds iCal, webhook y sincronización. La agencia VIP (Joel / IMA Club) ve una
+ * vista reducida: su API key de agencia y el widget white-label de su flota
+ * autorizada (solo acuerdos firmados por ambas partes). Lo cierran la RLS, el
+ * guard de ruta y las Server Actions.
  */
 type ApiKey = Database["public"]["Tables"]["canales_api_keys"]["Row"];
 type Barco = Database["public"]["Tables"]["barcos"]["Row"];
@@ -101,6 +105,56 @@ export default function CanalesPage() {
     setAutorizado(puede);
     const empresaId = contextoActual?.empresaActivaId ?? null;
     if (!puede || !empresaId) {
+      setCargando(false);
+      return;
+    }
+    const esVistaAgencia = Boolean(
+      contextoActual && !contextoActual.esAdminPlataforma && esAgenciaVip(contextoActual.empresaActiva),
+    );
+    if (esVistaAgencia) {
+      // Agencia VIP (Joel / IMA Club): sus API keys de agencia y la flota de sus
+      // acuerdos firmados por ambas partes. La RLS permite leer los barcos
+      // autorizados aunque el acuerdo siga sin firma, así que aquí siempre se
+      // filtra con `acuerdoFirmado` + `acuerdoCubreBarco`.
+      const [{ data: keys, error: keysError }, { data: acuerdos, error: acuerdosError }] = await Promise.all([
+        supabase
+          .from("canales_api_keys")
+          .select("*")
+          .eq("empresa_id", empresaId)
+          .order("created_at", { ascending: false }),
+        supabase.from("acuerdos_agencia").select("*").eq("agencia_id", empresaId),
+      ]);
+      if (keysError) setError(keysError.message);
+      else if (acuerdosError) setError(acuerdosError.message);
+      const firmados = ((acuerdos ?? []) as unknown as AcuerdoParaFirma[]).filter((acuerdo) =>
+        acuerdoFirmado(acuerdo),
+      );
+      const armadores = [
+        ...new Set(firmados.filter((acuerdo) => acuerdo.flota_completa).map((acuerdo) => acuerdo.armador_id)),
+      ];
+      const barcoIds = [...new Set(firmados.flatMap((acuerdo) => acuerdo.barcos ?? []))];
+      const mapa = new Map<string, Barco>();
+      if (armadores.length > 0) {
+        const { data, error: errorBarcos } = await supabase.from("barcos").select("*").in("empresa_id", armadores);
+        if (errorBarcos) setError(errorBarcos.message);
+        for (const barco of (data ?? []) as Barco[]) mapa.set(barco.id, barco);
+      }
+      if (barcoIds.length > 0) {
+        const { data, error: errorBarcos } = await supabase.from("barcos").select("*").in("id", barcoIds);
+        if (errorBarcos) setError(errorBarcos.message);
+        for (const barco of (data ?? []) as Barco[]) mapa.set(barco.id, barco);
+      }
+      const barcosAgencia = [...mapa.values()]
+        .filter((barco) =>
+          firmados.some((acuerdo) =>
+            acuerdo.flota_completa ? acuerdo.armador_id === barco.empresa_id : acuerdoCubreBarco(acuerdo, barco.id),
+          ),
+        )
+        .sort((a, b) => a.nombre.localeCompare(b.nombre));
+      setApiKeys((keys ?? []) as ApiKey[]);
+      setBarcos(barcosAgencia);
+      setFeeds([]);
+      setReservasExternas([]);
       setCargando(false);
       return;
     }
@@ -284,6 +338,11 @@ export default function CanalesPage() {
   const claseInput =
     "min-h-10 rounded-lg border border-slate-900/12 bg-white px-3 py-2 text-sm text-lux-ink outline-none focus:border-lux-sea";
 
+  /** Agencia VIP (Joel / IMA Club): vista reducida a widget white-label + API key propia. */
+  const vistaAgencia = Boolean(
+    contexto && !contexto.esAdminPlataforma && esAgenciaVip(contexto.empresaActiva),
+  );
+  const empresaActivaId = contexto?.empresaActivaId ?? null;
 
   if (cargando) {
     return (
@@ -296,7 +355,7 @@ export default function CanalesPage() {
   if (!autorizado) {
     return (
       <div className="surface rounded-2xl p-8 text-center text-slate-500">
-        El Centro de Canales Externos es exclusivo de Marc (armador) y del administrador de plataforma.
+        El Centro de Canales Externos es exclusivo de Marc (armador), del administrador de plataforma y de las agencias VIP.
       </div>
     );
   }
@@ -313,13 +372,24 @@ export default function CanalesPage() {
       <PageHeaderNautico
         eyebrow="THE TRIBE · Bloque E"
         titulo="Centro de Canales Externos"
-        subtitulo={`Conecta tu flota con Click&Boat y Viator sin tocar código: una API key por canal y una URL iCal por barco con tus reservas y TBC en tiempo real. Solo Marc (armador) y el administrador${contexto?.empresaActiva?.empresaNombre ? ` · ${contexto.empresaActiva.empresaNombre}` : ""}.`}
+        subtitulo={
+          vistaAgencia
+            ? `Tu API key de agencia y tu widget white-label de disponibilidad. El widget solo muestra los barcos cubiertos por un acuerdo firmado por ambas partes${contexto?.empresaActiva?.empresaNombre ? ` · ${contexto.empresaActiva.empresaNombre}` : ""}.`
+            : `Conecta tu flota con Click&Boat y Viator sin tocar código: una API key por canal y una URL iCal por barco con tus reservas y TBC en tiempo real. Solo Marc (armador) y el administrador${contexto?.empresaActiva?.empresaNombre ? ` · ${contexto.empresaActiva.empresaNombre}` : ""}.`
+        }
         icono={CalendarSync}
-        pills={[
-          { texto: `${barcos.length} barcos`, tono: "oro" },
-          { texto: `${apiKeys.filter((k) => k.activa).length} keys activas`, tono: "cristal" },
-          { texto: `${feeds.filter((f) => f.activo).length} calendarios activos`, tono: "cristal" },
-        ]}
+        pills={
+          vistaAgencia
+            ? [
+                { texto: `${barcos.length} barcos`, tono: "oro" },
+                { texto: `${apiKeys.filter((k) => k.activa).length} keys activas`, tono: "cristal" },
+              ]
+            : [
+                { texto: `${barcos.length} barcos`, tono: "oro" },
+                { texto: `${apiKeys.filter((k) => k.activa).length} keys activas`, tono: "cristal" },
+                { texto: `${feeds.filter((f) => f.activo).length} calendarios activos`, tono: "cristal" },
+              ]
+        }
       />
 
       {error && (
@@ -384,9 +454,18 @@ export default function CanalesPage() {
           </button>
         </form>
         <p className="mt-2 text-[11px] text-slate-500">
-          Endpoint de flota: <code className="rounded bg-slate-100 px-1">{urlFlota}</code> con cabecera{" "}
-          <code className="rounded bg-slate-100 px-1">Authorization: Bearer &lt;tu clave&gt;</code> o{" "}
-          <code className="rounded bg-slate-100 px-1">x-api-key</code>.
+          {vistaAgencia ? (
+            <>
+              Esta clave identifica a tu agencia ante la API de THE TRIBE (webhook de reservas y sincronización).
+              Se muestra completa una sola vez: guárdala en tu gestor de contraseñas.
+            </>
+          ) : (
+            <>
+              Endpoint de flota: <code className="rounded bg-slate-100 px-1">{urlFlota}</code> con cabecera{" "}
+              <code className="rounded bg-slate-100 px-1">Authorization: Bearer &lt;tu clave&gt;</code> o{" "}
+              <code className="rounded bg-slate-100 px-1">x-api-key</code>.
+            </>
+          )}
         </p>
       </section>
 
@@ -423,6 +502,8 @@ export default function CanalesPage() {
         )}
       </section>
 
+      {!vistaAgencia && (
+        <>
       <section data-seccion-tour="feeds-ical" className="card-luxury rounded-2xl p-4 md:p-5">
         <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
           <Rss size={13} className="text-lux-sea" /> URLs iCal por barco (Click&Boat / Viator)
@@ -705,14 +786,28 @@ export default function CanalesPage() {
           </h2>
           <ImportarIcsManual barcos={barcos} onImportado={() => void cargar()} />
         </section>
+        </>
+      )}
 
         <section data-seccion-tour="embed-disponibilidad" className="card-luxury rounded-2xl p-4 md:p-5">
           <h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-slate-800">
             Widget de disponibilidad para tu web
           </h2>
-          <SnippetEmbed barcos={barcos} origen={origen} />
+          <SnippetEmbed
+            barcos={barcos}
+            origen={origen}
+            agenciaId={vistaAgencia ? empresaActivaId : null}
+            empresaId={vistaAgencia ? null : empresaActivaId}
+          />
+          <p className="mt-2 text-[11px] text-slate-500">
+            {vistaAgencia
+              ? "Widget white-label: lleva tu logo y tu color de marca y solo muestra los barcos con acuerdo firmado por ambas partes. Puedes publicar toda tu flota o un barco concreto, en castellano o en inglés, y tus clientes nunca ven datos personales: solo franjas libres, en proceso, ocupadas o bloqueadas."
+              : "El widget muestra la disponibilidad en tiempo real (solo lectura, sin datos de clientes). Solo se renderiza para empresas con nivel de agente VIP."}
+          </p>
         </section>
 
+      {!vistaAgencia && (
+        <>
         <section data-seccion-tour="guia-webhook" className="card-luxury rounded-2xl p-4 md:p-5">
         <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
           <Webhook size={13} className="text-lux-sea" /> Webhook de reservas y sincronización programada
@@ -799,6 +894,8 @@ export default function CanalesPage() {
           <li>Si una URL se filtra, <strong className="text-lux-ink">regenera el token</strong>; si una clave se compromete, <strong className="text-lux-ink">revócala</strong> y crea una nueva.</li>
         </ol>
       </section>
+        </>
+      )}
     </div>
   );
 }

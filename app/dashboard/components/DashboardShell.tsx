@@ -139,8 +139,9 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
     if (puedeVerFinanzas(contexto)) claves.add("finanzas");
   }
   // THE TRIBE Bloque E: Bandeja WhatsApp solo Joel VIP/Marc/admin y Centro de
-  // Canales solo Marc/admin; el guard de ruta ya lo cierra por URL y aquí
-  // también se ocultan del menú. (El admin de plataforma ve todo vía NAV.)
+  // Canales para Marc/admin y agencias VIP (widget white-label); el guard de
+  // ruta ya lo cierra por URL y aquí también se ocultan del menú. (El admin de
+  // plataforma ve todo vía NAV.)
   if (puedeVerWhatsapp(contexto)) claves.add("whatsapp");
   if (puedeVerCanales(contexto)) claves.add("canales");
   if (puedeVerMecanico(contexto)) claves.add("mecanico");

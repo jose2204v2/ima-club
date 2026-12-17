@@ -202,7 +202,7 @@ export const RUTA_FINANZAS = '/dashboard/finanzas';
 /** Bandeja WhatsApp (Bloque E): Joel VIP, Marc/armador y admin. */
 export const RUTA_WHATSAPP = '/dashboard/whatsapp';
 
-/** Centro de canales externos (Bloque E): Marc/armador y admin. */
+/** Centro de canales externos (Bloque E): Marc/armador, admin y agencias VIP. */
 export const RUTA_CANALES = '/dashboard/canales';
 
 export type MotivoBloqueoRuta =
@@ -322,14 +322,19 @@ export function puedeVerWhatsapp(contexto: ContextoSesion): boolean {
 }
 
 /**
- * ¿Puede abrir el Centro de Canales Externos (Bloque E, `0039`)? Solo el
- * admin de plataforma o la empresa activa de tipo `armador` (Marc).
+ * ¿Puede abrir el Centro de Canales Externos (Bloque E, `0039`)? El admin de
+ * plataforma y la empresa activa de tipo `armador` (Marc) gestionan feeds,
+ * webhook e iCal; la **agencia VIP** (Joel / IMA Club) entra para su widget
+ * white-label de flota autorizada y su API key de agencia. Quedan fuera el
+ * agente simple, el mecánico y la tripulación.
  */
 export function puedeVerCanales(contexto: ContextoSesion): boolean {
   if (contexto.esAdminPlataforma) return true;
   const empresa = contexto.empresaActiva;
   if (!empresa || esTripulacion(empresa.puesto) || contexto.rol === 'capitan') return false;
-  return tieneTipo(empresa, 'armador');
+  if (esMecanico(empresa.puesto) || contexto.rol === 'mecanico') return false;
+  if (tieneTipo(empresa, 'armador')) return true;
+  return esAgenciaVip(empresa);
 }
 
 /**
@@ -381,6 +386,11 @@ export function esAgenteSimple(membresia: MembresiaEmpresa | null): boolean {
   return tieneTipo(membresia, 'agencia') && membresia?.nivelAgente === 'simple';
 }
 
+/** Agencia externa VIP: empresa agencia con `nivel_agente = 'vip'` (Joel / IMA Club). */
+export function esAgenciaVip(membresia: MembresiaEmpresa | null): boolean {
+  return tieneTipo(membresia, 'agencia') && membresia?.nivelAgente === 'vip';
+}
+
 /**
  * Decide si el contexto puede abrir una ruta del dashboard.
  *
@@ -390,7 +400,8 @@ export function esAgenteSimple(membresia: MembresiaEmpresa | null): boolean {
  *    `/dashboard/capitan` redirige a su vista (v3 §3.2).
  * 3. Empresa **solo agencia**: no entra en pantallas de armador (flota, tarifas,
  *    trabajadores, vista capitán). Sí entra en `/dashboard/acuerdos` (firma de
- *    acuerdos, 0047) y en `/dashboard/calendar` en modo consulta.
+ *    acuerdos, 0047), en `/dashboard/calendar` en modo consulta y, si es VIP
+ *    (`nivel_agente = 'vip'`), en `/dashboard/canales` para su widget white-label.
  * 4. Empresa **solo armador**: no entra en Leads ni en productos de agencia.
  *    Desde la migración `0049` sí entra en `/dashboard/clients` (visión global de
  *    flota, solo lectura en clientes ajenos: ver `esModoFlotaGlobal`).
@@ -440,7 +451,8 @@ export function resolverAccesoRuta(contexto: ContextoSesion, ruta: string): Acce
     return { permitido: false, destino: '/dashboard', motivo: 'finanzas' };
   }
 
-  // THE TRIBE Bloque E: WhatsApp solo Joel VIP/Marc/admin; Canales solo Marc/admin.
+  // THE TRIBE Bloque E: WhatsApp solo Joel VIP/Marc/admin; Canales para
+  // Marc/admin y agencias VIP (el widget white-label y su API key de agencia).
   if (coincideRuta(path, RUTA_WHATSAPP) && !puedeVerWhatsapp(contexto)) {
     return { permitido: false, destino: '/dashboard', motivo: 'whatsapp' };
   }

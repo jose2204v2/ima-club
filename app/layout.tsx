@@ -1,8 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
-
-const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
   title: {
@@ -13,6 +10,11 @@ export const metadata: Metadata = {
     "Plataforma SaaS de reservas de charter en Ibiza: agencias, armadores, proveedores de servicios y tripulación.",
   applicationName: "THE TRIBE",
   keywords: ["charter", "Ibiza", "barcos", "reservas", "náutica", "SaaS"],
+  // Branding oficial 2026: icono de THE TRIBE normalizado en public/brand.
+  icons: {
+    icon: [{ url: "/brand/tribe-icon-black.png", type: "image/png" }],
+    apple: [{ url: "/brand/tribe-icon-black.png" }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -28,7 +30,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <body className={`${inter.className} min-h-screen bg-lux-mist text-lux-ink antialiased`}>
+      <body className="min-h-screen bg-lux-mist text-lux-ink antialiased">
         {children}
       </body>
     </html>

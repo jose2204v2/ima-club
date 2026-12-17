@@ -173,7 +173,16 @@ export default function ConvertirPropuestaDrawer({
       const resultado = await consultarFranjasDisponibles({ barcoId, fecha });
       if (!activo) return;
       const lista = resultado.ok && resultado.data.length > 0 ? resultado.data : FRANJAS_POR_DEFECTO;
-      setFranjas(ordenarFranjasPorHora(lista));
+      const ordenadas = ordenarFranjasPorHora(lista);
+      setFranjas(ordenadas);
+      // La franja elegida puede venir del catálogo o de una fecha anterior: si
+      // no existe en el tramo/franjas reales del barco, se mueve a la primera
+      // disponible para no crear la propuesta con una franja obsoleta.
+      setFranja((actual) =>
+        actual && ordenadas.some((opcion) => opcion.clave === actual)
+          ? actual
+          : (ordenadas[0]?.clave ?? actual)
+      );
     };
 
     cargar();

@@ -7,6 +7,48 @@
    Los tokens `ibiza-*` se conservan como alias para no romper componentes
    existentes (se irán retirando en Fase 4).
    ============================================================================= */
+
+/* =============================================================================
+   THE TRIBE — tipografía oficial 2026 (Crog + Karl)
+   Archivos `.woff2` normalizados en `public/fonts/`. Crog es la display de
+   titulares y marca; Karl es la fuente base de interfaz (300/400/700).
+   ============================================================================= */
+@font-face {
+  font-family: 'Crog';
+  src: url('/fonts/crog-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Crog';
+  src: url('/fonts/crog-black.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Karl';
+  src: url('/fonts/karl-light.woff2') format('woff2');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Karl';
+  src: url('/fonts/karl-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Karl';
+  src: url('/fonts/karl-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
   /* Superficies y tinta */
   --color-lux-ivory: #fbf9f5;
@@ -39,9 +81,9 @@
   --shadow-glow-sea: 0 18px 40px -22px rgba(2, 132, 199, 0.55);
   --shadow-glow-gold: 0 18px 40px -24px rgba(197, 155, 39, 0.5);
 
-  /* Tipografía editorial para la marca (sin descargas extra: serif del sistema) */
-  --font-display: 'Cormorant Garamond', 'Playfair Display', ui-serif, Georgia,
-    'Times New Roman', serif;
+  /* Tipografía oficial THE TRIBE: Crog (titulares y marca) + Karl (interfaz) */
+  --font-display: 'Crog', 'Karl', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Karl', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 html {
@@ -58,8 +100,14 @@ body {
     linear-gradient(180deg, #fbf9f5 0%, #f8fafc 46%, #f4f7fb 100%);
   background-attachment: fixed;
   color: var(--color-lux-ink);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Los títulos de página (h1) hablan en Crog; el resto de la UI en Karl */
+h1 {
+  font-family: var(--font-display);
 }
 
 ::selection {

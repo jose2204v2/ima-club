@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast, Toaster } from "sonner";
 import { motion } from "framer-motion";
-import { Mail, Lock, Anchor, ArrowRight, LoaderCircle, CheckCircle2, Ship, Compass } from "lucide-react";
+import { Mail, Lock, ArrowRight, LoaderCircle, CheckCircle2, Ship, Compass } from "lucide-react";
 import FooterLegal from "@/app/components/FooterLegal";
 
 /**
@@ -79,18 +79,17 @@ export default function LoginPage() {
           />
           <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-lux-champagne to-transparent" />
 
-          <div className="relative z-10 flex items-center gap-3">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-lux-turquoise to-lux-sea text-white shadow-[0_14px_30px_-16px_rgba(14,165,233,0.9)] ring-1 ring-white/25">
-              <Anchor size={22} />
-            </span>
-            <div>
-              <p className="font-display text-xl font-semibold tracking-tight text-white">
-                THE TRIBE
-              </p>
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-lux-champagne-soft">
-                THE TRIBE Superyacht Charter
-              </p>
-            </div>
+          <div className="relative z-10 flex flex-col gap-2">
+            {/* Branding oficial 2026: wordmark blanco sobre el panel marino. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/tribe-logo-white.svg"
+              alt="THE TRIBE"
+              className="h-16 w-auto max-w-[190px] object-contain"
+            />
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-lux-champagne-soft">
+              THE TRIBE Superyacht Charter
+            </p>
           </div>
 
           <div className="relative z-10 max-w-lg">
@@ -139,19 +138,18 @@ export default function LoginPage() {
           >
         <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-lux-turquoise via-lux-champagne to-transparent" />
 
-        {/* Marca compacta: visible en móvil, donde el panel marino está oculto */}
-        <div className="mb-6 flex items-center gap-3 lg:hidden">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-lux-navy to-lux-sea text-white shadow-[0_14px_30px_-16px_rgba(7,26,47,0.9)] ring-1 ring-white/40">
-            <Anchor size={22} />
-          </span>
-          <div>
-            <p className="font-display text-lg font-semibold tracking-tight text-lux-ink">
-              THE TRIBE
-            </p>
-            <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-lux-champagne">
-              THE TRIBE Superyacht Charter
-            </p>
-          </div>
+        {/* Marca compacta: visible en móvil, donde el panel marino está oculto.
+            La tarjeta es clara, así que el wordmark va en su versión soft black. */}
+        <div className="mb-6 flex flex-col gap-1.5 lg:hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/tribe-logo-soft-black.svg"
+            alt="THE TRIBE"
+            className="h-12 w-auto max-w-[160px] object-contain"
+          />
+          <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-lux-champagne">
+            THE TRIBE Superyacht Charter
+          </p>
         </div>
 
         <div className="mb-8">

@@ -2995,6 +2995,37 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
     y `vista-bilateral-acuerdo`; entrada de tramo de temporada en Calendario.
   - **Verificación** (2026-12-17): `tsc --noEmit` con `TSC_EXIT=0`,
     `eslint app utils` con `ESLINT_EXIT=0` y `next build` limpio.
+- **Cierre THE TRIBE — branding oficial en SVG, tipografías Crog/Karl y
+  franjas 2027 — 2026-12-17**:
+  - **Branding oficial** en `public/brand/`: wordmarks
+    `tribe-logo-white.svg`, `tribe-logo-black.svg` y
+    `tribe-logo-soft-black.svg` e iconos `tribe-icon-black.png` /
+    `tribe-icon-white.png` (los originales de diseño quedan en
+    `.brand-source/`, fuera de git por peso; `.gitignore` lo excluye).
+    `/login` pinta el wordmark blanco sobre el panel marino y el
+    `soft-black` en la tarjeta móvil; `DashboardShell` usa
+    `tribe-logo-white.svg` como marca por defecto y como fallback del logo
+    VIP (`onError`); `app/layout.tsx` declara
+    `icons.icon`/`icons.apple` con `tribe-icon-black.png`.
+  - **Tipografías oficiales** (`app/globals.css`): `@font-face` de `Crog`
+    (700/900) y `Karl` (300/400/700) desde `public/fonts/*.woff2`;
+    `--font-display: 'Crog', 'Karl'…`, `--font-sans: 'Karl'…` aplicado a
+    `body` y a los `h1` en Crog; se retira `Inter` de
+    `next/font/google` en `app/layout.tsx`.
+  - **Franjas 2027 y aviso «Mis franjas»**: `FranjasHorarias.tsx` gana el
+    ancla `data-seccion-tour="mis-franjas"` y, sin franjas propias, muestra
+    el aviso bilingüe (`config.franjas-vacio-titulo` /
+    `config.franjas-vacio-detalle`) de que el horario vigente es el tramo
+    de temporada 2027; `utils/i18n.ts` suma las claves ES/EN,
+    `utils/tutoriales-seccion.ts` el paso `mis-franjas`,
+    `sugerirPropuestaParaLead` (`app/actions/leads.ts`) resuelve las
+    franjas del tramo vigente con respaldo en `FRANJAS_POR_DEFECTO` y
+    `ConvertirPropuestaDrawer` reajusta la franja elegida si ya no existe
+    en el tramo real. Revisión confirmada de `temporada_tramos` /
+    `temporada_tramos_franjas` (5 tramos y 25 franjas de 2027).
+  - **Verificación** (2026-12-17): `tsc --noEmit` + `eslint app utils`
+    sin errores ni avisos (`GATE_BUILD_OK`) y `next build` con `EXIT=0`;
+    cierre publicado con commit y push.
 
 
 

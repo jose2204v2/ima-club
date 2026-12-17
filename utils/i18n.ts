@@ -122,6 +122,9 @@ export const TRADUCCIONES_ES = {
   "config.idioma-guardando": "Guardando…",
   "config.idioma-guardado": "Idioma actualizado",
   "config.idioma-error": "No se pudo guardar el idioma",
+  "config.franjas-vacio-titulo": "Aún no tienes franjas propias",
+  "config.franjas-vacio-detalle":
+    "El horario de salida de la temporada 2027 ya está activo desde «Horarios por tramos · Temporada 2027» (5 franjas por tramo: mañana, tarde, atardecer y jornadas completas) y es el que se ofrece en propuestas, calendario y reservas. Si añades una franja propia aquí, tu horario tiene prioridad sobre el tramo.",
   "tabla.estado": "Estado",
   "tabla.precio": "Precio",
   "tabla.nombre": "Nombre",
@@ -715,6 +718,9 @@ export const TRADUCCIONES_EN: Record<ClaveTraduccion, string> = {
   "config.idioma-guardando": "Saving…",
   "config.idioma-guardado": "Language updated",
   "config.idioma-error": "Could not save language",
+  "config.franjas-vacio-titulo": "You have no custom slots yet",
+  "config.franjas-vacio-detalle":
+    "The 2027 season departure schedule is already active under «Seasonal time-block schedules · Season 2027» (5 slots per block: morning, afternoon, sunset and full-day) and is the one offered in proposals, calendar and bookings. If you add your own slot here, your schedule takes precedence over the block.",
   "tabla.estado": "Status",
   "tabla.precio": "Price",
   "tabla.nombre": "Name",

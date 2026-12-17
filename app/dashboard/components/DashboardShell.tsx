@@ -27,7 +27,7 @@ import {
 } from "@/utils/sesion";
 import {
   LayoutDashboard, Target, Ship, Calendar, Users, FileText,
-  CheckSquare, Gift, Settings, Bell, LogOut, Menu, X, Anchor, Tags,
+  CheckSquare, Gift, Settings, Bell, LogOut, Menu, X, Tags,
   ClipboardCheck, Sailboat, CircleDollarSign, Handshake, UserCog, ChevronDown,
   ChevronRight, ShieldCheck, Compass, Wallet, MessageCircle, CalendarSync, Wrench,
 } from "lucide-react";
@@ -332,26 +332,33 @@ function DashboardShellInterno({
         }`}
       >
         <div className="flex items-start justify-between gap-2 border-b border-white/10 p-5">
-          <div className="flex min-w-0 items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
             {marcaLogoUrl && !marcaLogoRoto ? (
-              // 0049 · White-label VIP: solo la agencia `vip` pinta su logo.
+              <div className="flex items-center gap-3">
+                {/* 0049 · White-label VIP: solo la agencia `vip` pinta su logo. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={marcaLogoUrl}
+                  alt={empresaActiva?.empresaNombre ?? "THE TRIBE"}
+                  onError={() => setMarcaLogoRoto(true)}
+                  className="h-10 w-auto max-w-[160px] shrink-0 rounded-lg object-contain"
+                />
+                <h1 className="min-w-0 truncate font-display text-lg font-semibold leading-tight tracking-tight text-white">
+                  THE TRIBE
+                </h1>
+              </div>
+            ) : (
+              // Branding oficial 2026: wordmark blanco de THE TRIBE (también es
+              // el fallback si el logo VIP no carga: nunca deja un hueco).
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={marcaLogoUrl}
-                alt={empresaActiva?.empresaNombre ?? "THE TRIBE"}
-                onError={() => setMarcaLogoRoto(true)}
-                className="h-10 w-auto max-w-[160px] shrink-0 rounded-lg object-contain"
+                src="/brand/tribe-logo-white.svg"
+                alt="THE TRIBE"
+                className="h-12 w-auto max-w-[170px] object-contain"
               />
-            ) : (
-              <div className="shrink-0 rounded-xl bg-gradient-to-br from-lux-turquoise to-lux-sea p-2 text-white shadow-[0_12px_26px_-14px_rgba(14,165,233,0.95)] ring-1 ring-white/25">
-                <Anchor size={20} />
-              </div>
             )}
             <div className="min-w-0">
-              <h1 className="truncate font-display text-lg font-semibold leading-tight tracking-tight text-white">
-                THE TRIBE
-              </h1>
-              <div className="gold-line mt-1.5 w-16" />
+              <div className="gold-line w-16" />
               <p className="mt-1.5 truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-lux-champagne-soft">
                 {empresaActiva?.empresaNombre ??
                   t(contexto.esAdminPlataforma ? "sidebar.admin-plataforma" : "sidebar.sin-empresa")}

@@ -1101,6 +1101,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       '[data-seccion-tour="config-armador"]',
     ),
     paso(
+      "mis-franjas",
+      "Mis franjas de salida",
+      "My departure slots",
+      "Aquí defines tus franjas propias por empresa (nombre, puerto, hora de inicio y fin). Mientras no añadas ninguna verás el aviso de que el horario vigente es el del tramo de temporada 2027, que es el que usan propuestas, calendario y reservas. En cuanto creas una franja propia, tu horario tiene prioridad sobre el tramo.",
+      "Here you define your company's own slots (name, port, start and end time). Until you add one, you will see a notice that the active schedule is the 2027 season block, which is what proposals, calendar and bookings use. As soon as you create your own slot, your schedule takes precedence over the block.",
+      '[data-seccion-tour="mis-franjas"]',
+    ),
+    paso(
       "config-horarios-temporada",
       "Horarios por tramos de temporada (2027)",
       "Seasonal time-block schedules (2027)",

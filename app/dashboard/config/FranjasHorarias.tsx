@@ -11,6 +11,7 @@ import {
   listarMisFranjas,
 } from "@/app/actions/franjas";
 import { obtenerContextoSesion } from "@/app/actions/sesion";
+import { useIdioma } from "../components/IdiomaProvider";
 import { tieneTipo, type ContextoSesion } from "@/utils/sesion";
 import {
   duracionHorasFranja,
@@ -37,6 +38,7 @@ const FORM_INICIAL = {
 };
 
 export default function FranjasHorarias() {
+  const { t } = useIdioma();
   const [contexto, setContexto] = useState<ContextoSesion | null>(null);
   const [franjas, setFranjas] = useState<FranjaHoraria[]>([]);
   const [catalogo, setCatalogo] = useState<FranjaHoraria[]>([]);
@@ -161,7 +163,10 @@ export default function FranjasHorarias() {
   if (!puedeGestionar) return null;
 
   return (
-    <div className="bg-slate-800 rounded-xl border border-slate-900/8 overflow-hidden">
+    <div
+      data-seccion-tour="mis-franjas"
+      className="bg-slate-800 rounded-xl border border-slate-900/8 overflow-hidden"
+    >
       <div className="p-5 md:p-6 border-b border-slate-900/8 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg md:text-xl font-bold text-white flex items-center gap-2">
@@ -260,10 +265,14 @@ export default function FranjasHorarias() {
         )}
 
         {franjas.length === 0 ? (
-          <p className="text-sm text-slate-400">
-            Todavía no has definido franjas propias. Añade tus horarios para usarlos en tarifas,
-            calendario y propuestas.
-          </p>
+          <div className="rounded-lg border border-dashed border-blue-500/30 bg-blue-500/5 px-4 py-3">
+            <p className="text-sm font-semibold text-white">
+              {t("config.franjas-vacio-titulo")}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              {t("config.franjas-vacio-detalle")}
+            </p>
+          </div>
         ) : (
           <ul className="space-y-2">
             {franjas.map((franja) => {

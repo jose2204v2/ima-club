@@ -7,8 +7,10 @@ import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { crearCliente, crearPropuesta } from '@/app/actions/registros';
 import { consultarBarcosDisponibles, crearTbc } from '@/app/actions/disponibilidad';
+import { listarTramosTemporada } from '@/app/actions/franjas';
 import { tieneTipo } from '@/utils/sesion';
 import { FRANJAS_POR_DEFECTO, formatearClaveFranja } from '@/utils/franjas';
+import { franjasTramoAFranjas, tramoVigente } from '@/utils/horarios-temporada';
 import { franjaDePreferencia, type ConversionLeadResultado, type SugerenciaPropuesta } from '@/utils/leads';
 import { calculateFinalPrice, findApplicableRate, type Rate } from '@/utils/pricing';
 import { normalizarTelefono } from '@/utils/telefonos';
@@ -177,9 +179,17 @@ export async function sugerirPropuestaParaLead(
   const fecha = lead.fecha || fechaEnMadrid(1);
   const presupuesto = lead.budget ? Number(lead.budget) : null;
 
-  // Franjas candidatas: primero la que pidió el cliente, luego el catálogo.
-  const preferida = franjaDePreferencia(lead.duracion, FRANJAS_POR_DEFECTO);
-  const candidatas = [preferida, ...FRANJAS_POR_DEFECTO.map((franja) => franja.clave)].filter(
+  // 0043 · Franjas candidatas: si la fecha cae en un tramo de temporada activo
+  // (2027) se usan las franjas del tramo, igual que `consultarFranjasDisponibles`;
+  // el catálogo de 6 franjas solo actúa como respaldo sin tramo.
+  const tramos = await listarTramosTemporada({ temporada: Number(fecha.slice(0, 4)) });
+  const vigente = tramos.ok ? tramoVigente(tramos.data, fecha) : null;
+  const catalogo =
+    vigente && vigente.franjas.length > 0 ? franjasTramoAFranjas(vigente) : FRANJAS_POR_DEFECTO;
+
+  // Primero la franja que pidió el cliente, luego el resto del catálogo vigente.
+  const preferida = franjaDePreferencia(lead.duracion, catalogo);
+  const candidatas = [preferida, ...catalogo.map((franja) => franja.clave)].filter(
     (clave, indice, lista) => lista.indexOf(clave) === indice
   );
 
@@ -215,7 +225,7 @@ export async function sugerirPropuestaParaLead(
       .eq('activo', true)
       .order('capacidad', { ascending: true });
 
-    franjaElegida = candidatas[0] ?? FRANJAS_POR_DEFECTO[0].clave;
+    franjaElegida = candidatas[0] ?? catalogo[0]?.clave ?? FRANJAS_POR_DEFECTO[0].clave;
     candidatos = (flota ?? []).map((barco) => ({
       id: barco.id,
       nombre: barco.nombre,

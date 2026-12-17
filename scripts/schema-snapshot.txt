@@ -15,7 +15,7 @@
 #   retorno:  scalar:tipo  |  row:col:tipo[?],col:tipo (RETURNS TABLE; `?` = nullable)
 
 [TABLES]
-acuerdos_agencia|id:uuid:=,armador_id:uuid:!,agencia_id:uuid:!,barcos:arr:uuid:?,flota_completa:bool:=,pct_comision:numeric:?,base_comisionable:text:?,conceptos_excluidos:arr:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
+acuerdos_agencia|id:uuid:=,armador_id:uuid:!,agencia_id:uuid:!,barcos:arr:uuid:?,flota_completa:bool:=,pct_comision:numeric:?,base_comisionable:text:?,conceptos_excluidos:arr:text:?,created_at:timestamptz:=,updated_at:timestamptz:=,puede_cobrar_deposito:bool:=,condiciones_texto:text:?,firmado_armador_el:timestamptz:?,firmado_armador_nombre:text:?,firmado_agencia_el:timestamptz:?,firmado_agencia_nombre:text:?
 agencia_barco_media|id:uuid:=,agencia_id:uuid:!,barco_id:uuid:!,fotos_propias:arr:text:=,seleccion_ordenada:arr:text:=,updated_at:timestamptz:=
 asignaciones|id:uuid:=,reserva_id:uuid:!,usuario_id:uuid:!,puesto:text:?,created_at:timestamptz:=,updated_at:timestamptz:=
 automatizaciones_log|id:uuid:=,tipo_evento:text:!,entidad_tipo:text:!,entidad_id:uuid:!,destinatario_email:text:?,estado:text:=,detalle:Json:=,ejecutado_el:timestamptz:=

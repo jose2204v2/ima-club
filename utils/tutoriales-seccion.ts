@@ -72,6 +72,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Shortcuts to your key screens based on your company type (fleet, rates, operation, proposals, leads…). The gold pill is today's recommended main action.",
     ),
     paso(
+      "inicio-crm",
+      "CRM: leads y clientes (0047)",
+      "CRM: leads & clients (0047)",
+      "Tarjeta destacada para agencias y administradores: cuenta los leads en seguimiento y las fichas de clientes de la empresa activa, y lleva en un clic a «Leads (CRM)» o a «Clientes». Es el punto de partida comercial del panel.",
+      "Highlighted card for agencies and administrators: counts the leads being followed up and the client records of the active company, and jumps in one click to «Leads (CRM)» or «Clients». It is the commercial starting point of the panel.",
+    ),
+    paso(
       "kpis-inicio",
       "Indicadores (KPI)",
       "Key indicators (KPIs)",
@@ -145,6 +152,66 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "The photo button opens the media manager: drag several photos at once (the first is the cover), create onboard experiences («Sunset in Formentera»…) and upload the PDF fact sheet the agency offers the client. Photos save automatically; experiences, with «Save changes».",
     ),
   ],
+  "/dashboard/acuerdos": [
+    paso(
+      "cabecera-seccion",
+      "Acuerdos con agencias (0047)",
+      "Agency agreements (0047)",
+      "Aquí se cierran los acuerdos entre el armador y cada agencia: flota autorizada, comisión, base de cálculo y permiso para cobrar depósito. El acuerdo solo surte efecto cuando lo firman las dos partes; el botón de la cabecera reabre esta guía.",
+      "This is where the owner and each agency seal their agreements: authorised fleet, commission, calculation base and permission to collect the deposit. An agreement only takes effect once both parties sign it; the header button reopens this guide.",
+    ),
+    paso(
+      "tarjeta-acuerdo",
+      "Tarjeta del acuerdo",
+      "Agreement card",
+      "Cada tarjeta resume el acuerdo entre tu empresa y la otra parte: de qué flota a qué agencia, si autoriza la flota completa o barcos concretos y el estado global. Solo ves los acuerdos en los que participa tu empresa activa.",
+      "Each card summarises the agreement between your company and the other party: which fleet goes to which agency, whether it authorises the full fleet or specific boats, and the overall status. You only see agreements your active company takes part in.",
+    ),
+    paso(
+      "firmas-acuerdo",
+      "Doble firma obligatoria",
+      "Two-way signature required",
+      "Las tres pastillas muestran el estado de cada firma: armador, agencia y vigencia del acuerdo. Si cambias condiciones después de firmado, las firmas se reinician y hay que volver a firmar por ambas partes.",
+      "The three pills show the status of each signature: owner, agency and whether the agreement is in force. If you change the terms after signing, the signatures reset and both parties must sign again.",
+    ),
+    paso(
+      "condiciones-acuerdo",
+      "Condiciones económicas",
+      "Commercial terms",
+      "Detalla la comisión pactada (%), sobre qué base se calcula, si la agencia puede cobrar el depósito al cliente y el texto libre de condiciones (plazos de pago, cancelación, normas de uso de la flota).",
+      "It details the agreed commission (%), the base it is calculated on, whether the agency may charge the client the deposit, and the free-text terms (payment deadlines, cancellation, fleet use rules).",
+    ),
+    paso(
+      "firma-agencia",
+      "Firmar como agencia",
+      "Sign as agency",
+      "La agencia firma el acuerdo con un clic. Mientras no estén las dos firmas, la agencia no ve los barcos en su calendario y no puede usar el cobro de depósito del broker.",
+      "The agency signs the agreement with one click. Until both signatures are in place, the agency does not see the boats in its calendar and cannot use the broker deposit form.",
+    ),
+    paso(
+      "editar-acuerdo",
+      "Editar condiciones (armador)",
+      "Edit terms (owner)",
+      "Solo el armador puede renegociar el acuerdo. Abre el formulario de edición; si ya estaba firmado, al guardar se reinician las firmas para que la agencia valide las nuevas condiciones.",
+      "Only the owner can renegotiate the agreement. It opens the edit form; if it was already signed, saving resets the signatures so the agency can validate the new terms.",
+    ),
+    paso(
+      "edicion-acuerdo",
+      "Formulario de condiciones",
+      "Terms form",
+      "Ajusta la flota autorizada (flota completa o barcos concretos), la comisión (0 a 100 %), la base comisionable, el permiso de depósito y el texto de condiciones. «Guardar condiciones» no firma; «Guardar y firmar» guarda y firma como armador en un solo paso.",
+      "Adjust the authorised fleet (full fleet or specific boats), the commission (0 to 100%), the commissionable base, the deposit permission and the terms text. «Save terms» does not sign; «Save and sign» saves and signs as the owner in one step.",
+      '[data-seccion-tour="editar-acuerdo"]',
+    ),
+    paso(
+      "firma-armador",
+      "Firmar como armador",
+      "Sign as owner",
+      "«Guardar y firmar» deja la firma del armador estampada. El acuerdo queda pendiente solo de la firma de la agencia; cuando ella firme, el acuerdo pasa a vigente y se abren su calendario y su depósito de broker.",
+      "«Save and sign» stamps the owner's signature. The agreement then only awaits the agency's signature; once they sign, it becomes valid and their calendar and broker deposit are unlocked.",
+      '[data-seccion-tour="editar-acuerdo"]',
+    ),
+  ],
   "/dashboard/calendar": [
     paso(
       "cabecera-seccion",
@@ -173,6 +240,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "External channel block (.ics or webhook)",
       "Las franjas ámbar «Canal · Click&Boat» (o Viator, u otra plataforma) las crea la sincronización entrante de «Canales externos» al leer un calendario .ics o al recibir una reserva por webhook. No se liberan a mano desde aquí: se liberan solas cuando la reserva se cancela en el canal o cuando pausas/eliminas el calendario en «Canales externos».",
       "Amber «Channel · Click&Boat» slots (or Viator, or another platform) are created by the inbound sync in «External channels» when reading an .ics calendar or receiving a webhook booking. They cannot be released by hand from here: they free themselves when the booking is cancelled on the channel or when you pause/delete the calendar in «External channels».",
+    ),
+    paso(
+      "calendario-consulta",
+      "Modo consulta para agencias (0047)",
+      "Read-only mode for agencies (0047)",
+      "Si tu empresa es agencia, el calendario es de solo lectura: ves únicamente los barcos con un acuerdo firmado por ambas partes y sus franjas ocupadas, pero no puedes bloquear ni liberar. El aviso ámbar lo recuerda; para operar la disponibilidad, habla con el armador o firma el acuerdo en «Acuerdos con agencias».",
+      "If your company is an agency, the calendar is read-only: you only see boats covered by an agreement signed by both parties and their busy slots, but you cannot block or release them. The amber notice reminds you; to manage availability, talk to the owner or sign the agreement in «Agency agreements».",
     ),
   ],
   "/dashboard/rates": [
@@ -240,6 +314,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Agreement commission on the proposal",
       "Bajo el margen de agencia (que arranca en 0 €) verás la comisión interna del acuerdo vigente entre tu agencia y el armador del barco: porcentaje pactado e importe estimado sobre el precio base. Es un aviso solo para el agente; el cliente nunca lo ve en su portal.",
       "Below the agency margin (which starts at 0 €) you will see the internal commission of the current agreement between your agency and the boat's owner: agreed percentage and estimated amount on the base price. It is an agent-only notice; the client never sees it in their portal.",
+    ),
+    paso(
+      "acuerdo-sin-firmar-propuesta",
+      "Aviso de acuerdo sin firmar",
+      "Unsigned agreement warning",
+      "Si el barco es de otro armador y el acuerdo entre tu agencia y él no está firmado por las dos partes, el alta muestra un aviso ámbar con el enlace a Acuerdos y bloquea el botón de crear: la franja no puede retenerse en TBC sin acuerdo firmado.",
+      "If the boat belongs to another owner and the agreement between your agency and them is not signed by both parties, the form shows an amber notice linking to Agreements and disables the create button: the slot cannot be held as TBC without a signed agreement.",
     ),
     paso(
       "tabla-propuestas",
@@ -359,6 +440,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Broker deposit (agencies only, 0044)",
       "Si tu empresa es agencia, aquí declaras la transferencia que el broker envía por una reserva: eliges la reserva, el importe, el método, la referencia y la fecha. Queda como «pendiente de verificar» hasta que un administrador la apruebe o la rechace (con motivo); abajo ves tus últimos 10 depósitos y su estado. Si tu empresa no es agencia, este bloque no aparece.",
       "If your company is an agency, here you declare the bank transfer the broker sends for a booking: pick the reservation, amount, method, reference and date. It stays «pending verification» until an administrator approves or rejects it (with reason); below you see your last 10 deposits and their status. If your company is not an agency, this block is hidden.",
+    ),
+    paso(
+      "deposito-bloqueado",
+      "Depósito bloqueado hasta firmar el acuerdo (0047)",
+      "Deposit locked until the agreement is signed (0047)",
+      "Si tu agencia aún no tiene un acuerdo vigente firmado por las dos partes, el formulario de depósito se sustituye por esta tarjeta ámbar con el motivo del bloqueo y el acceso directo a «Acuerdos con agencias». Cuando el armador y la agencia firman, el formulario vuelve a estar disponible al recargar la pantalla.",
+      "If your agency does not yet have a valid agreement signed by both parties, the deposit form is replaced by this amber card with the reason for the lock and a direct link to «Agency agreements». Once the owner and the agency sign it, the form becomes available again when you reload the page.",
     ),
     paso(
       "pase-qr",

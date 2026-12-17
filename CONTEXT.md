@@ -452,6 +452,28 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       el motivo legible de cualquier fallo (campo + mensaje de Zod). Sin cambios de
       SQL ni de UI. **Verificado** (2026-12-16): `GATE_OK` (tsc + eslint sin
       errores ni avisos) y `BUILD_OK`. Detalle en §6.2.
+- [x] **Bloque 0047 — Acuerdos firmables armador ↔ agencia, calendario de
+      consulta para agencias (broker), depósito condicionado al acuerdo e i18n
+      EN del interior** — **completada** (2026-12-17): migración `0047` aplicada
+      en BD (`acuerdos_agencia` gana `puede_cobrar_deposito`, `condiciones_texto`
+      y las firmas `firmado_armador_el/nombre` + `firmado_agencia_el/nombre`; el
+      trigger `private.proteger_firmas_acuerdo()` rechaza con `42501` cualquier
+      escritura de firmas que no venga de `service_role`, y `public.reservar_tbc`
+      exige el acuerdo firmado por ambas partes para retener franjas). Interior
+      del dashboard: `/dashboard/acuerdos` reescrito con `AcuerdosClient.tsx`
+      (condiciones, «Guardar condiciones» / «Guardar y firmar», firma de la
+      agencia), `utils/acuerdos.ts` como módulo puro compartido,
+      `consultarAcuerdoBarco` y `consultarPermisoDepositoBroker` en
+      `app/actions/acuerdos.ts`, aviso y botón bloqueado en Propuestas sin
+      acuerdo firmado, depósito del broker (brief v1) y `CobroDepositoBroker`
+      condicionados a `acuerdoAutorizaDeposito`, calendario de solo lectura para
+      agencias con los barcos de acuerdo vigente, tarjeta CRM en Inicio y
+      traducción EN del interior (`calendario.*`, `acuerdos.*`,
+      `propuestas.acuerdo-sin-firmar-*`, `inicio.crm-*`, `deposito.*`).
+      Tutoriales ES/EN con `inicio-crm`, `calendario-consulta`,
+      `deposito-bloqueado`, `editar-acuerdo` y `acuerdo-sin-firmar-propuesta`.
+      **Verificado** (2026-12-17): `tsc --noEmit` + `eslint app utils` con
+      `GATE_OK` y `next build` limpio (`BUILD_OK`). Detalle en §6.2.
 
 
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
@@ -2813,6 +2835,69 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
   - **Verificación** (2026-12-16): `tsc --noEmit` + `eslint app utils`
     (`GATE_OK`, 0 errores y 0 avisos) y `next build` con `EXIT=0`
     (`BUILD_OK`).
+- **Acuerdos firmables armador ↔ agencia, calendario de consulta para agencias
+  y depósito condicionado (2026-12-17, migración `0047`)**:
+  - **Migración `0047_acuerdos_independientes_calendario_agencia_e_i18n.sql`**
+    (aplicada en BD): `acuerdos_agencia` suma `puede_cobrar_deposito` (bool not
+    null default false), `condiciones_texto` y las dos firmas
+    (`firmado_armador_el/nombre`, `firmado_agencia_el/nombre`). El trigger
+    `trg_proteger_firmas_acuerdo` (`private.proteger_firmas_acuerdo()`,
+    `BEFORE INSERT/UPDATE`) lanza `42501` si un JWT de usuario intenta escribir
+    las columnas de firma (la policy de UPDATE deja a la agencia tocar su
+    acuerdo). `public.reservar_tbc` se redefine con la puerta de firma: sin las
+    dos firmas la agencia no retiene franjas (`Acuerdo pendiente de firma: …`);
+    armador y admin siguen exentos. `scripts/schema-snapshot.txt` y
+    `utils/database.types.ts` regenerados.
+  - **`utils/acuerdos.ts`** (nuevo, módulo puro cliente/servidor):
+    `COLUMNAS_ACUERDO_FIRMA`, `AcuerdoParaFirma`, `BASES_COMISIONABLES` +
+    `etiquetaBaseComisionable`, `acuerdoCubreBarco`,
+    `acuerdoFirmadoPorArmador` / `PorAgencia`, `acuerdoFirmado`,
+    `acuerdoAutorizaDeposito`, `acuerdoPendienteFirma*`,
+    `motivoBloqueoDeposito` y las constantes `MOTIVO_DEPOSITO_*`.
+  - **`app/actions/acuerdos.ts`** (nuevo): `guardarCondicionesAcuerdo`
+    (condiciones del armador con opción `firmar`, que reinicia las firmas si
+    cambian tras firmar) y `firmarAcuerdoAgencia` (solo tras la firma del
+    armador; tripulación bloqueada) escriben las firmas con
+    `createAdminClient()` porque el trigger las rechaza desde el navegador.
+    `consultarAcuerdoBarco({ barcoId })` devuelve `EstadoAcuerdoBarco`
+    (`{ requiereFirma, firmado, firmadoArmador, firmadoAgencia }`; armador del
+    barco y admin exentos) y `consultarPermisoDepositoBroker()` el permiso
+    global del broker.
+  - **`/dashboard/acuerdos`**: `page.tsx` + `AcuerdosClient.tsx` nuevo, con
+    cabecera propia, tarjeta por acuerdo (flota autorizada, comisión, base
+    comisionable, permiso de depósito, condiciones y pastillas de firma),
+    edición desplegable (`data-seccion-tour="editar-acuerdo"` con «Guardar
+    condiciones» y «Guardar y firmar») y firma de la agencia. i18n `acuerdos.*`
+    ES/EN y guía ES/EN de la sección (`cabecera-seccion`, `tarjeta-acuerdo`,
+    `firmas-acuerdo`, `condiciones-acuerdo`, `firma-agencia`, `editar-acuerdo`,
+    `edicion-acuerdo`, `firma-armador`).
+  - **Propuestas** (`app/dashboard/proposals/page.tsx`): el modal «Nueva
+    Propuesta» consulta `consultarAcuerdoBarco` al elegir barco y, si falta
+    alguna firma, muestra el aviso ámbar
+    `data-seccion-tour="acuerdo-sin-firmar-propuesta"` con enlace a
+    `/dashboard/acuerdos` y deshabilita «Crear propuesta» (falla abierto si la
+    consulta devuelve error). `app/api/generate-proposal/route.ts` y
+    `app/actions/disponibilidad.ts` traducen el `Acuerdo pendiente de firma`
+    de `reservar_tbc` a un mensaje accionable.
+  - **Calendario** (`app/dashboard/calendar/page.tsx`): con empresa activa
+    `agencia` y sin `armador` se activa `modoConsulta` — banner ámbar
+    `data-seccion-tour="calendario-consulta"`, solo barcos con acuerdo firmado
+    por ambas partes y sin acciones de bloquear/liberar. Todo el texto pasa a
+    `t("calendario.*")` (ES/EN).
+  - **Depósito del broker**: `app/actions/brief-v1.ts` valida con
+    `motivoBloqueoDeposito` antes de declarar el depósito y
+    `app/dashboard/reservations/CobroDepositoBroker.tsx` sustituye el formulario
+    por el bloque ámbar `data-seccion-tour="deposito-bloqueado"` con el motivo y
+    enlace a «Acuerdos» cuando `consultarPermisoDepositoBroker` lo deniega.
+  - **Inicio y navegación**: tarjeta CRM en `app/dashboard/page.tsx`
+    (`data-seccion-tour="inicio-crm"`, claves `inicio.crm-*`) con acceso a
+    Leads y Clientes; `DashboardShell.tsx` coloca el CRM primero para agencias.
+  - **Tutoriales** (`utils/tutoriales-seccion.ts`): pasos ES/EN nuevos
+    `inicio-crm`, `calendario-consulta`, `deposito-bloqueado`,
+    `acuerdo-sin-firmar-propuesta` y `editar-acuerdo` con sus anclas
+    `data-seccion-tour`.
+  - **Verificación** (2026-12-17): `tsc --noEmit` + `eslint app utils`
+    (`GATE_OK`) y `next build` limpio (`BUILD_OK`).
 
 ### 6.3 Módulos en progreso (WIP)
 

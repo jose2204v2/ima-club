@@ -8,13 +8,14 @@ import ChatModal from "./components/ChatModal";
 import PresentacionFlota from "./components/PresentacionFlota";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { toast } from "sonner"; 
-import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock, Ship, FileText, Repeat } from "lucide-react"; 
+import { Plus, MessageSquare, Link2, Trash2, X, Info, Lock, Clock, Unlock, Ship, FileText, Repeat, AlertTriangle } from "lucide-react"; 
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { useIdioma } from "../components/IdiomaProvider";
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
 import { crearPropuesta } from "@/app/actions/registros";
 import { consultarComisionAcuerdo } from "@/app/actions/empresa";
+import { consultarAcuerdoBarco } from "@/app/actions/acuerdos";
 import { obtenerAccesoFichaVip, obtenerAccesoWhatsapp } from "@/app/actions/sesion";
 import { digitosWhatsapp } from "@/utils/whatsapp-comercial";
 import { crearTbc, liberarTbc, consultarBarcosDisponibles } from "@/app/actions/disponibilidad";
@@ -113,6 +114,14 @@ export default function ProposalsPage() {
   const [comisionAcuerdo, setComisionAcuerdo] = useState<{
     barcoId: string;
     pctComision: number | null;
+  } | null>(null);
+
+  // Acuerdo firmado por ambas partes: la RPC `reservar_tbc` lo exige a la agencia
+  // cuando el barco es de otro armador (0047). Aviso previo antes de crear.
+  const [acuerdoBarco, setAcuerdoBarco] = useState<{
+    barcoId: string;
+    requiereFirma: boolean;
+    firmado: boolean;
   } | null>(null);
 
   const [appliedRateInfo, setAppliedRateInfo] = useState<string | null>(null);
@@ -398,6 +407,32 @@ export default function ProposalsPage() {
     };
   }, [isModalOpen, selectedBoat]);
 
+  // Estado de firma del acuerdo con el armador del barco seleccionado (0047).
+  useEffect(() => {
+    let isMounted = true;
+    if (!isModalOpen || !selectedBoat) {
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    const cargarAcuerdoBarco = async () => {
+      const resultado = await consultarAcuerdoBarco({ barcoId: selectedBoat });
+      if (!isMounted) return;
+      setAcuerdoBarco({
+        barcoId: selectedBoat,
+        requiereFirma: resultado.ok ? resultado.data.requiereFirma : false,
+        firmado: resultado.ok ? resultado.data.firmado : true,
+      });
+    };
+
+    void cargarAcuerdoBarco();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isModalOpen, selectedBoat]);
+
   const repetirUltimaReserva = () => {
     if (!ultimaReservaVisible) return;
 
@@ -420,6 +455,7 @@ export default function ProposalsPage() {
     setTimeSlot(""); setPrice(""); setBlockedSlots([]); setAppliedRateInfo(null);
     setMargen(""); setPrecioForzado(null); setUltimaReserva(null);
     setComisionAcuerdo(null);
+    setAcuerdoBarco(null);
     setIsModalOpen(true);
   };
 
@@ -529,6 +565,13 @@ export default function ProposalsPage() {
     typeof comisionAcuerdoVisible === "number" && Number(price) > 0
       ? Math.round(Number(price) * comisionAcuerdoVisible) / 100
       : null;
+
+  // `true` solo cuando la agencia activa necesita firmar el acuerdo y aún falta.
+  const acuerdoSinFirmar =
+    !!selectedBoat &&
+    acuerdoBarco?.barcoId === selectedBoat &&
+    acuerdoBarco.requiereFirma &&
+    !acuerdoBarco.firmado;
 
   return (
     <div className="space-y-6 relative">
@@ -760,6 +803,28 @@ export default function ProposalsPage() {
                   <input type="date" required value={date} min={new Date().toISOString().split("T")[0]} onChange={(e) => { setDate(e.target.value); setPrecioForzado(null); }} className="w-full bg-white/5 text-white px-4 py-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-blue-500 transition-colors" />
                 </div>
               </div>
+              {acuerdoSinFirmar && (
+                <div
+                  data-seccion-tour="acuerdo-sin-firmar-propuesta"
+                  className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-[11px] leading-relaxed text-amber-200"
+                >
+                  <p className="flex items-start gap-1.5">
+                    <AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-300" />
+                    <span>
+                      <strong className="font-semibold text-amber-100">
+                        {t("propuestas.acuerdo-sin-firmar-titulo")}
+                      </strong>{" "}
+                      {t("propuestas.acuerdo-sin-firmar-texto")}
+                    </span>
+                  </p>
+                  <Link
+                    href="/dashboard/acuerdos"
+                    className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-100 underline decoration-amber-300/60 underline-offset-2 hover:text-white"
+                  >
+                    {t("propuestas.acuerdo-sin-firmar-cta")}
+                  </Link>
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-2">{t("propuestas.horarios")}</label>
                 {!selectedBoat ? (
@@ -871,7 +936,7 @@ export default function ProposalsPage() {
 
               <div className="pt-4 flex flex-col sm:flex-row gap-3 shrink-0">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="btn-lux-ghost order-2 flex-1 sm:order-1">{t("boton.cancelar")}</button>
-                <button type="submit" disabled={saving || !timeSlot || !price} className="btn-lux order-1 flex-1 sm:order-2">
+                <button type="submit" disabled={saving || !timeSlot || !price || acuerdoSinFirmar} className="btn-lux order-1 flex-1 sm:order-2">
                   {saving ? t("boton.guardar") + "..." : t("propuestas.crear")}
                 </button>
               </div>

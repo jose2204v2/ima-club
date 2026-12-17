@@ -29,6 +29,12 @@ export type Database = {
           conceptos_excluidos: string[] | null
           created_at: string
           updated_at: string
+          puede_cobrar_deposito: boolean
+          condiciones_texto: string | null
+          firmado_armador_el: string | null
+          firmado_armador_nombre: string | null
+          firmado_agencia_el: string | null
+          firmado_agencia_nombre: string | null
         }
         Insert: {
           id?: string
@@ -41,6 +47,12 @@ export type Database = {
           conceptos_excluidos?: string[] | null
           created_at?: string
           updated_at?: string
+          puede_cobrar_deposito?: boolean
+          condiciones_texto?: string | null
+          firmado_armador_el?: string | null
+          firmado_armador_nombre?: string | null
+          firmado_agencia_el?: string | null
+          firmado_agencia_nombre?: string | null
         }
         Update: {
           id?: string
@@ -53,6 +65,12 @@ export type Database = {
           conceptos_excluidos?: string[] | null
           created_at?: string
           updated_at?: string
+          puede_cobrar_deposito?: boolean
+          condiciones_texto?: string | null
+          firmado_armador_el?: string | null
+          firmado_armador_nombre?: string | null
+          firmado_agencia_el?: string | null
+          firmado_agencia_nombre?: string | null
         }
         Relationships: [
           {

@@ -79,6 +79,19 @@ async function clienteAutenticado() {
   return { supabase, user };
 }
 
+/**
+ * 0047: la RPC `reservar_tbc` lanza `42501` con «Acuerdo pendiente de firma: …»
+ * cuando la agencia no tiene un acuerdo firmado por ambas partes que cubra el
+ * barco. Se traduce a un mensaje accionable para la pantalla.
+ */
+const AVISO_ACUERDO_PENDIENTE_TBC =
+  'Tu acuerdo con el armador está pendiente de firma: abre «Acuerdos», firma las condiciones y vuelve a intentarlo.';
+
+function mensajeErrorTbc(mensaje: string): string {
+  if (mensaje.includes('Acuerdo pendiente de firma')) return AVISO_ACUERDO_PENDIENTE_TBC;
+  return mensaje;
+}
+
 /** Bloquea una franja en TBC para la agencia del usuario (v3 §5.2 paso 3). */
 export async function crearTbc(input: TbcInput): Promise<ActionResult<TbcCreado>> {
   const parsed = tbcSchema.safeParse(input);
@@ -96,7 +109,7 @@ export async function crearTbc(input: TbcInput): Promise<ActionResult<TbcCreado>
     p_agencia_id: agenciaId ?? null,
   });
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: mensajeErrorTbc(error.message) };
 
   const row = data?.[0];
   if (!row) return { ok: false, error: 'La base de datos no devolvió el TBC creado.' };

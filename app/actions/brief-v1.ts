@@ -18,6 +18,11 @@ import {
   type StockItemBase,
 } from '@/utils/brief-v1';
 import { importarIcsManual } from '@/utils/canales-sincronizacion';
+import {
+  COLUMNAS_ACUERDO_FIRMA,
+  motivoBloqueoDeposito,
+  type AcuerdoParaFirma,
+} from '@/utils/acuerdos';
 
 /**
  * Brief Técnico v1.0 · acciones de servidor (migración 0044).
@@ -265,6 +270,37 @@ const depositoBrokerSchema = z.object({
 
 export type DepositoBrokerInput = z.input<typeof depositoBrokerSchema>;
 
+/**
+ * 0047: un broker solo declara depósitos si tiene un acuerdo **firmado** con el
+ * armador del barco que además incluya `puede_cobrar_deposito = true`. Si no se
+ * identifica el barco (declaración sin reserva ni barco), basta con que alguno
+ * de sus acuerdos lo autorice.
+ */
+async function comprobarPermisoDepositoBroker(
+  admin: ReturnType<typeof createAdminClient>,
+  agenciaId: string,
+  reservaId: string | null,
+  barcoId: string | null
+): Promise<string | null> {
+  let barco = barcoId;
+  if (!barco && reservaId) {
+    const { data: reserva } = await admin
+      .from('reservas')
+      .select('barco_id')
+      .eq('id', reservaId)
+      .maybeSingle();
+    barco = reserva?.barco_id ?? null;
+  }
+
+  const { data: acuerdos } = await admin
+    .from('acuerdos_agencia')
+    .select(COLUMNAS_ACUERDO_FIRMA)
+    .eq('agencia_id', agenciaId);
+
+  const filas = (acuerdos ?? []) as AcuerdoParaFirma[];
+  return barco ? motivoBloqueoDeposito(filas, barco) : motivoBloqueoDeposito(filas);
+}
+
 export async function registrarDepositoBroker(
   input: DepositoBrokerInput
 ): Promise<ResultadoAccion<{ solicitudId: string; estado: string }>> {
@@ -287,6 +323,16 @@ export async function registrarDepositoBroker(
   }
 
   const admin = createAdminClient();
+  if (!contexto.esAdminPlataforma) {
+    const bloqueo = await comprobarPermisoDepositoBroker(
+      admin,
+      contexto.empresaActivaId,
+      parsed.data.reservaId ?? null,
+      parsed.data.barcoId ?? null
+    );
+    if (bloqueo) return { ok: false, error: bloqueo };
+  }
+
   const { data, error } = await admin
     .from('solicitudes_deposito_broker')
     .insert({

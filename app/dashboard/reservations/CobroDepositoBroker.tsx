@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/utils/client";
 import { toast } from "sonner";
-import { Banknote, Check, LoaderCircle, Send } from "lucide-react";
+import { Banknote, Check, LoaderCircle, Lock, Send } from "lucide-react";
 import { registrarDepositoBroker } from "@/app/actions/brief-v1";
+import { consultarPermisoDepositoBroker } from "@/app/actions/acuerdos";
 import { fechaHoyISO } from "@/utils/operacion";
+import { useIdioma } from "../components/IdiomaProvider";
 
 /**
  * Brief Técnico v1.0 (0044) · «Cobré el depósito» del broker (agencia).
@@ -13,6 +16,11 @@ import { fechaHoyISO } from "@/utils/operacion";
  * Declara el depósito cobrado en efectivo/transferencia para una reserva. Nace
  * como `pendiente_verificacion_admin`: solo el administrador de plataforma lo
  * aprueba (y recalcula el saldo) o lo rechaza, desde el panel admin.
+ *
+ * Desde la migración 0047 el broker solo puede declarar depósitos si tiene un
+ * acuerdo **firmado por ambas partes** con `puede_cobrar_deposito = true`
+ * (`consultarPermisoDepositoBroker`). Si no, se muestra el motivo y el enlace a
+ * «Acuerdos».
  */
 type SolicitudDeposito = {
   id: string;
@@ -52,7 +60,10 @@ export default function CobroDepositoBroker({
   onDeclarado?: () => void | Promise<void>;
 }) {
   const supabase = useMemo(() => createClient(), []);
+  const { t } = useIdioma();
   const [esAgencia, setEsAgencia] = useState(false);
+  const [permitido, setPermitido] = useState(true);
+  const [motivoBloqueo, setMotivoBloqueo] = useState<string | null>(null);
   const [reservaId, setReservaId] = useState("");
   const [clienteNombre, setClienteNombre] = useState("");
   const [importe, setImporte] = useState("");
@@ -84,17 +95,22 @@ export default function CobroDepositoBroker({
   useEffect(() => {
     let activo = true;
     const cargar = async () => {
-      const { data } = await supabase.from("empresas").select("tipos");
+      const resultado = await consultarPermisoDepositoBroker();
       if (!activo) return;
-      const agencia = (data ?? []).some((fila) => (fila.tipos ?? []).includes("agencia"));
-      setEsAgencia(agencia);
-      if (agencia) await cargarSolicitudes();
+      if (!resultado.ok) {
+        setEsAgencia(false);
+        return;
+      }
+      setEsAgencia(resultado.data.esAgencia);
+      setPermitido(resultado.data.permitido);
+      setMotivoBloqueo(resultado.data.motivo);
+      if (resultado.data.esAgencia) await cargarSolicitudes();
     };
     void cargar();
     return () => {
       activo = false;
     };
-  }, [supabase, cargarSolicitudes]);
+  }, [cargarSolicitudes]);
 
   if (!esAgencia) return null;
 
@@ -152,7 +168,26 @@ export default function CobroDepositoBroker({
         </span>
       </div>
 
-      <form onSubmit={declarar} className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
+      {!permitido ? (
+        <div data-seccion-tour="deposito-bloqueado" className="p-5">
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
+            <p className="flex items-center gap-2 text-sm font-semibold text-amber-800">
+              <Lock size={16} />
+              {t("deposito.bloqueado-titulo")}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-amber-700">
+              {motivoBloqueo ?? t("acuerdos.aviso-sin-deposito")}
+            </p>
+            <Link
+              href="/dashboard/acuerdos"
+              className="btn-lux mt-3 inline-flex items-center gap-2 text-xs"
+            >
+              {t("deposito.ir-acuerdos")}
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={declarar} className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
         <div className="sm:col-span-2 lg:col-span-3">
           <label className={LABEL} htmlFor="deposito-reserva">
             Reserva (opcional)
@@ -252,7 +287,8 @@ export default function CobroDepositoBroker({
             Declarar depósito
           </button>
         </div>
-      </form>
+        </form>
+      )}
 
       {solicitudes.length > 0 && (
         <div className="border-t border-slate-900/8 px-5 py-4">

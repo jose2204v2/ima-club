@@ -160,7 +160,6 @@ export const RUTAS_SOLO_ARMADOR = [
   '/dashboard/boats',
   '/dashboard/rates',
   '/dashboard/trabajadores',
-  '/dashboard/acuerdos',
 ] as const;
 
 /** Rutas que solo tienen sentido con una empresa **agencia** (CRM y productos). */
@@ -172,16 +171,19 @@ export const RUTAS_SOLO_AGENCIA = [
 
 /**
  * Rutas del menú esencial del agente externo THE TRIBE (`nivel_agente = 'simple'`):
- * Inicio, Leads, Propuestas, Clientes, Reservas y Configuración. Se comparten
- * entre `DashboardShell` (menú) y `resolverAccesoRuta` (guard por URL) para que
- * ocultar el menú no deje la ruta abierta por acceso directo.
+ * Inicio, Leads, Propuestas, Clientes, Calendario (consulta), Reservas, Acuerdos
+ * y Configuración. Se comparten entre `DashboardShell` (menú) y
+ * `resolverAccesoRuta` (guard por URL) para que ocultar el menú no deje la ruta
+ * abierta por acceso directo.
  */
 export const RUTAS_AGENTE_SIMPLE = [
   '/dashboard',
   '/dashboard/leads',
   '/dashboard/proposals',
   '/dashboard/clients',
+  '/dashboard/calendar',
   '/dashboard/reservations',
+  '/dashboard/acuerdos',
   '/dashboard/config',
 ] as const;
 
@@ -348,7 +350,8 @@ export function esAgenteSimple(membresia: MembresiaEmpresa | null): boolean {
  * 2. Capitán / tripulación **sin permiso financiero**: cualquier ruta fuera de
  *    `/dashboard/capitan` redirige a su vista (v3 §3.2).
  * 3. Empresa **solo agencia**: no entra en pantallas de armador (flota, tarifas,
- *    trabajadores, acuerdos, vista capitán).
+ *    trabajadores, vista capitán). Sí entra en `/dashboard/acuerdos` (firma de
+ *    acuerdos, 0047) y en `/dashboard/calendar` en modo consulta.
  * 4. Empresa **solo armador**: no entra en el CRM ni en productos de agencia.
  *
  * Todo lo demás se permite; el detalle fino de datos lo sigue cerrando el RLS.

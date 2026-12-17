@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { createClient } from '@/utils/server';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import { esTripulacion, tieneTipo } from '@/utils/sesion';
+import { traducir } from '@/utils/i18n';
 import ResumenDashboard, { type Kpi, type SalidaProxima } from './ResumenDashboard';
 import HeroNautico, { type AccesoRapido } from './components/HeroNautico';
 
@@ -71,6 +72,13 @@ export default async function DashboardPage() {
   const esArmador = tieneTipo(empresa, 'armador');
   const esAgencia = tieneTipo(empresa, 'agencia');
   const esProveedor = tieneTipo(empresa, 'proveedor_servicios');
+  const idioma = contexto.idioma;
+  /** Tarjeta CRM destacada en el inicio (0047): agencias y admin de plataforma. */
+  const mostrarCrm = esAgencia || contexto.esAdminPlataforma;
+
+  // Contadores del CRM (se rellenan en el bloque de agencia).
+  let leadsActivos = 0;
+  let clientesCrm = 0;
 
   const kpis: Kpi[] = [];
   let accion = { href: '/dashboard/reservations', label: 'Ver reservas' };
@@ -138,10 +146,16 @@ export default async function DashboardPage() {
       .select('id, status')
       .eq('agencia_id', empresaId);
 
-    const leadsActivos = (leads ?? []).filter((lead) => {
+    leadsActivos = (leads ?? []).filter((lead) => {
       const estado = (lead.status ?? '').toLowerCase();
       return !['convertido', 'perdido', 'cerrado'].includes(estado);
     }).length;
+
+    const { data: clientesAgencia } = await supabase
+      .from('clientes')
+      .select('id')
+      .eq('agencia_propietaria_id', empresaId);
+    clientesCrm = clientesAgencia?.length ?? 0;
 
     const { data: tbc } = await supabase
       .from('disponibilidad')
@@ -329,6 +343,54 @@ export default async function DashboardPage() {
         accesos={accesos.slice(0, 5)}
         accion={accion}
       />
+
+      {mostrarCrm && (
+        <section
+          data-seccion-tour="inicio-crm"
+          className="card-luxury card-luxury-hover relative overflow-hidden p-5 md:p-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1 basis-64">
+              <p className="lux-eyebrow">CRM</p>
+              <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-lux-ink md:text-3xl">
+                {traducir(idioma, 'inicio.crm-titulo')}
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-slate-600">
+                {traducir(idioma, 'inicio.crm-subtitulo')}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/dashboard/leads"
+                className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-lux-sea to-lux-turquoise px-4 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-glow-sea)] transition-all hover:-translate-y-0.5"
+              >
+                {traducir(idioma, 'inicio.crm-leads-cta')}
+              </Link>
+              <Link
+                href="/dashboard/clients"
+                className="inline-flex items-center gap-2 rounded-xl border border-lux-sea/25 bg-lux-sea/5 px-4 py-2.5 text-sm font-semibold text-lux-sea transition-all hover:-translate-y-0.5 hover:bg-lux-sea/10"
+              >
+                {traducir(idioma, 'inicio.crm-clientes-cta')}
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-lux-sea/20 bg-lux-sea/5 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-lux-sea">
+                {traducir(idioma, 'inicio.crm-leads')}
+              </p>
+              <p className="mt-1 font-display text-3xl font-semibold text-lux-ink">{leadsActivos}</p>
+            </div>
+            <div className="rounded-2xl border border-lux-turquoise/25 bg-lux-turquoise/5 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-lux-sea">
+                {traducir(idioma, 'inicio.crm-clientes')}
+              </p>
+              <p className="mt-1 font-display text-3xl font-semibold text-lux-ink">{clientesCrm}</p>
+            </div>
+          </div>
+        </section>
+      )}
 
       <ResumenDashboard
         hero={false}

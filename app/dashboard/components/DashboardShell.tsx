@@ -48,9 +48,11 @@ type NavItem = { key: string; name: string; path: string; icon: LucideIcon };
 
 const NAV: NavItem[] = [
   { key: "inicio", name: "Inicio", path: "/dashboard", icon: LayoutDashboard },
+  // Bloque CRM primero (0047): leads y clientes se sitúan por delante del menú
+  // de armador (flota, tarifas, trabajadores) en todas las cuentas.
   { key: "leads", name: "Leads (CRM)", path: "/dashboard/leads", icon: Target },
-  { key: "proposals", name: "Propuestas", path: "/dashboard/proposals", icon: FileText },
   { key: "clients", name: "Clientes", path: "/dashboard/clients", icon: Users },
+  { key: "proposals", name: "Propuestas", path: "/dashboard/proposals", icon: FileText },
   { key: "boats", name: "Flota", path: "/dashboard/boats", icon: Ship },
   { key: "rates", name: "Tarifas y temporadas", path: "/dashboard/rates", icon: Tags },
   { key: "calendar", name: "Calendario", path: "/dashboard/calendar", icon: Calendar },
@@ -100,9 +102,19 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
   const claves = new Set<string>(["inicio"]);
 
   if (tieneTipo(activa, "agencia")) {
-    ["leads", "proposals", "clients", "reservations", "productos", "comisiones"].forEach((k) =>
-      claves.add(k)
-    );
+    // 0047: la agencia ve también «Acuerdos con agencias» (condiciones y firma
+    // de sus acuerdos) y «Calendario» (disponibilidad en modo consulta de los
+    // barcos con acuerdo vigente).
+    [
+      "leads",
+      "proposals",
+      "clients",
+      "reservations",
+      "productos",
+      "comisiones",
+      "acuerdos",
+      "calendar",
+    ].forEach((k) => claves.add(k));
   }
   if (tieneTipo(activa, "armador")) {
     ["boats", "rates", "calendar", "acuerdos", "operacion", "trabajadores", "comisiones"].forEach(

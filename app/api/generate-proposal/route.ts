@@ -156,8 +156,12 @@ export async function POST(req: Request) {
 
     if (tbcError) {
       await supabase.from('propuestas').delete().eq('id', proposal.id);
+      // 0047: sin acuerdo firmado entre agencia y armador no hay TBC.
+      const mensajeAcuerdo = tbcError.message.includes('Acuerdo pendiente de firma')
+        ? 'Tu acuerdo con el armador está pendiente de firma: firma en «Acuerdos» antes de crear propuestas con este barco.'
+        : null;
       return NextResponse.json(
-        { error: 'No se pudo retener la franja: ' + tbcError.message },
+        { error: mensajeAcuerdo ?? 'No se pudo retener la franja: ' + tbcError.message },
         { status: 409 }
       );
     }

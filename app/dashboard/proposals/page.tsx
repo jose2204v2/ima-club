@@ -14,6 +14,7 @@ import { useIdioma } from "../components/IdiomaProvider";
 import { motion, AnimatePresence } from "framer-motion";
 import { findApplicableRate, calculateFinalPrice, Rate } from "@/utils/pricing";
 import { crearPropuesta } from "@/app/actions/registros";
+import { consultarComisionAcuerdo } from "@/app/actions/empresa";
 import { obtenerAccesoFichaVip } from "@/app/actions/sesion";
 import { crearTbc, liberarTbc, consultarBarcosDisponibles } from "@/app/actions/disponibilidad";
 import { consultarFranjasDisponibles } from "@/app/actions/franjas";
@@ -105,6 +106,13 @@ export default function ProposalsPage() {
   // tarifas sobrescriba el precio base heredado.
   const [ultimaReserva, setUltimaReserva] = useState<UltimaReserva | null>(null);
   const [precioForzado, setPrecioForzado] = useState<number | null>(null);
+
+  // Comisión interna del acuerdo vigente (agencia activa ↔ armador del barco):
+  // vista previa solo para el agente, nunca para `/client/[id]`.
+  const [comisionAcuerdo, setComisionAcuerdo] = useState<{
+    barcoId: string;
+    pctComision: number | null;
+  } | null>(null);
 
   const [appliedRateInfo, setAppliedRateInfo] = useState<string | null>(null);
 
@@ -349,6 +357,31 @@ export default function ProposalsPage() {
     };
   }, [isModalOpen, selectedClient, supabase]);
 
+  // Comisión por defecto del acuerdo vigente para el barco seleccionado.
+  useEffect(() => {
+    let isMounted = true;
+    if (!isModalOpen || !selectedBoat) {
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    const cargarComisionAcuerdo = async () => {
+      const resultado = await consultarComisionAcuerdo({ barcoId: selectedBoat });
+      if (!isMounted) return;
+      setComisionAcuerdo({
+        barcoId: selectedBoat,
+        pctComision: resultado.ok && resultado.data ? resultado.data.pctComision : null,
+      });
+    };
+
+    void cargarComisionAcuerdo();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isModalOpen, selectedBoat]);
+
   const repetirUltimaReserva = () => {
     if (!ultimaReservaVisible) return;
 
@@ -370,6 +403,7 @@ export default function ProposalsPage() {
     setDate(new Date().toISOString().split("T")[0]);
     setTimeSlot(""); setPrice(""); setBlockedSlots([]); setAppliedRateInfo(null);
     setMargen(""); setPrecioForzado(null); setUltimaReserva(null);
+    setComisionAcuerdo(null);
     setIsModalOpen(true);
   };
 
@@ -468,6 +502,17 @@ export default function ProposalsPage() {
     navigator.clipboard.writeText(url);
     toast.success("Enlace del portal copiado", { description: "Envíalo al cliente por WhatsApp o Email." });
   };
+
+  // `undefined` = consultando, `null` = sin acuerdo configurado.
+  const comisionAcuerdoVisible =
+    selectedBoat && comisionAcuerdo?.barcoId === selectedBoat
+      ? comisionAcuerdo.pctComision
+      : undefined;
+
+  const estimacionComision =
+    typeof comisionAcuerdoVisible === "number" && Number(price) > 0
+      ? Math.round(Number(price) * comisionAcuerdoVisible) / 100
+      : null;
 
   return (
     <div className="space-y-6 relative">
@@ -743,6 +788,46 @@ export default function ProposalsPage() {
                   </span>{" "}
                   {t("propuestas.total-cliente-nota")}
                 </p>
+
+                {/* COMISIÓN DEL ACUERDO VIGENTE (vista previa interna del agente) */}
+                <div
+                  data-seccion-tour="comision-acuerdo-propuesta"
+                  className="mt-2 rounded-xl border border-lux-sea/30 bg-lux-sea/10 px-3 py-2.5 text-[11px] leading-relaxed text-slate-300"
+                >
+                  <p className="flex items-start gap-1.5">
+                    <Info size={12} className="mt-0.5 shrink-0 text-lux-turquoise" />
+                    <span>
+                      {!selectedBoat ? (
+                        t("propuestas.comision-acuerdo-selecciona")
+                      ) : comisionAcuerdoVisible === undefined ? (
+                        t("propuestas.comision-acuerdo-cargando")
+                      ) : comisionAcuerdoVisible === null ? (
+                        t("propuestas.comision-acuerdo-sin")
+                      ) : (
+                        <>
+                          {t("propuestas.comision-acuerdo")}{" "}
+                          <strong className="font-semibold text-white">
+                            {comisionAcuerdoVisible.toLocaleString("es-ES")} %
+                          </strong>
+                          {estimacionComision !== null ? (
+                            <>
+                              {" "}
+                              (
+                              <strong className="font-semibold text-white">
+                                {estimacionComision.toLocaleString("es-ES", {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}{" "}
+                                €
+                              </strong>{" "}
+                              {t("propuestas.comision-acuerdo-base")})
+                            </>
+                          ) : null}
+                        </>
+                      )}
+                    </span>
+                  </p>
+                </div>
               </div>
 
               {/* CAMPO DE PRECIO AUTOMÁTICO */}

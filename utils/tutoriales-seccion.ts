@@ -235,6 +235,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "If the client returns, the form highlights their last reservation (date, slot, base and margin). «Repeat last reservation» preloads those details so you can quote in seconds, without redoing the form.",
     ),
     paso(
+      "comision-acuerdo-propuesta",
+      "Comisión del acuerdo en la propuesta",
+      "Agreement commission on the proposal",
+      "Bajo el margen de agencia (que arranca en 0 €) verás la comisión interna del acuerdo vigente entre tu agencia y el armador del barco: porcentaje pactado e importe estimado sobre el precio base. Es un aviso solo para el agente; el cliente nunca lo ve en su portal.",
+      "Below the agency margin (which starts at 0 €) you will see the internal commission of the current agreement between your agency and the boat's owner: agreed percentage and estimated amount on the base price. It is an agent-only notice; the client never sees it in their portal.",
+    ),
+    paso(
       "tabla-propuestas",
       "Listado, TBC y chat",
       "List, TBC & chat",

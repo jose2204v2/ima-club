@@ -2678,6 +2678,23 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
   - **Verificación** (2026-12-16): gate `tsc --noEmit` + `eslint app utils`
     con `TSC_EXIT=0`, `ESLINT_EXIT=0` y `GATE_OK`; `npm run build` limpio.
   - **Pendiente del Brief v1.0**: ninguno abierto.
+- **Comisión por acuerdo en el alta de propuesta (2026-12-16)**:
+  - Nueva Server Action `consultarComisionAcuerdo({ barcoId })` en
+    `app/actions/empresa.ts` (Zod + `ResultadoAccion`): localiza el barco, lee el
+    acuerdo vigente en `acuerdos_agencia` entre la **agencia activa** y el armador
+    del barco y devuelve `{ acuerdoId, pctComision, baseComisionable }` o `null`.
+    Solo lectura: no guarda nada.
+  - En el modal «Nueva Propuesta» (`app/dashboard/proposals/page.tsx`), debajo de
+    `Margen de agencia (€)` (que sigue arrancando en `0`), se pinta una nota
+    interna (`data-seccion-tour="comision-acuerdo-propuesta"`) con la comisión
+    por defecto del acuerdo y el importe estimado sobre el precio base
+    (p. ej. `15 % → 217,50 €`), más los estados «selecciona un barco»,
+    «consultando» y «Sin comisión por acuerdo configurada».
+  - Claves i18n ES/EN (`propuestas.comision-acuerdo*`) y paso ES/EN
+    `comision-acuerdo-propuesta` en `utils/tutoriales-seccion.ts`.
+  - Solo panel del agente: la nota nunca se envía ni se pinta en `/client/[id]`.
+  - **Verificación** (2026-12-16): gate `tsc --noEmit` + `eslint app utils` con
+    `GATE_OK` y `npm run build` limpio (`BUILD_OK`).
 
 ### 6.3 Módulos en progreso (WIP)
 

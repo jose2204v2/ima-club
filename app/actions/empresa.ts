@@ -141,6 +141,64 @@ export async function actualizarAcuerdo(
   return { ok: true, data: { acuerdoId } };
 }
 
+const comisionAcuerdoSchema = z.object({ barcoId: uuidSchema });
+
+export type ComisionAcuerdoInput = z.input<typeof comisionAcuerdoSchema>;
+
+export type ComisionAcuerdoVigente = {
+  acuerdoId: string;
+  pctComision: number;
+  baseComisionable: string | null;
+};
+
+/**
+ * Comisión por defecto del acuerdo vigente entre la agencia activa y el armador
+ * del barco seleccionado (v3 §7). Vista previa interna del alta de propuestas:
+ * solo lee el acuerdo, no guarda nada y nunca se expone en `/client/[id]`.
+ */
+export async function consultarComisionAcuerdo(
+  input: ComisionAcuerdoInput
+): Promise<ResultadoAccion<ComisionAcuerdoVigente | null>> {
+  const parsed = comisionAcuerdoSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: zodMessage(parsed.error) };
+
+  const contexto = await obtenerContextoSesion();
+  if (!contexto) return { ok: false, error: 'Sesión no válida.' };
+
+  const agenciaId = contexto.empresaActivaId;
+  if (!agenciaId) return { ok: true, data: null };
+
+  const supabase = await createClient();
+  const { data: barco, error: barcoError } = await supabase
+    .from('barcos')
+    .select('id, empresa_id')
+    .eq('id', parsed.data.barcoId)
+    .maybeSingle();
+
+  if (barcoError) return { ok: false, error: barcoError.message };
+  if (!barco?.empresa_id) return { ok: true, data: null };
+
+  const { data: acuerdo, error: acuerdoError } = await supabase
+    .from('acuerdos_agencia')
+    .select('id, pct_comision, base_comisionable')
+    .eq('agencia_id', agenciaId)
+    .eq('armador_id', barco.empresa_id)
+    .limit(1)
+    .maybeSingle();
+
+  if (acuerdoError) return { ok: false, error: acuerdoError.message };
+  if (!acuerdo || acuerdo.pct_comision === null) return { ok: true, data: null };
+
+  return {
+    ok: true,
+    data: {
+      acuerdoId: acuerdo.id,
+      pctComision: Number(acuerdo.pct_comision),
+      baseComisionable: acuerdo.base_comisionable,
+    },
+  };
+}
+
 /** Activa o desactiva la membresía de un trabajador de la empresa activa. */
 export async function cambiarActivoMembresia(
   input: MembresiaEstadoInput

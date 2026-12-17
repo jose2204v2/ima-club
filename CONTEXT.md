@@ -440,6 +440,18 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
       (`tabla-propuestas`, nuevo paso `chat-propuesta`, `responder-whatsapp`).
       **Verificado** (2026-12-16): `tsc --noEmit` + `eslint app utils` con
       `TSC_EXIT=0` y `ESLINT_EXIT=0`, y `next build` con `BUILD_EXIT=0`.
+- [x] **Leads — «Analizar» con IA acepta campos nulos del lead** — **completada**
+      (2026-12-16): el botón Analizar fallaba con
+      `Invalid input: expected string, received null` porque el `leadSchema` de
+      `/api/generate-message` usaba `.optional()` y Supabase devuelve `null` en las
+      columnas vacías de `leads`. Ahora `/api/generate-message` valida con
+      `.nullish()` y con `z.union([z.number(), z.string()]).nullish()` en
+      `budget`/`personas`/`guests`, `/api/generate-proposal` (legado) aplica el
+      mismo criterio con nombre de respaldo, y `app/dashboard/leads/page.tsx`
+      normaliza los nulos a `undefined` (`leadParaAnalisis`) y muestra en un toast
+      el motivo legible de cualquier fallo (campo + mensaje de Zod). Sin cambios de
+      SQL ni de UI. **Verificado** (2026-12-16): `GATE_OK` (tsc + eslint sin
+      errores ni avisos) y `BUILD_OK`. Detalle en §6.2.
 
 
 - [x] **Mantenimiento — Auto-navegación de pestañas y vistas en tutoriales
@@ -1230,6 +1242,18 @@ sean varios cargos de Stripe. Detalle completo en §5 y §6 de la especificació
     tipos `SugerenciaPropuesta` y `ConversionLeadResultado`.
   - Se retira el botón “Auto-Propuesta”, que creaba la propuesta sin revisión del
     agente; el endpoint `/api/generate-proposal` queda como legado.
+  - Botón **“Analizar”** (ancla `data-seccion-tour="asistente-ia"`) →
+    `POST /api/generate-message`. El lead viaja normalizado
+    (`leadParaAnalisis` en `app/dashboard/leads/page.tsx` pasa a `undefined` los
+    campos opcionales nulos de Supabase) y el `leadSchema` del endpoint valida con
+    `.nullish()` para los textos (nombre, apellidos, email, teléfono, origen,
+    proveniencia, referido, notas, idioma, fecha, franja) y con
+    `z.union([z.number(), z.string()]).nullish()` para `budget`/`personas`/`guests`,
+    de modo que un lead con columnas vacías ya no devuelve
+    `Invalid input: expected string, received null`. Los errores de Zod se
+    responden con el campo que falló (`lead.campo: mensaje`) y la página muestra el
+    motivo legible en un toast. `/api/generate-proposal` (legado) aplica el mismo
+    criterio `.nullish()` y usa el nombre de respaldo «Cliente sin nombre».
 
 **Fase 4 — Teléfonos internacionales en captación y CRM**
 

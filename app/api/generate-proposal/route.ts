@@ -12,18 +12,23 @@ import { createClient } from '@/utils/server';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Las columnas opcionales de `leads` llegan de Supabase como `null` cuando
+ * están vacías: `.nullish()` acepta `null` y `undefined` sin rechazar el lead.
+ */
 const leadSchema = z.object({
-  id: z.string().regex(UUID_RE, 'Lead inválido').optional(),
-  first_name: z.string().trim().min(1, 'El lead no tiene nombre'),
-  last_name: z.string().trim().optional(),
-  email: z.string().trim().optional(),
-  phone: z.string().trim().optional(),
-  personas: z.string().trim().optional(),
+  id: z.string().regex(UUID_RE, 'Lead inválido').nullish(),
+  first_name: z.string().trim().nullish(),
+  last_name: z.string().trim().nullish(),
+  email: z.string().trim().nullish(),
+  phone: z.string().trim().nullish(),
+  personas: z.union([z.number(), z.string()]).nullish(),
   fecha: z
     .string()
+    .trim()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha del lead inválida (YYYY-MM-DD)')
-    .optional(),
-  duracion: z.string().trim().max(120, 'Franja inválida').optional(),
+    .nullish(),
+  duracion: z.string().trim().max(120, 'Franja inválida').nullish(),
 });
 
 const bodySchema = z.object({ lead: leadSchema });
@@ -53,6 +58,7 @@ export async function POST(req: Request) {
       );
     }
     const lead = parsed.data.lead;
+    const nombreCliente = lead.first_name ?? lead.last_name ?? 'Cliente sin nombre';
 
     // 1. Buscar o crear el cliente (RLS: agencia propietaria por defecto).
     let clientId = '';
@@ -70,7 +76,7 @@ export async function POST(req: Request) {
         .from('clientes')
         .insert([
           {
-            nombre: lead.first_name,
+            nombre: nombreCliente,
             apellidos: lead.last_name ?? '',
             email: lead.email || null,
             phone: lead.phone || null,
@@ -92,7 +98,7 @@ export async function POST(req: Request) {
     if (barcosError) throw new Error('Error leyendo la flota: ' + barcosError.message);
     if (!barcos || barcos.length === 0) throw new Error('No hay barcos en la flota.');
 
-    const requestedPax = parseInt(lead.personas ?? '', 10) || 1;
+    const requestedPax = parseInt(String(lead.personas ?? ''), 10) || 1;
     const selectedBoat = barcos.find((b) => b.capacidad >= requestedPax) || barcos[0];
 
     const proposalDate = lead.fecha || new Date(Date.now() + 86400000).toISOString().split('T')[0];
@@ -168,7 +174,7 @@ export async function POST(req: Request) {
     // 7. Mensaje comercial con IA (si hay clave configurada).
     const origin = req.headers.get('origin') ?? process.env.NEXT_PUBLIC_SITE_URL ?? '';
     const portalLink = `${origin}/client/${proposal.id}`;
-    let message = `Hola ${lead.first_name}, te enviamos la propuesta para ${selectedBoat.nombre} (${finalPrice} €). Puedes verla y aceptarla aquí: ${portalLink}`;
+    let message = `Hola ${nombreCliente}, te enviamos la propuesta para ${selectedBoat.nombre} (${finalPrice} €). Puedes verla y aceptarla aquí: ${portalLink}`;
 
     if (process.env.DEEPSEEK_API_KEY) {
       try {
@@ -188,7 +194,7 @@ export async function POST(req: Request) {
               },
               {
                 role: 'user',
-                content: `Cliente: ${lead.first_name}. Barco: ${selectedBoat.nombre}. Precio: ${finalPrice}€. Fecha: ${proposalDate}. Enlace: ${portalLink}`,
+                content: `Cliente: ${nombreCliente}. Barco: ${selectedBoat.nombre}. Precio: ${finalPrice}€. Fecha: ${proposalDate}. Enlace: ${portalLink}`,
               },
             ],
             temperature: 0.7,

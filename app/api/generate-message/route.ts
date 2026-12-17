@@ -7,18 +7,39 @@ import { createClient } from '@/utils/server';
  * Requiere sesión: ya no usa un cliente anónimo global ni la anon key.
  */
 
+/**
+ * Las columnas opcionales de `leads` llegan de Supabase como `null` cuando
+ * están vacías: `.nullish()` acepta `null` y `undefined` sin rechazar el lead.
+ */
+const textoOpcional = z.string().trim().nullish();
+/** `budget` / `personas` / `guests` pueden llegar como número, texto o `null`. */
+const numeroOTexto = z.union([z.number(), z.string()]).nullish();
+
 const leadSchema = z.object({
-  first_name: z.string().trim().min(1, 'El lead no tiene nombre'),
-  last_name: z.string().trim().optional(),
-  email: z.string().trim().optional(),
-  source: z.string().trim().optional(),
-  budget: z.union([z.number(), z.string()]).nullish(),
-  personas: z.string().trim().optional(),
-  fecha: z.string().trim().optional(),
-  duracion: z.string().trim().optional(),
+  first_name: textoOpcional,
+  last_name: textoOpcional,
+  email: textoOpcional,
+  phone: textoOpcional,
+  source: textoOpcional,
+  proveniencia: textoOpcional,
+  proveniencia_detalle: textoOpcional,
+  referido_por: textoOpcional,
+  notes: textoOpcional,
+  idioma: textoOpcional,
+  budget: numeroOTexto,
+  personas: numeroOTexto,
+  guests: numeroOTexto,
+  fecha: textoOpcional,
+  duracion: textoOpcional,
 });
 
 const bodySchema = z.object({ lead: leadSchema });
+
+/** Mensaje legible de una validación fallida, con el campo que la provocó. */
+const mensajeErrores = (error: z.ZodError): string =>
+  error.issues
+    .map((issue) => (issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
+    .join(' · ');
 
 export async function POST(req: Request) {
   try {
@@ -34,10 +55,7 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => null);
     const parsed = bodySchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues.map((issue) => issue.message).join(' · ') },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: mensajeErrores(parsed.error) }, { status: 400 });
     }
     const lead = parsed.data.lead;
 
@@ -80,14 +98,25 @@ export async function POST(req: Request) {
     5. Firma el mensaje como "El equipo de IMA Club".
     6. Usa un tono entusiasta, profesional y adaptado al lujo de Ibiza con emojis marinos.`;
 
+    const nombre = [lead.first_name, lead.last_name].filter(Boolean).join(' ').trim();
+    const invitados = lead.personas ?? lead.guests;
+    const presupuesto =
+      lead.budget === null || lead.budget === undefined || lead.budget === ''
+        ? 'No especificado'
+        : `${lead.budget} €`;
+
     const userPrompt = `Datos del Lead:
-    - Nombre: ${lead.first_name} ${lead.last_name ?? ''}
+    - Nombre: ${nombre || 'Sin nombre'}
     - Email: ${lead.email || 'No especificado'}
-    - Origen: ${lead.source || 'No especificado'}
-    - Presupuesto estimado: ${lead.budget ? lead.budget + ' €' : 'No especificado'}
-    - Personas: ${lead.personas || 'No especificado'}
+    - Teléfono: ${lead.phone || 'No especificado'}
+    - Origen: ${lead.source || lead.proveniencia || 'No especificado'}
+    - Referido por: ${lead.referido_por || 'No especificado'}
+    - Idioma: ${lead.idioma || 'No especificado'}
+    - Presupuesto estimado: ${presupuesto}
+    - Personas: ${invitados === null || invitados === undefined || invitados === '' ? 'No especificado' : invitados}
     - Fecha deseada: ${lead.fecha || 'No especificada'}
     - Duración: ${lead.duracion || 'No especificada'}
+    - Notas: ${lead.notes || 'No especificadas'}
 
     Nuestra flota actual disponible:
     ${flotaTexto}

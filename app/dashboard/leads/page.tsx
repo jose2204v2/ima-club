@@ -50,6 +50,27 @@ const item = {
   show: { opacity: 1, x: 0 }
 };
 
+/**
+ * Normaliza el lead antes de enviarlo a `/api/generate-message`: Supabase
+ * devuelve `null` en las columnas opcionales vacías y el endpoint valida con
+ * Zod, así que los nulos viajan como `undefined` (el campo se omite en el JSON).
+ */
+const leadParaAnalisis = (lead: Lead) => ({
+  first_name: lead.first_name ?? undefined,
+  last_name: lead.last_name ?? undefined,
+  email: lead.email ?? undefined,
+  phone: lead.phone ?? undefined,
+  source: lead.source ?? undefined,
+  proveniencia: lead.proveniencia ?? undefined,
+  proveniencia_detalle: lead.proveniencia_detalle ?? undefined,
+  referido_por: lead.referido_por ?? undefined,
+  notes: lead.notes ?? undefined,
+  budget: lead.budget ?? undefined,
+  personas: lead.personas ?? undefined,
+  fecha: lead.fecha ?? undefined,
+  duracion: lead.duracion ?? undefined,
+});
+
 export default function LeadsPage() {
   const { t } = useIdioma();
   const etiquetaEstadoLead = (estado: string | null): string => {
@@ -219,13 +240,22 @@ export default function LeadsPage() {
       const response = await fetch('/api/generate-message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lead })
+        body: JSON.stringify({ lead: leadParaAnalisis(lead) })
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        const detalle =
+          data && typeof data.error === "string" && data.error.trim().length > 0
+            ? data.error
+            : `El servidor respondió ${response.status}.`;
+        throw new Error(detalle);
+      }
+      if (!data) throw new Error("La IA no devolvió un análisis válido.");
       setAiData(data);
     } catch (err) {
-      toast.error("Error: " + (err instanceof Error ? err.message : "Desconocido")); 
+      toast.error(
+        "No se pudo analizar el lead: " + (err instanceof Error ? err.message : "Error desconocido")
+      );
       setIsAiModalOpen(false);
     } finally { setGeneratingAi(false); }
   };

@@ -2612,14 +2612,36 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
   completa de `/dashboard/mecanico` (6 pasos).
 - **Verificación** (2026-12-16): gate completo `tsc --noEmit` +
   `eslint app utils --format compact` con `TSC_EXIT=0` y `ESLINT_EXIT=0`.
-- **Pendiente de UI del Brief v1.0** (las acciones ya existen): pantalla del
-  capitán para el cierre de inventario (`cerrarInventarioBarco` /
-  `solicitarReposicionStock`, alerta si el checklist baja del 100 %), botón
-  «Cobré el depósito» del broker (`registrarDepositoBroker`) y su
-  aprobación/rechazo en el panel admin (`verificarDepositoBroker`), y el PDF
-  white-label VIP (el proyecto no tiene librería de PDF: decidir entre añadir
-  una dependencia o imprimir en cliente). Decisión abierta: `config_armador.minutos_tbc`
-  sigue en 60 min frente a `TBC_MINUTOS_DEFECTO = 4320` (72 h) del brief.
+- **UI del Brief v1.0 (0044) — completada** (2026-12-16):
+  - **Capitán** (`app/dashboard/capitan/CierreInventarioCapitan.tsx`, montado en
+    `/dashboard/capitan` entre el escáner QR y la lista): selector de salida +
+    pasajeros, checklist del paquete base (`necesario − sobrante = a cargar`,
+    sobrante precargado del último `barco_inventario_cierre.items` del barco),
+    checkbox de cargado, sustituto por línea, notas y notas especiales,
+    «Cerrar inventario de carga» → `cerrarInventarioBarco`, aviso ámbar si el
+    checklist baja del 100 % y formulario «Solicitar reposición» →
+    `solicitarReposicionStock`. Anclas: `cierre-inventario`,
+    `cierre-inventario-cerrar`, `cierre-inventario-reposicion`.
+  - **Broker** (`app/dashboard/reservations/CobroDepositoBroker.tsx`, visible
+    solo si `empresas.tipos` incluye `agencia`, en `/dashboard/reservations`):
+    declaración de la transferencia (reserva, cliente, importe, método,
+    referencia, fecha) → `registrarDepositoBroker` y lista de los últimos 10
+    depósitos propios con estado y motivo de rechazo. Ancla
+    `cobro-deposito-broker`.
+  - **Admin** (`app/dashboard/admin/DepositosBrokerAdmin.tsx` + pestaña
+    `depositos` de `PanelAdmin`, datos de la consulta
+    `solicitudes_deposito_broker` en `admin/page.tsx`): saldo recalculado y
+    motivo de rechazo por fila, «Aprobar»/«Rechazar» →
+    `verificarDepositoBroker`. Ancla `depositos-broker-admin` (pestaña
+    `data-tour-tab="admin-depositos"`).
+  - **Tutoriales** (`utils/tutoriales-seccion.ts`): pasos ES/EN nuevos
+    `cierre-inventario` (capitán), `cobro-deposito-broker` (reservas) y
+    `depositos-broker-admin` (admin).
+  - **Verificación** (2026-12-16): `tsc --noEmit` con `TSC_EXIT=0`.
+- **Pendiente del Brief v1.0**: PDF white-label VIP (el proyecto no tiene
+  librería de PDF: decidir entre añadir una dependencia o imprimir en cliente).
+  Decisión abierta: `config_armador.minutos_tbc` sigue en 60 min frente a
+  `TBC_MINUTOS_DEFECTO = 4320` (72 h) del brief.
 
 ### 6.3 Módulos en progreso (WIP)
 

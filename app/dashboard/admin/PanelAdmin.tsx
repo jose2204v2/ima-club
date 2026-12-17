@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
+  Banknote,
   Building2,
   CircleDollarSign,
   Scale,
@@ -39,6 +40,7 @@ import {
   type TipoEmpresaPlataforma,
 } from '@/utils/admin';
 import PageHeaderNautico from '../components/PageHeaderNautico';
+import DepositosBrokerAdmin, { type DepositoBrokerAdmin } from './DepositosBrokerAdmin';
 
 /** Datos que llegan del Server Component `/dashboard/admin`. */
 export type MiembroAdmin = {
@@ -122,7 +124,13 @@ export type EventoArm = {
   detalle: Record<string, unknown>;
 };
 
-type Pestana = 'empresas' | 'usuarios' | 'parametros' | 'automatizaciones' | 'auditoria';
+type Pestana =
+  | 'empresas'
+  | 'usuarios'
+  | 'parametros'
+  | 'depositos'
+  | 'automatizaciones'
+  | 'auditoria';
 
 const ETIQUETA_EVENTO_ARM: Record<string, string> = {
   salida_sin_capitan_48h: 'Salida sin capitán (48 h)',
@@ -218,12 +226,15 @@ export default function PanelAdmin({
   config,
   eventos,
   auditoria = [],
+  depositos = [],
 }: {
   empresas: EmpresaAdmin[];
   acuerdos: AcuerdoAdmin[];
   config: ConfigAdmin;
   eventos: EventoArm[];
   auditoria?: AuditorioAdmin[];
+  /** Brief v1.0 (0044): depósitos declarados por brokers pendientes de verificar. */
+  depositos?: DepositoBrokerAdmin[];
 }) {
   const router = useRouter();
   const [pestana, setPestana] = useState<Pestana>('empresas');
@@ -466,6 +477,7 @@ export default function PanelAdmin({
     { id: 'empresas', label: 'Empresas', icon: Building2 },
     { id: 'usuarios', label: 'Usuarios y accesos', icon: Users },
     { id: 'parametros', label: 'Parámetros y acuerdos', icon: CircleDollarSign },
+    { id: 'depositos', label: 'Depósitos broker', icon: Banknote },
     { id: 'automatizaciones', label: 'Automatizaciones ARM', icon: Sparkles },
     { id: 'auditoria', label: 'Auditoría', icon: ScrollText },
   ];
@@ -1449,6 +1461,8 @@ export default function PanelAdmin({
           </section>
         </div>
       )}
+
+      {pestana === 'depositos' && <DepositosBrokerAdmin solicitudes={depositos} />}
 
       {pestana === 'auditoria' && (
         <section data-seccion-tour="auditoria-admin" className="card-luxury min-w-0 overflow-x-clip">

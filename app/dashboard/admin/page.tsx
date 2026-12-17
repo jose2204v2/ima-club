@@ -8,6 +8,7 @@ import PanelAdmin, {
   type EmpresaAdmin,
   type EventoArm,
 } from './PanelAdmin';
+import type { DepositoBrokerAdmin } from './DepositosBrokerAdmin';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,7 @@ export default async function AdminPage() {
 
   const admin = createAdminClient();
 
-  const [empresasRes, membresiasRes, usuariosRes, configArmadorRes, politicasRes, acuerdosRes, configRes, eventosRes, auditoriaRes] =
+  const [empresasRes, membresiasRes, usuariosRes, configArmadorRes, politicasRes, acuerdosRes, configRes, eventosRes, auditoriaRes, depositosRes] =
     await Promise.all([
       admin
         .from('empresas')
@@ -60,6 +61,14 @@ export default async function AdminPage() {
         .select('id, tabla_afectada, operacion, datos_anteriores, datos_nuevos, usuario_id, fecha')
         .order('fecha', { ascending: false })
         .limit(120),
+      // Brief v1.0 (0044): depósitos que los brokers declaran desde «Cobré el depósito».
+      admin
+        .from('solicitudes_deposito_broker')
+        .select(
+          'id, empresa_id, cliente_nombre, importe, metodo, referencia, fecha_cobro, estado, saldo_recalculado, motivo_rechazo, created_at'
+        )
+        .order('created_at', { ascending: false })
+        .limit(60),
     ]);
 
   const usuariosPorId = new Map(
@@ -162,6 +171,23 @@ export default async function AdminPage() {
     };
   });
 
+  const depositos: DepositoBrokerAdmin[] = (depositosRes.data ?? []).map((fila) => ({
+    id: fila.id,
+    empresaNombre: nombrePorEmpresa.get(fila.empresa_id) ?? 'Empresa',
+    clienteNombre: fila.cliente_nombre,
+    importe: Number(fila.importe ?? 0),
+    metodo: fila.metodo,
+    referencia: fila.referencia,
+    fechaCobro: fila.fecha_cobro,
+    estado:
+      fila.estado === 'aprobada' || fila.estado === 'rechazada'
+        ? fila.estado
+        : 'pendiente_verificacion_admin',
+    saldoRecalculado: fila.saldo_recalculado === null ? null : Number(fila.saldo_recalculado),
+    motivoRechazo: fila.motivo_rechazo,
+    creadoEl: fila.created_at,
+  }));
+
   return (
     <PanelAdmin
       empresas={empresas}
@@ -169,6 +195,7 @@ export default async function AdminPage() {
       config={config}
       eventos={eventos}
       auditoria={auditoria}
+      depositos={depositos}
     />
   );
 }

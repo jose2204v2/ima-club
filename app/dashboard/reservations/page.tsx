@@ -26,6 +26,7 @@ import ItinerarioCalendar, {
   type VistaItinerario,
 } from "../components/ItinerarioCalendar";
 import { horasDeClaveFranja } from "@/utils/operacion";
+import CobroDepositoBroker from "./CobroDepositoBroker";
 import HistorialMovimientos from "../components/HistorialMovimientos";
 import ChecklistReserva from "../components/ChecklistReserva";
 import { useIdioma } from "../components/IdiomaProvider";
@@ -146,6 +147,23 @@ export default function ReservationsPage() {
           detalle: null,
           importe: Number(reserva.total_price) || null,
         } satisfies EventoItinerario;
+      }),
+    [reservations]
+  );
+
+  // Brief v1.0 (0044): opciones para el formulario «Cobré el depósito» del broker.
+  const reservasParaDeposito = useMemo(
+    () =>
+      reservations.map((reserva) => {
+        const cliente =
+          `${reserva.clientes?.nombre ?? ""} ${reserva.clientes?.apellidos ?? ""}`.trim() ||
+          "Cliente";
+        return {
+          id: reserva.id,
+          etiqueta: `${reserva.fecha} · ${reserva.clave_franja ?? "franja"} · ${
+            reserva.barcos?.nombre ?? "Barco"
+          } · ${cliente}`,
+        };
       }),
     [reservations]
   );
@@ -433,6 +451,8 @@ export default function ReservationsPage() {
       />
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
+
+      <CobroDepositoBroker reservas={reservasParaDeposito} onDeclarado={fetchData} />
 
       {vista === "lista" ? (
         <div data-seccion-tour="tabla-reservas" className="surface lux-elevated min-w-0 overflow-x-clip rounded-2xl">

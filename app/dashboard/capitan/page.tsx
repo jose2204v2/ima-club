@@ -32,6 +32,9 @@ import ReportarIncidenciaModal from "@/app/dashboard/components/ReportarIncidenc
 import EscanerQrEmbarque from "@/app/dashboard/components/EscanerQrEmbarque";
 import PageHeaderNautico from "@/app/dashboard/components/PageHeaderNautico";
 import ChecklistReserva from "@/app/dashboard/components/ChecklistReserva";
+import CierreInventarioCapitan, {
+  type SalidaInventario,
+} from "@/app/dashboard/capitan/CierreInventarioCapitan";
 import { useIdioma } from "@/app/dashboard/components/IdiomaProvider";
 import ItinerarioCalendar, {
   ToggleVistaItinerario,
@@ -307,6 +310,16 @@ export default function CapitanPage() {
     });
   };
 
+  // Brief v1.0 (0044): opciones del cierre de inventario (una por salida del día).
+  const salidasInventario: SalidaInventario[] = salidas.map((salida) => ({
+    reservaId: salida.reserva_id,
+    etiqueta: `${formatearFranja(salida)} · ${salida.barco_nombre ?? "Barco"} · ${
+      salida.titular ?? "Cliente"
+    }`,
+    barcoNombre: salida.barco_nombre ?? null,
+    pasajeros: Number(salida.pasajeros ?? 0),
+  }));
+
   const totalPendiente = salidas.reduce(
     (acc, salida) => acc + Number(salida.pendiente_cobro ?? 0),
     0
@@ -382,6 +395,8 @@ export default function CapitanPage() {
       </div>
 
       <EscanerQrEmbarque onValidado={() => void cargarSalidas()} />
+
+      <CierreInventarioCapitan salidas={salidasInventario} />
 
       {vista === "calendario" ? (
         <ItinerarioCalendar

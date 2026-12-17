@@ -333,6 +333,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       '[data-tour-tab="vista-lista"]',
     ),
     paso(
+      "cobro-deposito-broker",
+      "Depósito de broker (solo agencias, 0044)",
+      "Broker deposit (agencies only, 0044)",
+      "Si tu empresa es agencia, aquí declaras la transferencia que el broker envía por una reserva: eliges la reserva, el importe, el método, la referencia y la fecha. Queda como «pendiente de verificar» hasta que un administrador la apruebe o la rechace (con motivo); abajo ves tus últimos 10 depósitos y su estado. Si tu empresa no es agencia, este bloque no aparece.",
+      "If your company is an agency, here you declare the bank transfer the broker sends for a booking: pick the reservation, amount, method, reference and date. It stays «pending verification» until an administrator approves or rejects it (with reason); below you see your last 10 deposits and their status. If your company is not an agency, this block is hidden.",
+    ),
+    paso(
       "pase-qr",
       "Pase QR de embarque (tras la firma)",
       "Boarding QR pass (after signing)",
@@ -446,6 +453,13 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Balance collection",
       "El pendiente de cobro es el único importe que ves. Cóbalo en efectivo o TPV desde tu tarjeta: al registrarlo, la reserva se marca completada y el importe sale de tu lista de pendientes.",
       "The pending balance is the only amount you see. Collect it by cash or card terminal from your card: once recorded, the reservation is marked completed and the amount leaves your pending list.",
+    ),
+    paso(
+      "cierre-inventario",
+      "Cierre de inventario de carga (0044)",
+      "Loading inventory close (0044)",
+      "Antes de salir repasa el paquete base del barco: se calcula necesario − sobrante = a cargar con los pasajeros de la salida. El sobrante viene precargado del último cierre del barco; marca lo que llevas cargado, anota sustitutos o notas y pulsa «Cerrar inventario de carga». Si la carga baja del 100 % aparece el aviso y puedes pedir reposición a Runner con «Solicitar reposición».",
+      "Before leaving, review the boat's base package: necesario − sobrante = a cargar is computed from the departure's passengers. Leftovers are pre-filled from the boat's last close; tick what you have loaded, add substitutes or notes and press «Cerrar inventario de carga». If loading drops below 100% a warning shows and you can ask Runner for a restock with «Solicitar reposición».",
     ),
     paso(
       "checklist-capitan",
@@ -917,6 +931,14 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "En Parámetros y acuerdos, el bloque «Identidad fiscal y textos legales (LSSI / RGPD)» guarda razón social, NIF/CIF, domicilio, email legal y textos adicionales de Aviso legal, Privacidad, Cookies y Condiciones. Se publican en /legal/* sin desplegar código; lo que dejes vacío conserva el texto base.",
       "In Parameters & agreements, the «Tax identity & legal texts (LSSI / GDPR)» block stores company name, tax ID, address, legal email and extra Legal notice, Privacy, Cookies and Terms texts. They are published at /legal/* with no deploy; empty fields keep the base text.",
       '[data-tour-tab="admin-parametros"]',
+    ),
+    paso(
+      "depositos-broker-admin",
+      "Depósitos de broker (0044)",
+      "Broker deposits (0044)",
+      "La pestaña «Depósitos broker» reúne las transferencias que declaran las agencias. En cada fila puedes ajustar el saldo recalculado y, si la rechazas, el motivo: «Aprobar» marca el depósito como verificado y suma el importe al saldo de la reserva; «Rechazar» lo deja con su motivo visible para la agencia.",
+      "The «Depósitos broker» tab gathers the transfers declared by agencies. On each row you can adjust the recalculated balance and, if rejecting, the reason: «Aprobar» marks the deposit as verified and adds the amount to the booking balance; «Rechazar» leaves it with its reason visible to the agency.",
+      '[data-tour-tab="admin-depositos"]',
     ),
     paso(
       "automatizaciones-admin",

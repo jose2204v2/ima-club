@@ -644,6 +644,113 @@ export async function enviarRecordatorioPreCharter24h(reservaId: string): Promis
 }
 
 /**
+ * Pre-embarque T-48h (Brief v1.0): dos días antes de la salida se envía al
+ * cliente el enlace para firmar el contrato y la lista de pasajeros del portal.
+ * Si a T-24h sigue incompleto, el cron dispara `enviarAlertaInternaPreEmbarque`.
+ */
+export async function enviarPreEmbarque48h(reservaId: string): Promise<ResultadoEmail> {
+  try {
+    const { contexto, motivo } = await cargarContextoReservaArm(reservaId);
+    if (!contexto) return { enviado: false, motivo };
+
+    if (contexto.estado !== 'confirmada') {
+      return {
+        enviado: false,
+        motivo: `La reserva está en estado ${contexto.estado || 'desconocido'}`,
+        destinatario: contexto.clienteEmail,
+      };
+    }
+
+    const resolucion = resolverResendEmpresa({ resend_api_key: contexto.resendApiKey });
+    if (!resolucion.cliente) {
+      return { enviado: false, motivo: resolucion.motivo, destinatario: contexto.clienteEmail };
+    }
+
+    const { data, error } = await resolucion.cliente.emails.send(
+      {
+        from: remitenteDe(contexto.branding),
+        to: contexto.clienteEmail,
+        subject: `Your charter is in 2 days · ${contexto.barcoNombre} · ${formatearFecha(
+          contexto.fecha
+        )}`,
+        html: plantillaPreEmbarque48h(contexto),
+        text: `Your charter is in 2 days.\n\nBoat: ${contexto.barcoNombre}\nDate: ${formatearFecha(
+          contexto.fecha
+        )}\nTime: ${contexto.claveFranja}\nPort: ${contexto.puerto ?? 'See you at the port'}\n${
+          contexto.firmaUrl
+            ? `\nSign your contract and complete the passenger list here: ${contexto.firmaUrl}\n`
+            : ''
+        }\nSee you on board!`,
+      },
+      { idempotencyKey: `pre-embarque-48h/${reservaId}` }
+    );
+
+    if (error) {
+      return { enviado: false, motivo: error.message, destinatario: contexto.clienteEmail };
+    }
+
+    return { enviado: true, id: data?.id ?? null, destinatario: contexto.clienteEmail };
+  } catch (error) {
+    return {
+      enviado: false,
+      motivo:
+        error instanceof Error ? error.message : 'Error desconocido al enviar el pre-embarque',
+    };
+  }
+}
+
+/**
+ * Alerta interna T-24h (Brief v1.0): avisa al equipo de la empresa emisora de
+ * que el pre-embarque (contrato + lista de pasajeros) sigue sin completarse.
+ */
+export async function enviarAlertaInternaPreEmbarque(
+  reservaId: string,
+  pendientes: string[]
+): Promise<ResultadoEmail> {
+  try {
+    const { contexto, motivo } = await cargarContextoReservaArm(reservaId);
+    if (!contexto) return { enviado: false, motivo };
+
+    const destinatario =
+      contexto.branding.contactoEmail ||
+      contexto.branding.resendFromEmail ||
+      contexto.branding.emailFrom;
+    if (!destinatario) {
+      return { enviado: false, motivo: 'La empresa no tiene email de contacto configurado' };
+    }
+
+    const resolucion = resolverResendEmpresa({ resend_api_key: contexto.resendApiKey });
+    if (!resolucion.cliente) return { enviado: false, motivo: resolucion.motivo, destinatario };
+
+    const detalle = pendientes.length > 0 ? pendientes.join(', ') : 'Pre-embarque sin completar';
+
+    const { data, error } = await resolucion.cliente.emails.send(
+      {
+        from: remitenteDe(contexto.branding),
+        to: destinatario,
+        subject: `⚠️ Pre-embarque incompleto · ${contexto.barcoNombre} · ${formatearFecha(
+          contexto.fecha
+        )}`,
+        html: plantillaAlertaPreEmbarque(contexto, pendientes),
+        text: `La salida de ${contexto.barcoNombre} del ${formatearFecha(
+          contexto.fecha
+        )} (${contexto.claveFranja}) sale en menos de 24 h con el pre-embarque incompleto.\n\nPendiente: ${detalle}\n`,
+      },
+      { idempotencyKey: `alerta-pre-embarque-24h/${reservaId}` }
+    );
+
+    if (error) return { enviado: false, motivo: error.message, destinatario };
+    return { enviado: true, id: data?.id ?? null, destinatario };
+  } catch (error) {
+    return {
+      enviado: false,
+      motivo:
+        error instanceof Error ? error.message : 'Error desconocido al enviar la alerta interna',
+    };
+  }
+}
+
+/**
  * Seguimiento 24 h después del charter (v3 §11): agradecimiento e invitación a
  * valorar la experiencia respondiendo al email o escribiendo a la agencia.
  */
@@ -983,6 +1090,130 @@ function plantillaRecordatorio(datos: ContextoReservaArm): string {
               </td>
             </tr>
             ${pieEmail(branding, 'You are receiving this reminder because you have a confirmed charter')}
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+/** Pre-embarque T-48h (Brief v1.0): contrato + lista de pasajeros. */
+function plantillaPreEmbarque48h(datos: ContextoReservaArm): string {
+  const { branding, clienteNombre, barcoNombre, fecha, claveFranja, horaInicio, horaFin, puerto } =
+    datos;
+
+  const horario =
+    horaInicio && horaFin ? `${formatearHora(horaInicio)} – ${formatearHora(horaFin)}` : claveFranja;
+
+  const bloqueAccion = datos.firmaUrl
+    ? `<div style="text-align:center;padding:16px;border:1px dashed ${
+        datos.contratoFirmado ? '#cbd5e1' : '#f59e0b'
+      };border-radius:12px;margin-bottom:20px;background:${
+        datos.contratoFirmado ? '#f8fafc' : '#fffbeb'
+      };">
+         <p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:0.08em;text-transform:uppercase;color:#64748b;">${
+           datos.contratoFirmado ? 'Passenger list' : 'Two things before you board'
+         }</p>
+         <p style="margin:0 0 12px;font-size:13px;color:#334155;line-height:1.5;">${
+           datos.contratoFirmado
+             ? 'Add the full name and ID of every passenger so the crew can prepare the boarding passes.'
+             : 'Sign your captain contract and complete the passenger list of your group.'
+         }</p>
+         <a href="${escapar(
+           datos.firmaUrl
+         )}" style="display:inline-block;background:${branding.color};color:#ffffff;text-decoration:none;font-size:14px;font-weight:bold;padding:12px 24px;border-radius:10px;">Open my portal</a>
+         <p style="margin:12px 0 0;font-size:12px;color:#64748b;line-height:1.5;word-break:break-all;">${escapar(
+           datos.firmaUrl
+         )}</p>
+       </div>`
+    : '';
+
+  return `<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:0;background:#f1f5f9;font-family:Helvetica,Arial,sans-serif;color:#0f172a;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+            ${cabeceraMarca(branding)}
+            <tr>
+              <td style="padding:28px 28px 8px;">
+                <h1 style="margin:0 0 8px;font-size:22px;">Your charter is in 2 days ⚓</h1>
+                <p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#334155;">
+                  Hi ${escapar(clienteNombre || 'there')}, here is your checklist so everything is ready before you board.
+                </p>
+
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:20px;">
+                  <tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Boat</td><td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                    barcoNombre
+                  )}</td></tr>
+                  <tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Date</td><td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                    formatearFecha(fecha)
+                  )}</td></tr>
+                  <tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Time</td><td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                    horario
+                  )}</td></tr>
+                  ${
+                    puerto
+                      ? `<tr><td style="padding:4px 0;font-size:13px;color:#64748b;">Port</td><td style="padding:4px 0;font-size:14px;font-weight:bold;text-align:right;">${escapar(
+                          puerto
+                        )}</td></tr>`
+                      : ''
+                  }
+                </table>
+
+                ${bloqueAccion}
+
+                ${bloqueContacto(branding)}
+
+                <p style="margin:0 0 24px;font-size:13px;color:#64748b;line-height:1.5;">
+                  The passenger list must be complete 24 hours before departure. If anything changes, contact us as soon as possible.
+                </p>
+              </td>
+            </tr>
+            ${pieEmail(branding, 'You are receiving this email because your charter departs in 2 days')}
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+/** Alerta interna T-24h: pre-embarque incompleto (Brief v1.0). */
+function plantillaAlertaPreEmbarque(datos: ContextoReservaArm, pendientes: string[]): string {
+  const items =
+    pendientes.length > 0
+      ? pendientes.map((p) => `<li style="margin:0 0 6px;">${escapar(p)}</li>`).join('')
+      : '<li style="margin:0 0 6px;">Pre-embarque sin completar</li>';
+
+  return `<!doctype html>
+<html lang="es">
+  <body style="margin:0;padding:0;background:#f1f5f9;font-family:Helvetica,Arial,sans-serif;color:#0f172a;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
+            <tr>
+              <td style="padding:20px 28px;background:#b45309;color:#ffffff;">
+                <p style="margin:0;font-size:16px;font-weight:bold;">⚠️ Pre-embarque incompleto (T-24 h)</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:24px 28px;">
+                <p style="margin:0 0 12px;font-size:14px;line-height:1.5;color:#334155;">
+                  La salida de <strong>${escapar(datos.barcoNombre)}</strong> del <strong>${escapar(
+                    formatearFecha(datos.fecha)
+                  )}</strong> (${escapar(datos.claveFranja)}) sale en menos de 24 h y el pre-embarque sigue incompleto.
+                </p>
+                <p style="margin:0 0 8px;font-size:13px;font-weight:bold;color:#0f172a;">Pendiente:</p>
+                <ul style="margin:0 0 16px;padding-left:18px;font-size:13px;color:#334155;line-height:1.6;">${items}</ul>
+                <p style="margin:0;font-size:13px;color:#64748b;line-height:1.5;">
+                  Cliente: ${escapar(datos.clienteNombre || '—')} · ${escapar(datos.clienteEmail)}
+                </p>
+              </td>
+            </tr>
           </table>
         </td>
       </tr>

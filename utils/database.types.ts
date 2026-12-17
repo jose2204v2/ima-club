@@ -227,6 +227,163 @@ export type Database = {
           },
         ]
       }
+      barco_historial_mecanico: {
+        Row: {
+          id: string
+          empresa_id: string
+          barco_id: string
+          incidencia_id: string | null
+          tipo: string
+          titulo: string
+          detalle: string | null
+          media_urls: Json
+          coste: number | null
+          creado_por: string | null
+          creado_el: string
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          barco_id: string
+          incidencia_id?: string | null
+          tipo?: string
+          titulo: string
+          detalle?: string | null
+          media_urls?: Json
+          coste?: number | null
+          creado_por?: string | null
+          creado_el?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          barco_id?: string
+          incidencia_id?: string | null
+          tipo?: string
+          titulo?: string
+          detalle?: string | null
+          media_urls?: Json
+          coste?: number | null
+          creado_por?: string | null
+          creado_el?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "barco_historial_mecanico_barco_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barco_historial_mecanico_creado_por_fkey"
+            columns: ["creado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barco_historial_mecanico_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barco_historial_mecanico_incidencia_id_fkey"
+            columns: ["incidencia_id"]
+            isOneToOne: false
+            referencedRelation: "incidencias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      barco_inventario_cierre: {
+        Row: {
+          id: string
+          empresa_id: string
+          barco_id: string
+          reserva_id: string | null
+          fecha: string
+          pasajeros: number
+          items: Json
+          total_a_cargar: number
+          completo: boolean
+          reposicion_solicitada: boolean
+          reposicion_notas: string | null
+          notas: string | null
+          cerrado_por: string | null
+          cerrado_el: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          barco_id: string
+          reserva_id?: string | null
+          fecha?: string
+          pasajeros?: number
+          items?: Json
+          total_a_cargar?: number
+          completo?: boolean
+          reposicion_solicitada?: boolean
+          reposicion_notas?: string | null
+          notas?: string | null
+          cerrado_por?: string | null
+          cerrado_el?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          barco_id?: string
+          reserva_id?: string | null
+          fecha?: string
+          pasajeros?: number
+          items?: Json
+          total_a_cargar?: number
+          completo?: boolean
+          reposicion_solicitada?: boolean
+          reposicion_notas?: string | null
+          notas?: string | null
+          cerrado_por?: string | null
+          cerrado_el?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "barco_inventario_cierre_barco_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barco_inventario_cierre_cerrado_por_fkey"
+            columns: ["cerrado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barco_inventario_cierre_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barco_inventario_cierre_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       barcos: {
         Row: {
           id: string
@@ -242,6 +399,9 @@ export type Database = {
           ficha_pdf_url: string | null
           modalidad_tarifa: string
           ical_token: string | null
+          estado_flota: string
+          estado_flota_notas: string | null
+          estado_flota_desde: string
         }
         Insert: {
           id?: string
@@ -257,6 +417,9 @@ export type Database = {
           ficha_pdf_url?: string | null
           modalidad_tarifa?: string
           ical_token?: string | null
+          estado_flota?: string
+          estado_flota_notas?: string | null
+          estado_flota_desde?: string
         }
         Update: {
           id?: string
@@ -272,6 +435,9 @@ export type Database = {
           ficha_pdf_url?: string | null
           modalidad_tarifa?: string
           ical_token?: string | null
+          estado_flota?: string
+          estado_flota_notas?: string | null
+          estado_flota_desde?: string
         }
         Relationships: [
           {
@@ -1187,6 +1353,10 @@ export type Database = {
           updated_at: string
           cliente_id: string | null
           resolucion: string
+          barco_id: string | null
+          origen: string
+          cerrada_el: string | null
+          coste_reparacion: number | null
         }
         Insert: {
           id?: string
@@ -1202,6 +1372,10 @@ export type Database = {
           updated_at?: string
           cliente_id?: string | null
           resolucion?: string
+          barco_id?: string | null
+          origen?: string
+          cerrada_el?: string | null
+          coste_reparacion?: number | null
         }
         Update: {
           id?: string
@@ -1217,8 +1391,19 @@ export type Database = {
           updated_at?: string
           cliente_id?: string | null
           resolucion?: string
+          barco_id?: string | null
+          origen?: string
+          cerrada_el?: string | null
+          coste_reparacion?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "incidencias_barco_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "incidencias_cliente_id_fkey"
             columns: ["cliente_id"]
@@ -2132,6 +2317,10 @@ export type Database = {
           motivo_cancelacion: string | null
           checkin_token: string
           email_confirmacion_el: string | null
+          notas_especiales: string | null
+          sustituciones_stock: Json
+          preembarque_48h_el: string | null
+          alerta_24h_el: string | null
         }
         Insert: {
           id?: string
@@ -2149,6 +2338,10 @@ export type Database = {
           motivo_cancelacion?: string | null
           checkin_token?: string
           email_confirmacion_el?: string | null
+          notas_especiales?: string | null
+          sustituciones_stock?: Json
+          preembarque_48h_el?: string | null
+          alerta_24h_el?: string | null
         }
         Update: {
           id?: string
@@ -2166,6 +2359,10 @@ export type Database = {
           motivo_cancelacion?: string | null
           checkin_token?: string
           email_confirmacion_el?: string | null
+          notas_especiales?: string | null
+          sustituciones_stock?: Json
+          preembarque_48h_el?: string | null
+          alerta_24h_el?: string | null
         }
         Relationships: [
           {
@@ -2398,6 +2595,168 @@ export type Database = {
           },
         ]
       }
+      solicitudes_deposito_broker: {
+        Row: {
+          id: string
+          empresa_id: string
+          agencia_id: string | null
+          reserva_id: string | null
+          barco_id: string | null
+          cliente_nombre: string | null
+          importe: number
+          metodo: string
+          referencia: string | null
+          fecha_cobro: string
+          estado: string
+          saldo_recalculado: number | null
+          verificado_por: string | null
+          verificado_el: string | null
+          motivo_rechazo: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          agencia_id?: string | null
+          reserva_id?: string | null
+          barco_id?: string | null
+          cliente_nombre?: string | null
+          importe: number
+          metodo?: string
+          referencia?: string | null
+          fecha_cobro?: string
+          estado?: string
+          saldo_recalculado?: number | null
+          verificado_por?: string | null
+          verificado_el?: string | null
+          motivo_rechazo?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          agencia_id?: string | null
+          reserva_id?: string | null
+          barco_id?: string | null
+          cliente_nombre?: string | null
+          importe?: number
+          metodo?: string
+          referencia?: string | null
+          fecha_cobro?: string
+          estado?: string
+          saldo_recalculado?: number | null
+          verificado_por?: string | null
+          verificado_el?: string | null
+          motivo_rechazo?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solicitudes_deposito_broker_agencia_id_fkey"
+            columns: ["agencia_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_deposito_broker_barco_id_fkey"
+            columns: ["barco_id"]
+            isOneToOne: false
+            referencedRelation: "barcos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_deposito_broker_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_deposito_broker_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_deposito_broker_reserva_id_fkey"
+            columns: ["reserva_id"]
+            isOneToOne: false
+            referencedRelation: "reservas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solicitudes_deposito_broker_verificado_por_fkey"
+            columns: ["verificado_por"]
+            isOneToOne: false
+            referencedRelation: "usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_paquete_base: {
+        Row: {
+          id: string
+          empresa_id: string
+          nombre: string
+          categoria: string
+          unidad: string
+          modo_calculo: string
+          cantidad_por_pasajero: number | null
+          cantidad_fija: number | null
+          orden: number
+          activo: boolean
+          notas: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          empresa_id: string
+          nombre: string
+          categoria?: string
+          unidad?: string
+          modo_calculo?: string
+          cantidad_por_pasajero?: number | null
+          cantidad_fija?: number | null
+          orden?: number
+          activo?: boolean
+          notas?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          empresa_id?: string
+          nombre?: string
+          categoria?: string
+          unidad?: string
+          modo_calculo?: string
+          cantidad_por_pasajero?: number | null
+          cantidad_fija?: number | null
+          orden?: number
+          activo?: boolean
+          notas?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_paquete_base_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reserva_checklist_items: {
         Row: {
           id: string
@@ -2618,6 +2977,30 @@ export type Database = {
           },
         ]
       }
+      temporadas: {
+        Row: {
+          id: string
+          name: string
+          start_date: string | null
+          end_date: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          name: string
+          start_date?: string | null
+          end_date?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          name?: string
+          start_date?: string | null
+          end_date?: string | null
+          created_at?: string | null
+        }
+        Relationships: []
+      }
       temporada_tramos: {
         Row: {
           id: string
@@ -2700,30 +3083,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      temporadas: {
-        Row: {
-          id: string
-          name: string
-          start_date: string | null
-          end_date: string | null
-          created_at: string | null
-        }
-        Insert: {
-          id?: string
-          name: string
-          start_date?: string | null
-          end_date?: string | null
-          created_at?: string | null
-        }
-        Update: {
-          id?: string
-          name?: string
-          start_date?: string | null
-          end_date?: string | null
-          created_at?: string | null
-        }
-        Relationships: []
       }
       usuarios: {
         Row: {
@@ -3010,7 +3369,7 @@ export type Database = {
       proposal_status: "borrador" | "enviada" | "aceptada" | "rechazada" | "expirada"
       reservation_status: "pendiente_pago" | "confirmada" | "completada" | "cancelada" | "pagada" | "en_curso"
       task_status: "pendiente" | "en_progreso" | "completada"
-      user_role: "admin" | "agencia" | "armador" | "coordinador" | "capitan" | "cliente"
+      user_role: "admin" | "agencia" | "armador" | "coordinador" | "capitan" | "cliente" | "mecanico"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -3193,6 +3552,7 @@ export const Constants = {
         "coordinador",
         "capitan",
         "cliente",
+        "mecanico",
       ],
     },
   },

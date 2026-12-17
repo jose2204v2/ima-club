@@ -32,6 +32,8 @@ import {
 import { puedeVerCanales, type ContextoSesion } from "@/utils/sesion";
 import PageHeaderNautico from "../components/PageHeaderNautico";
 import { StaggerGrid, StaggerItem, InteractiveCard } from "../components/MotionPrimitives";
+import ImportarIcsManual from "./ImportarIcsManual";
+import SnippetEmbed from "./SnippetEmbed";
 
 /**
  * Centro de Canales Externos (THE TRIBE Bloque E, 0039 + 0042).
@@ -684,7 +686,21 @@ export default function CanalesPage() {
         </p>
       </section>
 
-      <section data-seccion-tour="guia-webhook" className="card-luxury rounded-2xl p-4 md:p-5">
+      <section data-seccion-tour="importar-ics" className="card-luxury rounded-2xl p-4 md:p-5">
+          <h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-slate-800">
+            Importar calendario .ics manualmente
+          </h2>
+          <ImportarIcsManual barcos={barcos} onImportado={() => void cargar()} />
+        </section>
+
+        <section data-seccion-tour="embed-disponibilidad" className="card-luxury rounded-2xl p-4 md:p-5">
+          <h2 className="mb-1 flex items-center gap-2 text-sm font-bold text-slate-800">
+            Widget de disponibilidad para tu web
+          </h2>
+          <SnippetEmbed barcos={barcos} origen={origen} />
+        </section>
+
+        <section data-seccion-tour="guia-webhook" className="card-luxury rounded-2xl p-4 md:p-5">
         <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
           <Webhook size={13} className="text-lux-sea" /> Webhook de reservas y sincronización programada
         </p>

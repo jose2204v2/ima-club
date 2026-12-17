@@ -4,10 +4,13 @@ import type { Database } from '@/utils/database.types';
 import { createAdminClient } from '@/utils/supabase-admin';
 import { obtenerContextoSesion } from '@/app/actions/sesion';
 import {
+  enviarAlertaInternaPreEmbarque,
+  enviarPreEmbarque48h,
   enviarRecordatorioPreCharter24h,
   enviarSeguimientoPostCharter24h,
   type ResultadoEmail,
 } from '@/utils/emails';
+import { HORAS_ALERTA_24H, HORAS_PREEMBARQUE_48H, ventanaSalidas } from '@/utils/brief-v1';
 
 /**
  * Endpoint cron del motor ARM (Fase 4, v3 §11).
@@ -32,6 +35,9 @@ export const maxDuration = 60;
 
 const TIPO_RECORDATORIO = 'recordatorio_pre_charter_24h';
 const TIPO_SEGUIMIENTO = 'seguimiento_post_charter_24h';
+/** Brief Técnico v1.0: pre-embarque a T-48h y alerta interna a T-24h. */
+const TIPO_PREEMBARQUE = 'pre_embarque_48h';
+const TIPO_ALERTA_PREEMBARQUE = 'alerta_preembarque_24h';
 
 type Cliente = SupabaseClient<Database>;
 type Contadores = { enviados: number; omitidos: number; errores: number };
@@ -150,6 +156,32 @@ async function procesarLote(
   }
 }
 
+/** Fecha `YYYY-MM-DD` de un sello ISO (las fechas de salida son `date`). */
+function fechaDeSello(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+/**
+ * Qué le falta al pre-embarque de una reserva (Brief Técnico v1.0): contrato
+ * firmado y lista de pasajeros. Lista vacía = pre-embarque completo.
+ */
+async function pendientesPreEmbarque(admin: Cliente, reservaId: string): Promise<string[]> {
+  const [contratos, pasajeros] = await Promise.all([
+    admin
+      .from('reserva_contratos')
+      .select('id')
+      .eq('reserva_id', reservaId)
+      .not('firmado_en', 'is', null)
+      .limit(1),
+    admin.from('pasajeros').select('id').eq('reserva_id', reservaId).limit(1),
+  ]);
+
+  const pendientes: string[] = [];
+  if (!contratos.data || contratos.data.length === 0) pendientes.push('Contrato sin firmar');
+  if (!pasajeros.data || pasajeros.data.length === 0) pendientes.push('Lista de pasajeros vacía');
+  return pendientes;
+}
+
 export async function GET(request: Request) {
   if (!(await autorizado(request))) {
     return NextResponse.json({ ok: false, error: 'No autorizado' }, { status: 401 });
@@ -204,9 +236,95 @@ export async function GET(request: Request) {
       eventosSeguimiento
     );
 
+    // Brief Técnico v1.0 · pre-embarque T-48h: contrato + lista de pasajeros.
+    const ahora = new Date();
+    const ventana48 = ventanaSalidas(ahora, HORAS_PREEMBARQUE_48H);
+    const ventana24 = ventanaSalidas(ahora, HORAS_ALERTA_24H);
+
+    const [preembarqueRes, alertaRes] = await Promise.all([
+      admin
+        .from('reservas')
+        .select('id')
+        .eq('status', 'confirmada')
+        .is('preembarque_48h_el', null)
+        .gte('fecha', fechaDeSello(ventana48.desde))
+        .lte('fecha', fechaDeSello(ventana48.hasta)),
+      admin
+        .from('reservas')
+        .select('id')
+        .eq('status', 'confirmada')
+        .is('alerta_24h_el', null)
+        .gte('fecha', fechaDeSello(ventana24.desde))
+        .lte('fecha', fechaDeSello(ventana24.hasta)),
+    ]);
+
+    if (preembarqueRes.error) throw new Error(preembarqueRes.error.message);
+    if (alertaRes.error) throw new Error(alertaRes.error.message);
+
+    const preembarque: Contadores = { enviados: 0, omitidos: 0, errores: 0 };
+    const alertas: Contadores = { enviados: 0, omitidos: 0, errores: 0 };
+    const eventosPreembarque: Evento[] = [];
+    const eventosAlerta: Evento[] = [];
+
+    for (const reserva of preembarqueRes.data ?? []) {
+      const resultado = await enviarPreEmbarque48h(reserva.id);
+
+      if (!resultado.enviado) {
+        preembarque.errores += 1;
+        eventosPreembarque.push({
+          reservaId: reserva.id,
+          estado: 'error',
+          motivo: resultado.motivo ?? null,
+        });
+        continue;
+      }
+
+      await admin
+        .from('reservas')
+        .update({ preembarque_48h_el: new Date().toISOString() })
+        .eq('id', reserva.id);
+
+      preembarque.enviados += 1;
+      eventosPreembarque.push({ reservaId: reserva.id, estado: 'ejecutado', motivo: null });
+    }
+
+    for (const reserva of alertaRes.data ?? []) {
+      const pendientes = await pendientesPreEmbarque(admin, reserva.id);
+      if (pendientes.length === 0) {
+        alertas.omitidos += 1;
+        continue;
+      }
+
+      const resultado = await enviarAlertaInternaPreEmbarque(reserva.id, pendientes);
+
+      if (!resultado.enviado) {
+        alertas.errores += 1;
+        eventosAlerta.push({
+          reservaId: reserva.id,
+          estado: 'error',
+          motivo: resultado.motivo ?? null,
+        });
+        continue;
+      }
+
+      await admin
+        .from('reservas')
+        .update({ alerta_24h_el: new Date().toISOString() })
+        .eq('id', reserva.id);
+
+      alertas.enviados += 1;
+      eventosAlerta.push({
+        reservaId: reserva.id,
+        estado: 'ejecutado',
+        motivo: pendientes.join(' · '),
+      });
+    }
+
     eventos.push(
       ...eventosRecordatorio.map((evento) => ({ ...evento, tipo: TIPO_RECORDATORIO })),
-      ...eventosSeguimiento.map((evento) => ({ ...evento, tipo: TIPO_SEGUIMIENTO }))
+      ...eventosSeguimiento.map((evento) => ({ ...evento, tipo: TIPO_SEGUIMIENTO })),
+      ...eventosPreembarque.map((evento) => ({ ...evento, tipo: TIPO_PREEMBARQUE })),
+      ...eventosAlerta.map((evento) => ({ ...evento, tipo: TIPO_ALERTA_PREEMBARQUE }))
     );
 
     return NextResponse.json({
@@ -214,6 +332,8 @@ export async function GET(request: Request) {
       fechas: { hoy, manana, ayer },
       recordatorios,
       seguimiento,
+      preembarque,
+      alertas,
       eventos,
     });
   } catch (error) {

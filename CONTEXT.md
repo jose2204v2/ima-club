@@ -2568,6 +2568,59 @@ inactivo «Calendario» de `ToggleVistaItinerario` con contraste legible
 negocio ni de pasos de tutorial. Verificación: `tsc --noEmit` + `eslint app
 utils` con `OK` (0 errores, 0 avisos) y `npm run build` limpio.
 
+**Brief Técnico v1.0 (The Tribe Boats, migración `0044`) — capa de servidor, vista
+mecánico, cron de pre-embarque y widget embed** — **completada la parte de servidor**
+(2026-12-16):
+
+- `utils/brief-v1.ts` (helpers puros): estados de flota
+  (`operativo | en_mantenimiento | fuera_de_servicio`), cálculo del cierre de
+  inventario (`necesario − sobrante = a cargar`, `calcularCierreInventario`,
+  `resumenInventario`), estados de solicitud de depósito del broker,
+  `ventanaSalidas(ahora, horas)` y constantes `TBC_MINUTOS_DEFECTO = 4320`,
+  `HORAS_PREEMBARQUE_48H`, `HORAS_ALERTA_24H`.
+- `app/actions/brief-v1.ts` (Server Actions con Zod y service role):
+  `cerrarInventarioBarco`, `solicitarReposicionStock`, `registrarDepositoBroker`,
+  `verificarDepositoBroker`, `actualizarEstadoFlota`, `registrarIncidenciaFlota`,
+  `cerrarIncidenciaMecanica`, `importarIcsDesdeCanales`. Tipos corregidos con
+  `TablesUpdate<'reservas'>` y guardas `empresa_id` nulo.
+- Vista mecánico `/dashboard/mecanico` (`page.tsx` + `PanelMecanico.tsx`):
+  estado de flota por barco, incidencias abiertas, alta y cierre de incidencias e
+  historial mecánico (`barco_historial_mecanico`), con anclas
+  `mecanico-flota`, `mecanico-nueva-incidencia`, `mecanico-incidencias`,
+  `mecanico-cerrar-incidencia` y `mecanico-historial`. Gate de rol/ruta
+  (`esMecanico`, `puedeVerMecanico`, `RUTA_VISTA_MECANICO`) en `utils/sesion.ts`
+  y `proxy.ts`.
+- Cron ARM (`app/api/cron/arm-emails/route.ts`): además de los 24 h pre/post
+  charter, ahora envía el **pre-embarque T-48h** (`enviarPreEmbarque48h`, sella
+  `reservas.preembarque_48h_el` cuando el envío va bien) y la **alerta interna
+  T-24h** (`enviarAlertaInternaPreEmbarque`, sella `reservas.alerta_24h_el`), con
+  ventanas `ventanaSalidas()` y filtro `IS NULL` para no repetir envíos. La
+  alerta solo sale si el pre-embarque está incompleto (contrato sin firmar en
+  `reserva_contratos.firmado_en` o sin filas en `pasajeros`).
+- Widget embebible **`/embed/disponibilidad`** (`app/embed/disponibilidad/page.tsx`):
+  ruta pública (el `proxy.ts` solo protege `/dashboard/*`), white-label con
+  `brand_logo_url`/`brand_color`, **solo para empresas `nivel_agente = 'vip'`**,
+  `?barco=<uuid>&dias=7|14|21|30`, tabla fecha × franja con estados
+  `Libre / En proceso / Ocupado / No disponible` (TBC caducado = libre, barco no
+  operativo = todo bloqueado) y sin ningún dato de clientes.
+- `/dashboard/canales`: dos secciones nuevas con anclas
+  `importar-ics` (`ImportarIcsManual.tsx`: subir `.ics` o pegar el contenido →
+  `importarIcsDesdeCanales`) y `embed-disponibilidad` (`SnippetEmbed.tsx`:
+  selector de barco/días, código `<iframe>` copiable y vista previa).
+- Tutoriales (`utils/tutoriales-seccion.ts`): pasos ES/EN nuevos para
+  `importar-ics` y `embed-disponibilidad` en `/dashboard/canales` y guía nueva
+  completa de `/dashboard/mecanico` (6 pasos).
+- **Verificación** (2026-12-16): gate completo `tsc --noEmit` +
+  `eslint app utils --format compact` con `TSC_EXIT=0` y `ESLINT_EXIT=0`.
+- **Pendiente de UI del Brief v1.0** (las acciones ya existen): pantalla del
+  capitán para el cierre de inventario (`cerrarInventarioBarco` /
+  `solicitarReposicionStock`, alerta si el checklist baja del 100 %), botón
+  «Cobré el depósito» del broker (`registrarDepositoBroker`) y su
+  aprobación/rechazo en el panel admin (`verificarDepositoBroker`), y el PDF
+  white-label VIP (el proyecto no tiene librería de PDF: decidir entre añadir
+  una dependencia o imprimir en cliente). Decisión abierta: `config_armador.minutos_tbc`
+  sigue en 60 min frente a `TBC_MINUTOS_DEFECTO = 4320` (72 h) del brief.
+
 ### 6.3 Módulos en progreso (WIP)
 
 - Portal público del cliente (`/client/[id]`): ✅ server-side con service role

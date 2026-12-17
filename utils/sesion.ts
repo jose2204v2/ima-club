@@ -53,6 +53,15 @@ export function esTripulacion(puesto: string | null): boolean {
 }
 
 /**
+ * Puesto o rol de mecánico (Brief v1.0 §D): su única pantalla es la vista
+ * mecánico (`/dashboard/mecanico`), con la flota en `barcos.estado_flota` y el
+ * historial mecánico. No entra en precios, comisiones ni configuración.
+ */
+export function esMecanico(puesto: string | null | undefined): boolean {
+  return (puesto ?? '').toLowerCase().includes('mecanic');
+}
+
+/**
  * Puestos con autorización para **mutaciones financieras o de configuración**
  * (Fase 8, v3 §3.2–§3.3): admin de plataforma, titular/agencia, armador y
  * coordinador de oficina. Quedan explícitamente fuera `comercial`, `capitán`,
@@ -141,9 +150,13 @@ export const CABECERA_RUTA = 'x-pathname';
 /** Único destino permitido para capitán y tripulación. */
 export const RUTA_VISTA_CAPITAN = '/dashboard/capitan';
 
+/** Único destino permitido para el mecánico (Brief v1.0 §D). */
+export const RUTA_VISTA_MECANICO = '/dashboard/mecanico';
+
 /** Rutas que solo tienen sentido con una empresa **armadora** (flota propia). */
 export const RUTAS_SOLO_ARMADOR = [
   RUTA_VISTA_CAPITAN,
+  RUTA_VISTA_MECANICO,
   '/dashboard/boats',
   '/dashboard/rates',
   '/dashboard/trabajadores',
@@ -193,7 +206,8 @@ export type MotivoBloqueoRuta =
   | 'agente_simple'
   | 'finanzas'
   | 'whatsapp'
-  | 'canales';
+  | 'canales'
+  | 'mecanico';
 
 export type AccesoRuta =
   | { permitido: true }
@@ -212,6 +226,25 @@ export function normalizarRuta(ruta: string): string {
 export function esRutaVistaCapitan(ruta: string): boolean {
   const path = normalizarRuta(ruta);
   return path === RUTA_VISTA_CAPITAN || path.startsWith(`${RUTA_VISTA_CAPITAN}/`);
+}
+
+/** ¿La ruta es la vista mecánico (o una subruta suya)? */
+export function esRutaVistaMecanico(ruta: string): boolean {
+  const path = normalizarRuta(ruta);
+  return path === RUTA_VISTA_MECANICO || path.startsWith(`${RUTA_VISTA_MECANICO}/`);
+}
+
+/**
+ * ¿Puede abrir la vista mecánico? Admin de plataforma, empresa armadora o
+ * usuarios con puesto/rol de mecánico (Brief v1.0 §D).
+ */
+export function puedeVerMecanico(contexto: ContextoSesion): boolean {
+  if (contexto.esAdminPlataforma) return true;
+  if (contexto.rol === 'mecanico') return true;
+  const empresa = contexto.empresaActiva;
+  if (!empresa) return false;
+  if (esMecanico(empresa.puesto)) return true;
+  return tieneTipo(empresa, 'armador') && contextoPuedeMutarFinanzas(contexto);
 }
 
 function coincideRuta(path: string, base: string): boolean {
@@ -313,6 +346,14 @@ export function resolverAccesoRuta(contexto: ContextoSesion, ruta: string): Acce
     return { permitido: true };
   }
 
+  // Brief v1.0 §D: el mecánico solo entra en su vista (flota + historial).
+  if (esMecanico(empresa.puesto) || contexto.rol === 'mecanico') {
+    if (!esRutaVistaMecanico(path)) {
+      return { permitido: false, destino: RUTA_VISTA_MECANICO, motivo: 'mecanico' };
+    }
+    return { permitido: true };
+  }
+
   // THE TRIBE Bloque C: Finanzas solo para el armador (Marc) y el admin.
   // Ni siquiera un coordinador/comercial de la empresa armadora entra por URL.
   if (coincideRuta(path, RUTA_FINANZAS) && !puedeVerFinanzas(contexto)) {
@@ -325,6 +366,11 @@ export function resolverAccesoRuta(contexto: ContextoSesion, ruta: string): Acce
   }
   if (coincideRuta(path, RUTA_CANALES) && !puedeVerCanales(contexto)) {
     return { permitido: false, destino: '/dashboard', motivo: 'canales' };
+  }
+
+  // Brief v1.0 §D: la vista mecánico es de flota propia (o del mecánico).
+  if (coincideRuta(path, RUTA_VISTA_MECANICO) && !puedeVerMecanico(contexto)) {
+    return { permitido: false, destino: '/dashboard', motivo: 'mecanico' };
   }
 
   if (

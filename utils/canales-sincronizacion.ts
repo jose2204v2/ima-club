@@ -437,3 +437,102 @@ export async function aplicarReservaExternaWebhook(
   if (!bloqueo.ok) return { ok: false, error: bloqueo.error, estadoHttp: 400 };
   return { ok: true, data: { ...base, bloqueos: bloqueo.filas } };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Importador manual de `.ics` (Brief v1.0)                                    */
+/* -------------------------------------------------------------------------- */
+
+export type ResultadoImportacionIcs = {
+  ok: boolean;
+  error: string | null;
+  eventos: number;
+  bloqueos: number;
+  omitidos: number;
+};
+
+/**
+ * Importa un `.ics` pegado o subido a mano desde `/dashboard/canales`: guarda
+ * una `reservas_externas` por evento (`origen = 'ical'`, `feed_id` NULL y la
+ * plataforma indicada, por defecto `ical_manual`) y bloquea `disponibilidad` en
+ * los días que ocupa cada evento. Los cancelados liberan sus bloqueos.
+ */
+export async function importarIcsManual(
+  admin: Admin,
+  datos: { empresaId: string; barcoId: string; plataforma: string; texto: string }
+): Promise<ResultadoImportacionIcs> {
+  const plataforma = datos.plataforma.trim().slice(0, 80) || 'ical_manual';
+  const eventos = parsearEventosIcs(datos.texto);
+  if (eventos.length === 0) {
+    return {
+      ok: false,
+      error: 'El contenido no tiene ningún evento (VEVENT) válido.',
+      eventos: 0,
+      bloqueos: 0,
+      omitidos: 0,
+    };
+  }
+
+  const claves = await clavesDeBloqueo(admin, datos.empresaId);
+  const sello = new Date().toISOString();
+  let eventosImportados = 0;
+  let bloqueos = 0;
+  let omitidos = 0;
+  let primerError: string | null = null;
+
+  for (const evento of eventos) {
+    const dias = diasCubiertosPorEvento(evento);
+    if (dias.length === 0) {
+      omitidos += 1;
+      continue;
+    }
+    const uid = evento.uid.slice(0, 300);
+    const cancelada = evento.estado === 'cancelado';
+    const { data: fila, error } = await admin
+      .from('reservas_externas')
+      .upsert(
+        {
+          empresa_id: datos.empresaId,
+          barco_id: datos.barcoId,
+          feed_id: null,
+          plataforma,
+          uid_externo: uid,
+          resumen: evento.resumen,
+          fecha_inicio: dias[0],
+          fecha_fin: dias[dias.length - 1],
+          hora_inicio: evento.todoElDia ? null : evento.inicio.hora,
+          hora_fin: evento.todoElDia ? null : evento.fin.hora,
+          clave_franja: claves.length === 1 ? claves[0] : null,
+          estado: cancelada ? 'cancelada' : 'confirmada',
+          origen: 'ical',
+          datos_origen: { ...evento } as unknown as Json,
+          updated_at: sello,
+        },
+        { onConflict: 'barco_id,plataforma,uid_externo' }
+      )
+      .select('id')
+      .single();
+    if (error || !fila) {
+      omitidos += 1;
+      primerError = primerError ?? (error?.message ?? 'No se pudo guardar el evento importado.');
+      continue;
+    }
+    eventosImportados += 1;
+    if (cancelada) {
+      await liberarBloqueosDeReserva(admin, fila.id);
+      continue;
+    }
+    const bloqueo = await aplicarBloqueos(admin, {
+      barcoId: datos.barcoId,
+      reservaExternaId: fila.id,
+      dias,
+      claves,
+    });
+    if (!bloqueo.ok) {
+      primerError = primerError ?? bloqueo.error;
+      continue;
+    }
+    bloqueos += bloqueo.filas;
+  }
+
+  return { ok: primerError === null, error: primerError, eventos: eventosImportados, bloqueos, omitidos };
+}

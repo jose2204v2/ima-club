@@ -15,6 +15,8 @@ import {
   RUTAS_AGENTE_SIMPLE,
   esAgenteSimple,
   esTripulacion,
+  esMecanico,
+  puedeVerMecanico,
   permisoActivo,
   puedeVerFinanzas,
   puedeVerCanales,
@@ -27,7 +29,7 @@ import {
   LayoutDashboard, Target, Ship, Calendar, Users, FileText,
   CheckSquare, Gift, Settings, Bell, LogOut, Menu, X, Anchor, Tags,
   ClipboardCheck, Sailboat, CircleDollarSign, Handshake, UserCog, ChevronDown,
-  ChevronRight, ShieldCheck, Compass, Wallet, MessageCircle, CalendarSync,
+  ChevronRight, ShieldCheck, Compass, Wallet, MessageCircle, CalendarSync, Wrench,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -58,6 +60,7 @@ const NAV: NavItem[] = [
   { key: "operacion", name: "Operación diaria", path: "/dashboard/operacion", icon: ClipboardCheck },
   { key: "trabajadores", name: "Trabajadores", path: "/dashboard/trabajadores", icon: UserCog },
   { key: "capitan", name: "Vista Capitán", path: "/dashboard/capitan", icon: Sailboat },
+  { key: "mecanico", name: "Vista Mecánico", path: "/dashboard/mecanico", icon: Wrench },
   { key: "comisiones", name: "Comisiones", path: "/dashboard/comisiones", icon: CircleDollarSign },
   { key: "finanzas", name: "Finanzas", path: "/dashboard/finanzas", icon: Wallet },
   { key: "whatsapp", name: "Bandeja WhatsApp", path: "/dashboard/whatsapp", icon: MessageCircle },
@@ -82,6 +85,11 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
 
   // Capitán / tripulación: solo su vista (nada de precios, comisiones ni menú financiero).
   if (esTripulacion(activa.puesto)) return NAV.filter((item) => item.key === "capitan");
+
+  // Brief v1.0 §D: el mecánico solo ve su vista (flota + historial mecánico).
+  if (esMecanico(activa.puesto) || contexto.rol === "mecanico") {
+    return NAV.filter((item) => item.key === "mecanico");
+  }
 
   // THE TRIBE: agente externo ('simple') = menú esencial compartido con el
   // guard de rutas (Inicio, Leads, Propuestas, Clientes, Reservas, Config).
@@ -109,6 +117,7 @@ function menuParaContexto(contexto: ContextoSesion): NavItem[] {
   // también se ocultan del menú. (El admin de plataforma ve todo vía NAV.)
   if (puedeVerWhatsapp(contexto)) claves.add("whatsapp");
   if (puedeVerCanales(contexto)) claves.add("canales");
+  if (puedeVerMecanico(contexto)) claves.add("mecanico");
   if (tieneTipo(activa, "proveedor_servicios")) {
     ["extras", "operacion"].forEach((k) => claves.add(k));
   }

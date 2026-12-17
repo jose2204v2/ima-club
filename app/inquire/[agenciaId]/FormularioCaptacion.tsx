@@ -66,6 +66,7 @@ export default function FormularioCaptacion({
   const [fecha, setFecha] = useState('');
   const [personas, setPersonas] = useState('2');
   const [franja, setFranja] = useState<string>('Full Day');
+  const [presupuesto, setPresupuesto] = useState('');
   const [notas, setNotas] = useState('');
   // Bloque 3: ¿cómo nos conociste? + quién te ha referido.
   const [proveniencia, setProveniencia] = useState('');
@@ -120,6 +121,7 @@ export default function FormularioCaptacion({
       fecha,
       personas: Number(personas) || 1,
       franja: franja as (typeof FRANJAS_PREFERIDAS)[number]['valor'],
+      presupuesto: presupuesto.trim(),
       notas,
       proveniencia: proveniencia as Proveniencia,
       provenienciaDetalle,
@@ -241,7 +243,7 @@ export default function FormularioCaptacion({
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-3">
+      <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <div>
           <label className={LABEL} htmlFor="fecha">
             Fecha deseada
@@ -288,6 +290,26 @@ export default function FormularioCaptacion({
               </option>
             ))}
           </select>
+        </div>
+
+        <div>
+          <label className={LABEL} htmlFor="presupuesto">
+            Presupuesto estimado (€)
+          </label>
+          <input
+            id="presupuesto"
+            type="number"
+            min={1}
+            step="0.01"
+            inputMode="decimal"
+            value={presupuesto}
+            onChange={(e) => setPresupuesto(e.target.value)}
+            placeholder="2000"
+            className={CAMPO}
+          />
+          <p className="mt-1 text-[11px] text-slate-500">
+            Opcional: nos ayuda a ajustar tu propuesta.
+          </p>
         </div>
       </div>
 

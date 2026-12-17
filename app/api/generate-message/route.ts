@@ -84,7 +84,7 @@ export async function POST(req: Request) {
     - Nombre: ${lead.first_name} ${lead.last_name ?? ''}
     - Email: ${lead.email || 'No especificado'}
     - Origen: ${lead.source || 'No especificado'}
-    - Presupuesto aproximado: ${lead.budget ? lead.budget + ' €' : 'No especificado'}
+    - Presupuesto estimado: ${lead.budget ? lead.budget + ' €' : 'No especificado'}
     - Personas: ${lead.personas || 'No especificado'}
     - Fecha deseada: ${lead.fecha || 'No especificada'}
     - Duración: ${lead.duracion || 'No especificada'}

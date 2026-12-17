@@ -2737,6 +2737,28 @@ mecánico, cron de pre-embarque y widget embed** — **completada la parte de se
     herede la guía de Flota).
   - **Verificación** (2026-12-16): gate `tsc --noEmit` + `eslint app utils` con
     `GATE_OK`; `npm run build` limpio.
+- **Presupuesto estimado (€) en captación y Leads (2026-12-16)**:
+  - **Base de datos**: `public.leads` ya tenía la columna `budget`
+    (`numeric`, nullable) y está en `scripts/schema-snapshot.txt` y en
+    `utils/database.types.ts`, así que **no se crea migración nueva** (no se
+    duplica con `presupuesto_eur`).
+  - **Formulario público** (`app/inquire/[agenciaId]/FormularioCaptacion.tsx`)
+    y Server Action (`actions.ts`): campo numérico opcional «Presupuesto
+    estimado (€)» (placeholder `2000`), validado con Zod (vacío o `null` →
+    `null`; si viene informado, positivo y máximo 10.000.000) y guardado en
+    `leads.budget`; la notificación interna resume el presupuesto cuando
+    viene informado.
+  - **Panel `/dashboard/leads`**: la tarjeta del lead muestra
+    «💶 Presupuesto estimado: X €» cuando hay importe (clave i18n
+    `leads.presupuesto-estimado` ES/EN) y el asistente IA recibe ese
+    `budget` como contexto en `/api/generate-message` y en
+    `app/actions/leads.ts`.
+  - **Tutoriales ES/EN**: pasos `enlace-captacion`, `tabla-leads` y
+    `asistente-ia` de `/dashboard/leads` actualizados; sin bloques nuevos,
+    se mantienen las anclas `data-seccion-tour` existentes.
+  - **Verificación** (2026-12-16): `tsc --noEmit` + `eslint app utils`
+    (`GATE_OK`, 0 errores y 0 avisos) y `next build` con `EXIT=0`
+    (`BUILD_OK`).
 
 ### 6.3 Módulos en progreso (WIP)
 

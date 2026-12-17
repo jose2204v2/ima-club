@@ -375,7 +375,11 @@ export default function LeadsPage() {
                       <td data-label={t("leads.preferencias")} className="px-3 py-3 text-slate-300 text-sm">
                         <div className="flex flex-col gap-1">
                           {lead.personas && <span className="flex items-center gap-1">👥 {lead.personas} pax</span>}
-                          {lead.budget && <span className="flex items-center gap-1">💶 {lead.budget} €</span>}
+                          {lead.budget && (
+                            <span className="flex items-center gap-1">
+                              💶 {t("leads.presupuesto-estimado")}: {lead.budget} €
+                            </span>
+                          )}
                           {lead.fecha && <span className="flex items-center gap-1">📅 {lead.fecha}</span>}
                         </div>
                       </td>

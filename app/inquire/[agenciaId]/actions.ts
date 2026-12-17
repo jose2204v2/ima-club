@@ -73,6 +73,19 @@ const solicitudSchema = z
       .min(1, 'Al menos un invitado')
       .max(500, 'Máximo 500 invitados'),
     franja: z.enum(FRANJAS_PREFERIDAS_VALORES, 'Elige una franja horaria'),
+    // Presupuesto estimado opcional: se guarda en `leads.budget` (ya existente).
+    // Vacío o null → null; si viene informado debe ser positivo.
+    presupuesto: z
+      .union([
+        z.literal(''),
+        z.null(),
+        z.coerce
+          .number()
+          .positive('El presupuesto estimado debe ser mayor que 0')
+          .max(10_000_000, 'El presupuesto estimado es demasiado alto'),
+      ])
+      .optional()
+      .default(''),
     notas: z.string().trim().max(2000, 'Las notas son demasiado largas').optional().default(''),
     // Bloque 3: ¿cómo nos conociste? y quién te ha referido.
     proveniencia: z
@@ -157,6 +170,7 @@ export async function enviarSolicitudLead(
     fecha,
     personas,
     franja,
+    presupuesto,
     notas,
     proveniencia,
     provenienciaDetalle,
@@ -171,6 +185,10 @@ export async function enviarSolicitudLead(
 
   // Se guarda siempre en formato internacional `+<prefijo><dígitos>`.
   const telefonoLimpio = limpiarTelefono(telefono);
+
+  // Presupuesto estimado (opcional): vacío → null.
+  const presupuestoEstimado =
+    presupuesto === '' || presupuesto === null ? null : Number(presupuesto);
 
   // Bot: respondemos como si se hubiera enviado para no dar pistas.
   if (trampa) {
@@ -238,6 +256,7 @@ export async function enviarSolicitudLead(
       personas: String(personas),
       fecha: fecha || null,
       duracion: franja,
+      budget: presupuestoEstimado,
       notes: notas || null,
       proveniencia,
       proveniencia_detalle: detalleProveniencia === '' ? null : detalleProveniencia,
@@ -265,6 +284,7 @@ export async function enviarSolicitudLead(
       `${personas} pax`,
       franja,
       fecha ? `para el ${fecha}` : 'sin fecha cerrada',
+      presupuestoEstimado !== null ? `presupuesto estimado: ${presupuestoEstimado} €` : null,
       telefonoLimpio,
       `origen: ${proveniencia}${detalleProveniencia ? ` (${detalleProveniencia})` : ''}`,
       referido ? `referido por ${referido}` : null,

@@ -297,6 +297,11 @@ export const TRADUCCIONES_ES = {
   "capitan.guardar-metodo": "Guardar método de cobro",
   "reservas.ver-detalles": "Ver detalles",
   "reservas.detalles": "Detalles de la Reserva",
+  "reservas.importar-historico": "Importar histórico",
+  "reservas.nueva-reserva": "Nueva reserva",
+  "reservas.historica": "Histórica",
+  "reservas.historica-ayuda":
+    "Reserva importada del libro histórico 2023-2026: no bloquea disponibilidad ni envía emails.",
   "propuestas.nueva": "Nueva Propuesta",
   "propuestas.crear": "Crear Propuesta",
   "propuestas.copiar-enlace": "Copiar enlace",
@@ -904,6 +909,11 @@ export const TRADUCCIONES_EN: Record<ClaveTraduccion, string> = {
   "capitan.guardar-metodo": "Save payment method",
   "reservas.ver-detalles": "View details",
   "reservas.detalles": "Reservation details",
+  "reservas.importar-historico": "Import history",
+  "reservas.nueva-reserva": "New booking",
+  "reservas.historica": "Historical",
+  "reservas.historica-ayuda":
+    "Booking imported from the 2023-2026 historical book: it does not block availability or send emails.",
   "propuestas.nueva": "New Proposal",
   "propuestas.crear": "Create Proposal",
   "propuestas.copiar-enlace": "Copy link",

@@ -204,9 +204,21 @@ export async function GET(request: Request) {
       .in('tipo_evento', [TIPO_RECORDATORIO, TIPO_SEGUIMIENTO])
       .eq('estado', 'error');
 
+    // 0051: los recordatorios y seguimientos solo aplican a reservas vivas; las
+    // históricas importadas del PDF (`es_historica = true`) nunca reciben emails.
     const [preRes, postRes] = await Promise.all([
-      admin.from('reservas').select('id').eq('status', 'confirmada').eq('fecha', manana),
-      admin.from('reservas').select('id').eq('status', 'completada').eq('fecha', ayer),
+      admin
+        .from('reservas')
+        .select('id')
+        .eq('status', 'confirmada')
+        .eq('fecha', manana)
+        .eq('es_historica', false),
+      admin
+        .from('reservas')
+        .select('id')
+        .eq('status', 'completada')
+        .eq('fecha', ayer)
+        .eq('es_historica', false),
     ]);
 
     if (preRes.error) throw new Error(preRes.error.message);
@@ -246,6 +258,7 @@ export async function GET(request: Request) {
         .from('reservas')
         .select('id')
         .eq('status', 'confirmada')
+        .eq('es_historica', false)
         .is('preembarque_48h_el', null)
         .gte('fecha', fechaDeSello(ventana48.desde))
         .lte('fecha', fechaDeSello(ventana48.hasta)),
@@ -253,6 +266,7 @@ export async function GET(request: Request) {
         .from('reservas')
         .select('id')
         .eq('status', 'confirmada')
+        .eq('es_historica', false)
         .is('alerta_24h_el', null)
         .gte('fecha', fechaDeSello(ventana24.desde))
         .lte('fecha', fechaDeSello(ventana24.hasta)),

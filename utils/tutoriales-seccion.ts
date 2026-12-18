@@ -668,6 +668,36 @@ export const GUIAS_SECCION: Record<string, PasoSeccion[]> = {
       "Al pie de la pantalla, la línea de tiempo recoge reservas, pagos, comisiones, cancelaciones e incidencias con importe, actor y fecha. Es la foto única para cuadrar caja sin saltar entre pantallas.",
       "At the foot of the screen, the timeline collects reservations, payments, commissions, cancellations and incidents with amount, actor and date. It is the single snapshot for reconciling cash without hopping between screens.",
     ),
+    paso(
+      "abrir-importador",
+      "Importar histórico 2023-2026 (0051)",
+      "Import 2023-2026 history (0051)",
+      "Solo armador y administrador: abre el importador de libros de reservas de temporadas pasadas. Cargas un PDF (o pegas su texto), revisas las filas detectadas y las confirmas; las reservas entran marcadas como «Histórica» (pastilla ámbar), sin bloquear disponibilidad ni disparar emails. Reimportar el mismo archivo omite lo ya cargado.",
+      "Fleet owner and administrator only: opens the importer for past-season booking books. You upload a PDF (or paste its text), review the detected rows and confirm them; bookings are stored flagged as «Historic» (amber pill), without blocking availability or triggering emails. Re-importing the same file skips what is already loaded.",
+    ),
+    paso(
+      "abrir-alta-manual",
+      "Alta manual de reserva 2027 (0051)",
+      "Manual booking entry 2027 (0051)",
+      "Solo armador y administrador: crea a mano una reserva viva (temporada 2027 en adelante) eligiendo barco, fecha y franja, un cliente existente o uno nuevo (nombre, email, teléfono), importe y estado. La reserva se comporta como cualquier otra: ocupa la franja, genera checklist y permite su seguimiento normal.",
+      "Fleet owner and administrator only: manually creates a live booking (2027 season onwards) by picking boat, date and slot, an existing or new client (name, email, phone), amount and status. The booking behaves like any other: it holds the slot, generates the checklist and follows the normal flow.",
+    ),
+    paso(
+      "importador-historico",
+      "Asistente de importación en 3 pasos",
+      "3-step import wizard",
+      "Paso 1: sube el PDF o pega el texto. Paso 2: el revisor lista las filas detectadas con avisos (fechas, importes, barco o franja dudosos) y puedes corregirlas o descartarlas. Paso 3: confirmar crea la reserva y, si el cliente no existe, su ficha. Al terminar verás el resumen de importadas, omitidas y clientes creados.",
+      "Step 1: upload the PDF or paste its text. Step 2: the reviewer lists detected rows with warnings (doubtful dates, amounts, boat or slot) and you can fix or discard them. Step 3: confirming creates the booking and, if the client does not exist, their record. At the end you see the summary of imported, skipped and newly created clients.",
+      '[data-seccion-tour="abrir-importador"]',
+    ),
+    paso(
+      "alta-manual",
+      "Formulario de alta manual",
+      "Manual entry form",
+      "Elige barco, fecha (desde hoy) y franja: si ya hay una reserva viva en esa franja, el sistema lo avisa. Selecciona un cliente del directorio o escribe los datos de uno nuevo; el sistema reutiliza la ficha si el email o el teléfono ya existen. Cierra con importe total, estado (pendiente o confirmada) y notas opcionales.",
+      "Pick boat, date (from today) and slot: if a live booking already holds that slot, the system warns you. Select a client from the directory or type a new one; the system reuses the record if the email or phone already exists. Finish with total amount, status (pending or confirmed) and optional notes.",
+      '[data-seccion-tour="abrir-alta-manual"]',
+    ),
   ],
   "/dashboard/operacion": [
     paso(

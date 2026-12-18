@@ -1,31 +1,68 @@
-# Reglas obligatorias del proyecto Boating Ibiza (ima-club)
+# Reglas obligatorias del proyecto Boating Ibiza (THE TRIBE / ima-club)
 
 1. **Lectura obligatoria al iniciar cualquier tarea:**
-   Antes de escribir código o proponer cambios, lee `AGENTS.md` y `CONTEXT.md` para conocer las reglas, convenciones y el estado actual del desarrollo (§6).
+   Antes de escribir código o proponer cambios, lee `AGENTS.md` y solo las
+   secciones vigentes de `CONTEXT.md` relacionadas con la tarea (arquitectura,
+   mapa de rutas/tablas, bloques recientes y pendientes abiertos). El histórico
+   (`0001`–`0049`) vive en `docs/archivo/CONTEXT-HISTORICO-0001-0049.md` y solo
+   se consulta con búsqueda dirigida si hace falta.
 
-2. **Jerarquía documental:**
+2. **Prohibido leer completos los archivos pesados (ahorro de contexto):**
+   Nunca leas de una sola vez, enteros:
+   - `CONTEXT.md`
+   - cualquier archivo de `docs/archivo/*` (incluido `CONTEXT-HISTORICO-0001-0049.md`)
+   - `scripts/schema-snapshot.txt`
+   - `utils/database.types.ts`
+   - `utils/tutoriales-seccion.ts`
+   Usa siempre búsqueda dirigida (`Select-String`, `search_codebase`, `git grep`)
+   o rangos de líneas concretos (`start_line`/`end_line`, `Get-Content -TotalCount`).
+   Queda prohibido leer `.txt` vacíos y repetir `read_files` en llamadas seguidas
+   sobre el mismo archivo.
+
+3. **Jerarquía documental:**
    - Fuente de verdad única: `docs/Boating-Ibiza-Especificacion-Funcional-v3.md`.
    - Prohibido implementar desde `docs/archive/Boating-Ibiza-Resumen-Maestro-Desarrollo-v2.md`.
    - Consulta `docs/archive/CHANGELOG-v2-a-v3.md` ante cualquier duda entre versiones.
 
-3. **Regla de ahorro de contexto:**
+4. **Regla de ahorro de contexto:**
    No leas `Boating-Ibiza-Especificacion-Funcional-v3.md` entero de una sola vez. Lee únicamente las secciones (§) relacionadas con la tarea actual.
 
-4. **Actualización de estado:**
-   Al terminar cada bloque de trabajo, actualiza la sección §6 de `CONTEXT.md` con lo completado y lo pendiente antes de cerrar la sesión.
+5. **Gate estándar obligatorio (`scripts/_gate-build.cmd`):**
+   - El único gate válido es `scripts/_gate-build.cmd`: ejecuta con `node` directo,
+     en secuencia, `node_modules\typescript\bin\tsc --noEmit`,
+     `node_modules\eslint\bin\eslint.js app utils --format compact` y
+     `node_modules\next\dist\bin\next build`, y escribe en `cierre-out.txt` los
+     exit codes reales (`TSC_EXIT`, `ESLINT_EXIT`, `BUILD_EXIT`) y
+     `GATE_BUILD_OK` (o `GATE_BUILD_FAIL`).
+   - Se lanza desacoplado:
+     `Start-Process -WindowStyle Hidden -FilePath cmd.exe -ArgumentList '/c','scripts\_gate-build.cmd'`
+   - Espera ~45 segundos y lee `cierre-out.txt` UNA sola vez. Si aparece cualquier
+     error o aviso en `app` o `utils`, corrígelo y vuelve a ejecutarlo.
+   - No se crean gates alternativos ni se cierra un bloque sin `GATE_BUILD_OK`.
+     Los antiguos `scripts/_build.cmd`, `_eslint.cmd` y `_tsc.cmd` quedan como legacy.
 
-5. **Cierre de fase con `git push`:**
-   Al terminar una fase (Fase 0, 1, 2, 3…), además de actualizar `CONTEXT.md`, **publica el trabajo en el repositorio** desde la terminal con este flujo (si hay cambios sin commitear, `git add .`; si el commit de la fase ya existe, solo `git push`):
+6. **Actualización de estado:**
+   Al terminar cada bloque de trabajo, actualiza `CONTEXT.md` (bloques recientes y
+   pendientes abiertos) con lo completado y lo pendiente antes de cerrar la sesión.
+
+7. **Cierre de fase con `git push`:**
+   Al terminar una fase (Fase 0, 1, 2, 3…) o un bloque publicable, además de
+   actualizar `CONTEXT.md`, **publica el trabajo en el repositorio** desde la
+   terminal con este flujo (si hay cambios sin commitear, `git add .`; si el
+   commit ya existe, solo `git push`):
 
    ```
    git add .
-   git commit -m "{etiqueta de ejemplo}Fase 2 completada: roles, operacion, vista capitan, comisiones, reembolsos, emails y QR"
-   git push
+   git commit -m "feat(ambito,cline): resumen corto de lo entregado"
+   git push origin main
    ```
 
-   - Usa la etiqueta de la fase que se cierra y un resumen corto de lo entregado.
-   - Verifica antes que `npm run build` termina con `EXIT=0` y que `CONTEXT.md` §6 refleja el estado real.
-   - Si el `push` falla (remoto, credenciales o red), avísalo en la respuesta final y deja el commit local creado.
+   - Borra antes los temporales (`*-out.txt`, `*-exit.txt`, `gate-*.txt`,
+     `cierre-out.txt`, `msg.txt`).
+   - Verifica que `scripts/_gate-build.cmd` termina con `GATE_BUILD_OK` y que
+     `CONTEXT.md` refleja el estado real.
+   - Si el `push` falla (remoto, credenciales o red), avísalo en la respuesta final
+     y deja el commit local creado.
 
-6. **Regla permanente de sincronización de tutoriales:**
+8. **Regla permanente de sincronización de tutoriales:**
    Cada vez que se cree, modifique o elimine un segmento, botón o flujo funcional en cualquier pestaña de `/dashboard/*`, es obligatorio crear o actualizar sus pasos correspondientes en `utils/tutoriales-seccion.ts` (en español e inglés) antes de cerrar el bloque, y reflejar los nuevos anclajes con `data-seccion-tour="..."` en la pantalla afectada.

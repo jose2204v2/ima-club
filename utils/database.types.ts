@@ -2387,6 +2387,10 @@ export type Database = {
           sustituciones_stock: Json
           preembarque_48h_el: string | null
           alerta_24h_el: string | null
+          es_historica: boolean
+          origen_registro: string
+          archivo_origen_hash: string | null
+          notas_migracion: string | null
         }
         Insert: {
           id?: string
@@ -2408,6 +2412,10 @@ export type Database = {
           sustituciones_stock?: Json
           preembarque_48h_el?: string | null
           alerta_24h_el?: string | null
+          es_historica?: boolean
+          origen_registro?: string
+          archivo_origen_hash?: string | null
+          notas_migracion?: string | null
         }
         Update: {
           id?: string
@@ -2429,6 +2437,10 @@ export type Database = {
           sustituciones_stock?: Json
           preembarque_48h_el?: string | null
           alerta_24h_el?: string | null
+          es_historica?: boolean
+          origen_registro?: string
+          archivo_origen_hash?: string | null
+          notas_migracion?: string | null
         }
         Relationships: [
           {

@@ -110,7 +110,9 @@ export default function ReportsPage() {
         supabase.from("pagos").select("amount").eq("status", "completado"),
         supabase
           .from("reservas")
-          .select("id, cliente_id, status, total_price, barco_id, barcos (nombre)"),
+          .select("id, cliente_id, status, total_price, barco_id, barcos (nombre)")
+          // 0051: informes de negocio sobre reservas vivas (las históricas del PDF no inflan ingresos).
+          .eq("es_historica", false),
         supabase.from("clientes").select("id, proveniencia, proveniencia_detalle, referido_por"),
         supabase
           .from("leads")

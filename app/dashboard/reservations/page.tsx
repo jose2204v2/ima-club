@@ -10,7 +10,7 @@ import {
   Eye, CreditCard, Banknote, Users, ClipboardList, ClipboardCheck, Gift, 
   FileText, AlertTriangle, Coins, Plus, Check, Trash2, 
   X, QrCode, Printer, PenTool, CheckCircle2, Anchor,
-  CalendarCheck,
+  CalendarCheck, CalendarPlus, FileUp, History,
   LucideIcon // <-- IMPORTAMOS EL TIPO OFICIAL
 } from "lucide-react";
 import {
@@ -27,6 +27,8 @@ import ItinerarioCalendar, {
 } from "../components/ItinerarioCalendar";
 import { horasDeClaveFranja } from "@/utils/operacion";
 import CobroDepositoBroker from "./CobroDepositoBroker";
+import ImportadorReservasHistoricas from "./ImportadorReservasHistoricas";
+import AltaReservaManual from "./AltaReservaManual";
 import HistorialMovimientos from "../components/HistorialMovimientos";
 import ChecklistReserva from "../components/ChecklistReserva";
 import { useIdioma } from "../components/IdiomaProvider";
@@ -129,6 +131,10 @@ export default function ReservationsPage() {
 
   // Vista del itinerario: lista (tabla) o calendario mes/semana (Fase 4).
   const [vista, setVista] = useState<VistaItinerario>("lista");
+
+  // 0051: importador de reservas históricas (PDF 2023-2026) y alta manual 2027.
+  const [importadorAbierto, setImportadorAbierto] = useState(false);
+  const [altaManualAbierta, setAltaManualAbierta] = useState(false);
 
   const supabase = useMemo(() => createClient(), []);
 
@@ -465,7 +471,33 @@ export default function ReservationsPage() {
         titulo="Reservas"
         subtitulo="Controla las salidas confirmadas y pendientes, en lista o calendario."
         icono={CalendarCheck}
-        acciones={<ToggleVistaItinerario vista={vista} onCambiar={setVista} tourId="reservas-toggle-vista" />}
+        acciones={
+          <div className="flex flex-wrap items-center gap-2">
+            {accesoFlota?.modoFlota && (
+              <>
+                <button
+                  type="button"
+                  data-seccion-tour="abrir-importador"
+                  onClick={() => setImportadorAbierto(true)}
+                  className="btn-lux-ghost inline-flex items-center gap-2"
+                >
+                  <FileUp size={16} />
+                  {t("reservas.importar-historico")}
+                </button>
+                <button
+                  type="button"
+                  data-seccion-tour="abrir-alta-manual"
+                  onClick={() => setAltaManualAbierta(true)}
+                  className="btn-lux inline-flex items-center gap-2"
+                >
+                  <CalendarPlus size={16} />
+                  {t("reservas.nueva-reserva")}
+                </button>
+              </>
+            )}
+            <ToggleVistaItinerario vista={vista} onCambiar={setVista} tourId="reservas-toggle-vista" />
+          </div>
+        }
       />
 
       {error && <div className="bg-red-500/10 border border-red-500 text-red-500 p-4 rounded-lg">Error: {error}</div>}
@@ -520,6 +552,15 @@ export default function ReservationsPage() {
                               nombresEmpresas={nombresEmpresas}
                               tourId="origen-reserva"
                             />
+                          )}
+                          {r.es_historica && (
+                            <span
+                              title={t("reservas.historica-ayuda")}
+                              className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700"
+                            >
+                              <History size={10} />
+                              {t("reservas.historica")}
+                            </span>
                           )}
                         </div>
                       </td>
@@ -959,6 +1000,21 @@ export default function ReservationsPage() {
             </div>
           </motion.div>
         </div>
+      )}
+
+      {accesoFlota?.modoFlota && (
+        <>
+          <ImportadorReservasHistoricas
+            abierto={importadorAbierto}
+            onCerrar={() => setImportadorAbierto(false)}
+            onImportado={fetchData}
+          />
+          <AltaReservaManual
+            abierto={altaManualAbierta}
+            onCerrar={() => setAltaManualAbierta(false)}
+            onCreada={fetchData}
+          />
+        </>
       )}
     </div>
   );

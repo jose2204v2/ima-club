@@ -23,6 +23,12 @@
 # Nota (0050): `reservas_externas` gana `expira_el timestamptz` (nullable) y la
 # función `public.liberar_tbc_externas_expiradas()` (job pg_cron cada minuto).
 # Reflejados aquí para regenerar `utils/database.types.ts`.
+#
+# Nota (0051): `reservas` gana `es_historica bool not null default false`,
+# `origen_registro text not null default 'plataforma'`, `archivo_origen_hash text`
+# y `notas_migracion text` (importador histórico 2023-2026 y alta manual 2027).
+# Sin cambios en políticas RLS ni funciones; reflejados aquí para regenerar
+# `utils/database.types.ts`.
 
 [TABLES]
 acuerdos_agencia|id:uuid:=,armador_id:uuid:!,agencia_id:uuid:!,barcos:arr:uuid:?,flota_completa:bool:=,pct_comision:numeric:?,base_comisionable:text:?,conceptos_excluidos:arr:text:?,created_at:timestamptz:=,updated_at:timestamptz:=,puede_cobrar_deposito:bool:=,condiciones_texto:text:?,firmado_armador_el:timestamptz:?,firmado_armador_nombre:text:?,firmado_agencia_el:timestamptz:?,firmado_agencia_nombre:text:?
@@ -68,7 +74,7 @@ propuestas|id:uuid:=,agencia_id:uuid:?,cliente_id:uuid:?,barco_id:uuid:?,fecha:d
 publicaciones_marketing|id:uuid:=,title:text:!,platform:text:!,content:text:!,boat_id:uuid:?,status:text:?,scheduled_date:date:?,created_at:timestamptz:?
 reembolsos|id:uuid:=,pago_id:uuid:?,importe:numeric:=,motivo:text:?,incluye_tasa:bool:=,created_at:timestamptz:=,updated_at:timestamptz:=,stripe_refund_id:text:?,stripe_account_id:text:?,cancelado_por:uuid:?,porcentaje:numeric:?
 registro_auditoria|id:int8:!,tabla_afectada:text:!,operacion:text:!,datos_anteriores:Json:?,datos_nuevos:Json:?,usuario_id:uuid:?,fecha:timestamptz:?
-reservas|id:uuid:=,proposal_id:uuid:?,cliente_id:uuid:?,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,status:enum:reservation_status:?,total_price:numeric:!,assigned_captain_id:uuid:?,created_at:timestamptz:?,cancelada_el:timestamptz:?,cancelada_por:uuid:?,motivo_cancelacion:text:?,checkin_token:uuid:=,email_confirmacion_el:timestamptz:?,notas_especiales:text:?,sustituciones_stock:Json:=,preembarque_48h_el:timestamptz:?,alerta_24h_el:timestamptz:?
+reservas|id:uuid:=,proposal_id:uuid:?,cliente_id:uuid:?,barco_id:uuid:?,fecha:date:!,clave_franja:text:!,status:enum:reservation_status:?,total_price:numeric:!,assigned_captain_id:uuid:?,created_at:timestamptz:?,cancelada_el:timestamptz:?,cancelada_por:uuid:?,motivo_cancelacion:text:?,checkin_token:uuid:=,email_confirmacion_el:timestamptz:?,notas_especiales:text:?,sustituciones_stock:Json:=,preembarque_48h_el:timestamptz:?,alerta_24h_el:timestamptz:?,es_historica:bool:=,origen_registro:text:=,archivo_origen_hash:text:?,notas_migracion:text:?
 reserva_tripulacion|id:uuid:=,reserva_id:uuid:!,usuario_id:uuid:!,rol_en_salida:text:=,created_at:timestamptz:=
 reserva_contratos|id:uuid:=,reserva_id:uuid:!,capitan_id:uuid:?,capitan_nombre:text:!,titular_nombre:text:!,titular_documento:text:!,acompanantes:Json:=,texto_contrato:text:!,firma_datos:text:!,firmado_en:timestamptz:=,creado_en:timestamptz:=,actualizado_en:timestamptz:=
 reservas_externas|id:uuid:=,empresa_id:uuid:!,barco_id:uuid:!,feed_id:uuid:?,plataforma:text:=,uid_externo:text:!,resumen:text:?,cliente_nombre:text:?,cliente_email:text:?,fecha_inicio:date:!,fecha_fin:date:!,hora_inicio:time:?,hora_fin:time:?,clave_franja:text:?,importe:numeric:?,moneda:text:=,estado:text:=,origen:text:=,datos_origen:Json:=,created_at:timestamptz:=,updated_at:timestamptz:=,expira_el:timestamptz:?

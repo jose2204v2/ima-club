@@ -98,6 +98,8 @@ export default async function DashboardPage() {
           .select('id, fecha, status')
           .in('barco_id', barcoIds)
           .neq('status', 'cancelada')
+          // 0051: el KPI cuenta reservas vivas; las históricas importadas del PDF no suman.
+          .eq('es_historica', false)
       : { data: [] };
 
     const salidasHoy = (reservasFlota ?? []).filter((reserva) => reserva.fecha === hoy).length;

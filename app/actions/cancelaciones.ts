@@ -109,12 +109,23 @@ async function cargarReserva(
 ) {
   const { data: reserva, error } = await supabase
     .from('reservas')
-    .select('id, status, fecha, clave_franja, barco_id, proposal_id, total_price')
+    .select('id, status, fecha, clave_franja, barco_id, proposal_id, total_price, es_historica')
     .eq('id', reservaId)
     .maybeSingle();
 
   if (error) return { error: error.message as string, reserva: null, armadorId: null, agenciaId: null, pagos: [] as PagoCancelacion[] };
   if (!reserva) return { error: 'No tienes acceso a esta reserva.', reserva: null, armadorId: null, agenciaId: null, pagos: [] as PagoCancelacion[] };
+  // 0051: las históricas del importador son informativas: no tienen pagos,
+  // franja ni reembolso que deshacer.
+  if (reserva.es_historica) {
+    return {
+      error: 'Las reservas históricas importadas no se cancelan desde aquí.',
+      reserva: null,
+      armadorId: null,
+      agenciaId: null,
+      pagos: [] as PagoCancelacion[],
+    };
+  }
 
   let armadorId: string | null = null;
   if (reserva.barco_id) {
